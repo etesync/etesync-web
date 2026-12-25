@@ -22,5 +22,5 @@
     "noImplicitReturns": true,
     "noUnusedLocals": true
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

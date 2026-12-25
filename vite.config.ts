@@ -56,6 +56,7 @@ export default defineConfig({
     subresourceIntegrity(),
   ],
   test: {
+    include: ["src/**/*.test.{ts,tsx}"],
     environment: "jsdom",
     globals: true,
   },

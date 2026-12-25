@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["src/**", "*.ts", "*.json", "!src/data", "!**/*.svg"]
+    "includes": ["src/**", "e2e/**", "*.ts", "*.json", "!src/data", "!**/*.svg"]
   },
   "formatter": {
     "indentStyle": "space",

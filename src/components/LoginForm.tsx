@@ -118,6 +118,7 @@ export default function LoginForm(props: PropsType) {
   return (
     <form style={styles.form} onSubmit={generateEncryption}>
       <TextField
+        id="username"
         type="text"
         style={styles.textField}
         error={!!errors.errorEmail}

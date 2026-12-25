@@ -41,10 +41,12 @@
     "preview": "vite preview",
     "test": "vitest",
     "lint": "biome check src",
-    "format": "biome check --write src"
+    "format": "biome check --write src",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@playwright/test": "^1.66.1",
     "@types/color": "^3.0.1",
     "@types/memoizee": "^0.4.4",
     "@types/node": "^24.0.0",
