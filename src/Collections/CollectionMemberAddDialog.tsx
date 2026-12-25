@@ -12,7 +12,7 @@ import FormControlLabel from "@material-ui/core/FormControlLabel";
 import LoadingIndicator from "../widgets/LoadingIndicator";
 import ConfirmationDialog from "../widgets/ConfirmationDialog";
 import PrettyFingerprint from "../widgets/PrettyFingerprint";
-import { CachedCollection } from "../Pim/helpers";
+import type { CachedCollection } from "../Pim/helpers";
 import { useCredentials } from "../credentials";
 
 interface PropsType {
@@ -48,8 +48,7 @@ export default function CollectionMemberAddDialog(props: PropsType) {
 
   if (error) {
     return (
-      <>
-        <ConfirmationDialog
+      <ConfirmationDialog
           title="Error adding member"
           labelOk="OK"
           open
@@ -58,14 +57,12 @@ export default function CollectionMemberAddDialog(props: PropsType) {
         >
           User ({addUser}) not found.
         </ConfirmationDialog>
-      </>
     );
   }
 
   if (publicKey) {
     return (
-      <>
-        <ConfirmationDialog
+      <ConfirmationDialog
           title="Verify security fingerprint"
           labelOk="OK"
           open
@@ -79,12 +76,10 @@ export default function CollectionMemberAddDialog(props: PropsType) {
             <PrettyFingerprint publicKey={publicKey} />
           </div>
         </ConfirmationDialog>
-      </>
     );
   } else {
     return (
-      <>
-        <ConfirmationDialog
+      <ConfirmationDialog
           title="Invite user"
           labelOk="OK"
           open={!userChosen}
@@ -114,7 +109,6 @@ export default function CollectionMemberAddDialog(props: PropsType) {
             </>
           }
         </ConfirmationDialog>
-      </>
     );
   }
 }

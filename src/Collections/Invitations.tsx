@@ -4,7 +4,7 @@
 import * as React from "react";
 import { Switch, Route, Redirect } from "react-router";
 
-import * as Etebase from "etebase";
+import type * as Etebase from "etebase";
 
 import { useCredentials } from "../credentials";
 import { routeResolver } from "../App";

@@ -17,11 +17,11 @@ import AppBarOverride from "../widgets/AppBarOverride";
 import Container from "../widgets/Container";
 import ConfirmationDialog from "../widgets/ConfirmationDialog";
 
-import * as Etebase from "etebase";
+import type * as Etebase from "etebase";
 
 import ColorPicker from "../widgets/ColorPicker";
 import { defaultColor } from "../Pim/helpers";
-import { CachedCollection } from "../Pim/helpers";
+import type { CachedCollection } from "../Pim/helpers";
 import { useCredentials } from "../credentials";
 import { getCollectionManager } from "../etebase-helpers";
 
@@ -93,7 +93,7 @@ export default function CollectionEdit(props: PropsType) {
     }
 
     const colMgr = getCollectionManager(etebase);
-    const mtime = (new Date()).getTime();
+    const mtime = Date.now();
     const meta = { ...info, color, mtime };
     let collection;
     if (props.collection) {
@@ -126,7 +126,7 @@ export default function CollectionEdit(props: PropsType) {
     },
   };
 
-  const colTypes = {
+  const colTypes: Record<string, string> = {
     "etebase.vcard": "Address Book",
     "etebase.vevent": "Calendar",
     "etebase.vtodo": "Task List",

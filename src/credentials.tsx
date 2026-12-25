@@ -6,7 +6,7 @@ import { createSelector } from "reselect";
 
 import * as Etebase from "etebase";
 
-import * as store from "./store";
+import type * as store from "./store";
 import { usePromiseMemo } from "./helpers";
 
 export const credentialsSelector = createSelector(

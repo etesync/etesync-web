@@ -13,7 +13,7 @@ export class RouteResolver {
   }
 
   public getRoute(name: string, _keys?: RouteKeysType): string {
-    let dict = this.routes;
+    let dict: any = this.routes;
 
     let path: string[] = [];
     name.split(".").forEach((key) => {
@@ -31,7 +31,7 @@ export class RouteResolver {
           if (val[0] === ":") {
             const ret = keys[val.slice(1)];
             if (ret === undefined) {
-              throw new Error("Missing key: " + val.slice(1));
+              throw new Error(`Missing key: ${val.slice(1)}`);
             }
 
             delete keys[val.slice(1)];
@@ -47,6 +47,6 @@ export class RouteResolver {
       }
     }
 
-    return "/" + path.join("/");
+    return `/${path.join("/")}`;
   }
 }

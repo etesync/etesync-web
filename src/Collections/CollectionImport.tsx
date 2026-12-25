@@ -12,7 +12,7 @@ import { List, ListItem } from "../widgets/List";
 import AppBarOverride from "../widgets/AppBarOverride";
 import Container from "../widgets/Container";
 
-import { CachedCollection, defaultColor } from "../Pim/helpers";
+import { type CachedCollection, defaultColor } from "../Pim/helpers";
 import ColorBox from "../widgets/ColorBox";
 import ImportDialog from "./ImportDialog";
 
@@ -23,7 +23,7 @@ interface PropsType {
 export default function CollectionImport(props: PropsType) {
   const [selectedCollection, setSelectedCollection] = React.useState<CachedCollection>();
 
-  const collectionMap = {
+  const collectionMap: Record<string, React.ReactElement[]> = {
     "etebase.vcard": [],
     "etebase.vevent": [],
     "etebase.vtodo": [],

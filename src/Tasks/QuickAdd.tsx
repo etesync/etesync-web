@@ -9,8 +9,8 @@ import uuid from "uuid";
 
 import TextField from "@material-ui/core/TextField";
 
-import { TaskType, PimType, TaskStatusType } from "../pim-types";
-import { CachedCollection } from "../Pim/helpers";
+import { TaskType, type PimType, TaskStatusType } from "../pim-types";
+import type { CachedCollection } from "../Pim/helpers";
 
 interface PropsType {
   style: React.CSSProperties;

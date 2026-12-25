@@ -3,7 +3,7 @@
 
 import * as Etebase from "etebase";
 
-import { store, StoreState } from "../store";
+import { store, type StoreState } from "../store";
 
 import { credentialsSelector } from "../credentials";
 import { setSyncCollection, setSyncGeneral, setCacheCollection, unsetCacheCollection, setCacheItemMulti, appendError } from "../store/actions";

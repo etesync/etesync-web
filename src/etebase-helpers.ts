@@ -1,13 +1,13 @@
 import memoize from "memoizee";
 
-import * as Etebase from "etebase";
+import type * as Etebase from "etebase";
 import { useSelector } from "react-redux";
 
-import { StoreState } from "./store";
-import { CacheCollectionsData, CacheItems, CacheItemsData } from "./store/reducers";
+import type { StoreState } from "./store";
+import type { CacheCollectionsData, CacheItems, CacheItemsData } from "./store/reducers";
 import { usePromiseMemo } from "./helpers";
 
-export const getCollections = memoize(async function (cachedCollections: CacheCollectionsData, etebase: Etebase.Account) {
+export const getCollections = memoize(async (cachedCollections: CacheCollectionsData, etebase: Etebase.Account) => {
   const colMgr = getCollectionManager(etebase);
   const ret: Etebase.Collection[] = [];
   for (const cached of cachedCollections.values()) {
@@ -16,7 +16,7 @@ export const getCollections = memoize(async function (cachedCollections: CacheCo
   return ret;
 }, { length: 1 });
 
-export const getCollectionsByType = memoize(async function (cachedCollections: CacheCollectionsData, colType: string, etebase: Etebase.Account) {
+export const getCollectionsByType = memoize(async (cachedCollections: CacheCollectionsData, colType: string, etebase: Etebase.Account) => {
   const collections = await getCollections(cachedCollections, etebase);
   const ret: Etebase.Collection[] = [];
   for (const col of collections) {
@@ -28,7 +28,7 @@ export const getCollectionsByType = memoize(async function (cachedCollections: C
   return ret;
 }, { length: 2 });
 
-export const getItems = memoize(async function (cachedItems: CacheItems, itemMgr: Etebase.ItemManager) {
+export const getItems = memoize(async (cachedItems: CacheItems, itemMgr: Etebase.ItemManager) => {
   const ret = new Map<string, Etebase.Item>();
   for (const cached of cachedItems.values()) {
     const item = itemMgr.cacheLoad(cached);
@@ -37,7 +37,7 @@ export const getItems = memoize(async function (cachedItems: CacheItems, itemMgr
   return ret;
 }, { length: 1 });
 
-export const getItemsByType = memoize(async function (cachedCollections: CacheCollectionsData, cachedItems: CacheItemsData, colType: string, etebase: Etebase.Account) {
+export const getItemsByType = memoize(async (cachedCollections: CacheCollectionsData, cachedItems: CacheItemsData, colType: string, etebase: Etebase.Account) => {
   const colMgr = getCollectionManager(etebase);
   const collections = await getCollectionsByType(cachedCollections, colType, etebase);
   const ret = new Map<string, Map<string, Etebase.Item>>();
@@ -52,9 +52,7 @@ export const getItemsByType = memoize(async function (cachedCollections: CacheCo
   return ret;
 }, { length: 3 });
 
-export const getCollectionManager = memoize(function (etebase: Etebase.Account) {
-  return etebase.getCollectionManager();
-});
+export const getCollectionManager = memoize((etebase: Etebase.Account) => etebase.getCollectionManager());
 
 // React specific stuff
 export function useCollections(etebase: Etebase.Account, colType?: string) {

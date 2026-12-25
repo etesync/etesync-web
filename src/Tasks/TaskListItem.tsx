@@ -3,7 +3,7 @@
 
 import * as React from "react";
 
-import { TaskType, TaskPriorityType } from "../pim-types";
+import { type TaskType, TaskPriorityType } from "../pim-types";
 import { ListItem } from "../widgets/List";
 
 import Checkbox from "@material-ui/core/Checkbox";

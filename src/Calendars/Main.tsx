@@ -11,7 +11,7 @@ import IconEdit from "@material-ui/icons/Edit";
 import IconDuplicate from "@material-ui/icons/FileCopy";
 import IconChangeHistory from "@material-ui/icons/ChangeHistory";
 
-import { EventType, PimType } from "../pim-types";
+import { EventType, type PimType } from "../pim-types";
 import { useCredentials } from "../credentials";
 import { useItems, useCollections } from "../etebase-helpers";
 import { routeResolver } from "../App";
@@ -21,7 +21,7 @@ import LoadingIndicator from "../widgets/LoadingIndicator";
 import EventEdit from "./EventEdit";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
 
-import { CachedCollection, getItemNavigationUid, getDecryptCollectionsFunction, getDecryptItemsFunction, PimFab, itemDelete, itemSave, defaultColor } from "../Pim/helpers";
+import { type CachedCollection, getItemNavigationUid, getDecryptCollectionsFunction, getDecryptItemsFunction, PimFab, itemDelete, itemSave, defaultColor } from "../Pim/helpers";
 import { historyPersistor } from "../persist-state-history";
 import ItemChangeHistory from "../Pim/ItemChangeHistory";
 
@@ -138,7 +138,7 @@ export default function CalendarsMain() {
         path={routeResolver.getRoute("pim.events._id.log")}
         render={({ match }) => {
           // We have this path outside because we don't want the item existing check
-          const [colUid, itemUid] = match.params.itemUid.split("|");
+          const [colUid, itemUid] = match.params.itemUid!.split("|");
           const cachedCollection = cachedCollections!.find((x) => x.collection.uid === colUid)!;
           if (!cachedCollection) {
             return (<PageNotFound />);
@@ -152,7 +152,7 @@ export default function CalendarsMain() {
       <Route
         path={routeResolver.getRoute("pim.events._id")}
         render={({ match }) => {
-          const [colUid, itemUid] = match.params.itemUid.split("|");
+          const [colUid, itemUid] = match.params.itemUid!.split("|");
           const item = entries.get(colUid)?.get(itemUid);
           if (!item) {
             return (<PageNotFound />);

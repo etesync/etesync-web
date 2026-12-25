@@ -1,18 +1,15 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: MPL-2.0
 
-// Disable some style eslint rules for things we can't control
-/* eslint-disable @typescript-eslint/camelcase, @typescript-eslint/class-name-casing */
-
 declare module "ical.js" {
   function parse(input: string): any[];
 
   export class helpers {
-    static public updateTimezones(vcal: Component): Component;
+    public static updateTimezones(vcal: Component): Component;
   }
 
   class Component {
-    static public fromString(str: string): Component;
+    public static fromString(str: string): Component;
 
     public name: string;
 
@@ -42,7 +39,8 @@ declare module "ical.js" {
     public uid: string;
     public summary: string;
     public startDate: Time;
-    public endDate: Time;
+    get endDate(): Time;
+    set endDate(value: Time);
     public description: string;
     public location: string;
     public attendees: Property[];
@@ -81,11 +79,11 @@ declare module "ical.js" {
   }
 
   export class Time {
-    static public fromString(str: string): Time;
-    static public fromJSDate(aDate: Date | null, useUTC: boolean): Time;
-    static public fromData(aData: TimeJsonData): Time;
+    public static fromString(str: string): Time;
+    public static fromJSDate(aDate: Date | null, useUTC: boolean): Time;
+    public static fromData(aData: TimeJsonData): Time;
 
-    static public now(): Time;
+    public static now(): Time;
 
     public isDate: boolean;
     public timezone: string;
@@ -126,9 +124,9 @@ declare module "ical.js" {
   }
 
   export class Timezone {
-    static public utcTimezone: Timezone;
-    static public localTimezone: Timezone;
-    static public convert_time(tt: Time, fromZone: Timezone, toZone: Timezone): Time;
+    public static utcTimezone: Timezone;
+    public static localTimezone: Timezone;
+    public static convert_time(tt: Time, fromZone: Timezone, toZone: Timezone): Time;
 
 
     public tzid: string;
@@ -145,10 +143,10 @@ declare module "ical.js" {
   }
 
   export class TimezoneService {
-    static public get(tzid: string): Timezone | null;
-    static public has(tzid: string): boolean;
-    static public register(tzid: string, zone: Timezone | Component);
-    static public remove(tzid: string): Timezone | null;
+    public static get(tzid: string): Timezone | null;
+    public static has(tzid: string): boolean;
+    public static register(tzid: string, zone: Timezone | Component);
+    public static remove(tzid: string): Timezone | null;
   }
 
   export type FrequencyValues = "YEARLY" | "MONTHLY" | "WEEKLY" | "DAILY" | "HOURLY" | "MINUTELY" | "SECONDLY";

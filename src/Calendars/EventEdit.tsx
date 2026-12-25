@@ -32,10 +32,10 @@ import * as ICAL from "ical.js";
 import { getCurrentTimezone } from "../helpers";
 
 import { EventType, timezoneLoadFromName } from "../pim-types";
-import RRule, { RRuleOptions } from "../widgets/RRule";
+import RRule, { type RRuleOptions } from "../widgets/RRule";
 
-import { History } from "history";
-import { CachedCollection } from "../Pim/helpers";
+import type { History } from "history";
+import type { CachedCollection } from "../Pim/helpers";
 
 interface PropsType {
   collections: CachedCollection[];
@@ -261,7 +261,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
       },
     };
 
-    const recurring = this.props.item && this.props.item.isRecurring();
+    const recurring = this.props.item?.isRecurring();
     const differentTimezone = this.state.timezone && (this.state.timezone !== getCurrentTimezone()) && timezoneLoadFromName(this.state.timezone);
 
     return (

@@ -23,7 +23,7 @@ import Debug from "./Debug";
 
 import { SyncManager } from "./sync/SyncManager";
 
-import { StoreState } from "./store";
+import type { StoreState } from "./store";
 import { performSync } from "./store/actions";
 import { useCredentials } from "./credentials";
 import PimNavigationTabs from "./Pim/NavigationTabs";

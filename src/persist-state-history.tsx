@@ -5,7 +5,7 @@ import * as React from "react";
 import { withRouter } from "react-router";
 
 // FIXME: Should probably tie this to the history object, or at least based on the depth of the history
-const stateCache = {};
+const stateCache: Record<string, any> = {};
 
 type Constructor<T> = new(...args: any[]) => T;
 
@@ -29,7 +29,7 @@ export function historyPersistor(tag: string) {
       }
 
       public getKeyForTag(props: any, tagName: string) {
-        return props.location.pathname + ":" + tagName;
+        return `${props.location.pathname}:${tagName}`;
       }
     });
   };

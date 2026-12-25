@@ -11,7 +11,7 @@ import { AutoSizer, List as VirtualizedList } from "react-virtualized";
 import { Avatar } from "../widgets/Avatar";
 import { List, ListItem } from "../widgets/List";
 
-import { ContactType } from "../pim-types";
+import type { ContactType } from "../pim-types";
 
 function getContactColor(contact: ContactType) {
   const colorOptions = [
@@ -61,7 +61,7 @@ const AddressBookItem = React.memo((_props: any) => {
       style={style}
       leftIcon={
         <Avatar style={{ backgroundColor: getContactColor(entry) }}>
-          {name && name[0] && name[0].toUpperCase()}
+          {name?.[0]?.toUpperCase()}
         </Avatar>}
       primaryText={name}
       onClick={() => onClick(entry)}

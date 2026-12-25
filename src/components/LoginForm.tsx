@@ -48,7 +48,7 @@ export default function LoginForm(props: PropsType) {
       errors.errorPassword = fieldRequired;
     }
 
-    if (process.env.NODE_ENV !== "development") {
+    if (!import.meta.env.DEV) {
       if (showAdvanced && !server.startsWith("https://")) {
         errors.errorServer = "Server URI must start with https://";
       }
@@ -117,8 +117,7 @@ export default function LoginForm(props: PropsType) {
   }
 
   return (
-    <React.Fragment>
-      <form style={styles.form} onSubmit={generateEncryption}>
+    <form style={styles.form} onSubmit={generateEncryption}>
         <TextField
           type="text"
           style={styles.textField}
@@ -170,6 +169,5 @@ export default function LoginForm(props: PropsType) {
           </Button>
         </div>
       </form>
-    </React.Fragment>
   );
 }

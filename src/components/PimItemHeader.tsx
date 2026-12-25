@@ -4,7 +4,7 @@
 import * as React from "react";
 import Color from "color";
 
-import { Theme, withTheme } from "@material-ui/core/styles";
+import { type Theme, withTheme } from "@material-ui/core/styles";
 
 export default withTheme((props: {text: string, backgroundColor?: string, children?: any, rightItem?: React.ReactNode, theme: Theme}) => {
   const backgroundColor = props.backgroundColor ?? props.theme.palette.secondary.main;

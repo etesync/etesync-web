@@ -10,7 +10,7 @@ import { Button, useTheme } from "@material-ui/core";
 import IconEdit from "@material-ui/icons/Edit";
 import IconChangeHistory from "@material-ui/icons/ChangeHistory";
 
-import { TaskType, PimType } from "../pim-types";
+import { TaskType, type PimType } from "../pim-types";
 import { useCredentials } from "../credentials";
 import { useItems, useCollections } from "../etebase-helpers";
 import { routeResolver } from "../App";
@@ -20,7 +20,7 @@ import LoadingIndicator from "../widgets/LoadingIndicator";
 import TaskEdit from "./TaskEdit";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
 
-import { CachedCollection, getItemNavigationUid, getDecryptCollectionsFunction, getDecryptItemsFunction, PimFab, itemSave, itemDelete } from "../Pim/helpers";
+import { type CachedCollection, getItemNavigationUid, getDecryptCollectionsFunction, getDecryptItemsFunction, PimFab, itemSave, itemDelete } from "../Pim/helpers";
 import ItemChangeHistory from "../Pim/ItemChangeHistory";
 
 const colType = "etebase.vtodo";
@@ -124,7 +124,7 @@ export default function TasksMain() {
         path={routeResolver.getRoute("pim.tasks._id.log")}
         render={({ match }) => {
           // We have this path outside because we don't want the item existing check
-          const [colUid, itemUid] = match.params.itemUid.split("|");
+          const [colUid, itemUid] = match.params.itemUid!.split("|");
           const cachedCollection = cachedCollections!.find((x) => x.collection.uid === colUid)!;
           if (!cachedCollection) {
             return (<PageNotFound />);
@@ -138,7 +138,7 @@ export default function TasksMain() {
       <Route
         path={routeResolver.getRoute("pim.tasks._id")}
         render={({ match }) => {
-          const [colUid, itemUid] = match.params.itemUid.split("|");
+          const [colUid, itemUid] = match.params.itemUid!.split("|");
           const item = entries.get(colUid)?.get(itemUid);
           if (!item) {
             return (<PageNotFound />);

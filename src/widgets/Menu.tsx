@@ -3,8 +3,8 @@
 
 import * as React from "react";
 
-import MuiMenu, { MenuProps } from "@material-ui/core/Menu";
-import { PopoverOrigin } from "@material-ui/core/Popover";
+import MuiMenu, { type MenuProps } from "@material-ui/core/Menu";
+import type { PopoverOrigin } from "@material-ui/core/Popover";
 
 const anchorOrigin: PopoverOrigin = {
   vertical: "bottom",

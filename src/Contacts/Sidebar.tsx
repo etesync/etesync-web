@@ -8,7 +8,7 @@ import EditIcon from "@material-ui/icons/EditOutlined";
 import IconButton from "@material-ui/core/IconButton";
 
 import { List, ListItem, ListSubheader } from "../widgets/List";
-import { ContactType } from "../pim-types";
+import type { ContactType } from "../pim-types";
 
 interface ListItemPropsType {
   name: string | undefined;

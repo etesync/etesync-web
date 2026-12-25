@@ -11,20 +11,20 @@ import { makeStyles } from "@material-ui/core/styles";
 import { Transition } from "react-transition-group";
 import InputAdornment from "@material-ui/core/InputAdornment";
 
-import { PimType } from "../pim-types";
+import type { PimType } from "../pim-types";
 
 import { useSelector, useDispatch } from "react-redux";
 
 import { setSettings } from "../store/actions";
-import { StoreState } from "../store";
+import type { StoreState } from "../store";
 
 import Menu from "../widgets/Menu";
 import { ListItemText, ListItemSecondaryAction } from "@material-ui/core";
-import { CachedCollection } from "../Pim/helpers";
+import type { CachedCollection } from "../Pim/helpers";
 
 const transitionTimeout = 300;
 
-const transitionStyles = {
+const transitionStyles: Record<string, React.CSSProperties> = {
   entering: { visibility: "visible", width: "100%", overflow: "hidden" },
   entered: { visibility: "visible", width: "100%" },
   exiting: { visibility: "visible", width: "0%", overflow: "hidden" },

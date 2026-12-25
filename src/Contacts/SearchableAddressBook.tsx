@@ -7,7 +7,7 @@ import { makeStyles, useTheme } from "@material-ui/core/styles";
 import Divider from "@material-ui/core/Divider";
 import Grid from "@material-ui/core/Grid";
 
-import { ContactType } from "../pim-types";
+import type { ContactType } from "../pim-types";
 
 import Sidebar from "./Sidebar";
 import Toolbar from "./Toolbar";
@@ -15,7 +15,7 @@ import AddressBook from "./AddressBook";
 
 const useStyles = makeStyles((theme) => ({
   topBar: {
-    backgroundColor: theme.palette.primary[500],
+    backgroundColor: (theme.palette.primary as any)[500],
   },
 }));
 

@@ -7,7 +7,7 @@ import * as Etebase from "etebase";
 
 import { useCredentials } from "../credentials";
 import { useItems } from "../etebase-helpers";
-import { CachedCollection, getRawItemNavigationUid } from "../Pim/helpers";
+import { type CachedCollection, getRawItemNavigationUid } from "../Pim/helpers";
 import LoadingIndicator from "../widgets/LoadingIndicator";
 import GenericChangeHistory from "../components/GenericChangeHistory";
 import { useHistory } from "react-router";

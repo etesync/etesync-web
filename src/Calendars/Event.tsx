@@ -7,7 +7,7 @@ import PimItemHeader from "../components/PimItemHeader";
 
 import { formatDateRange, formatOurTimezoneOffset } from "../helpers";
 
-import { EventType } from "../pim-types";
+import type { EventType } from "../pim-types";
 
 class Event extends React.PureComponent {
   public props: {

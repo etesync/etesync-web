@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { Route, Switch, Redirect, RouteProps } from "react-router";
+import { Route, Switch, Redirect, type RouteProps } from "react-router";
 import { useCredentials } from "./credentials";
 import LoadingIndicator from "./widgets/LoadingIndicator";
 import SyncGate from "./SyncGate";
@@ -13,7 +13,7 @@ import WizardPage from "./WizardPage";
 import { Snackbar } from "@material-ui/core";
 import Alert from "@material-ui/lab/Alert";
 import { useSelector, useDispatch } from "react-redux";
-import { StoreState } from "./store";
+import type { StoreState } from "./store";
 import { popMessage } from "./store/actions";
 
 

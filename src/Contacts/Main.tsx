@@ -10,7 +10,7 @@ import { Button, useTheme } from "@material-ui/core";
 import IconEdit from "@material-ui/icons/Edit";
 import IconChangeHistory from "@material-ui/icons/ChangeHistory";
 
-import { ContactType, PimType } from "../pim-types";
+import { ContactType, type PimType } from "../pim-types";
 import { useCredentials } from "../credentials";
 import { useItems, useCollections } from "../etebase-helpers";
 import { routeResolver } from "../App";
@@ -21,7 +21,7 @@ import ContactEdit from "./ContactEdit";
 import GroupEdit from "./GroupEdit";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
 
-import { CachedCollection, getItemNavigationUid, getDecryptCollectionsFunction, getDecryptItemsFunction, PimFab, itemSave, itemDelete } from "../Pim/helpers";
+import { type CachedCollection, getItemNavigationUid, getDecryptCollectionsFunction, getDecryptItemsFunction, PimFab, itemSave, itemDelete } from "../Pim/helpers";
 import ItemChangeHistory from "../Pim/ItemChangeHistory";
 
 const colType = "etebase.vcard";
@@ -142,7 +142,7 @@ export default function ContactsMain() {
         path={routeResolver.getRoute("pim.contacts._id.log")}
         render={({ match }) => {
           // We have this path outside because we don't want the item existing check
-          const [colUid, itemUid] = match.params.itemUid.split("|");
+          const [colUid, itemUid] = match.params.itemUid!.split("|");
           const cachedCollection = cachedCollections!.find((x) => x.collection.uid === colUid)!;
           if (!cachedCollection) {
             return (<PageNotFound />);
@@ -156,7 +156,7 @@ export default function ContactsMain() {
       <Route
         path={routeResolver.getRoute("pim.contacts._id")}
         render={({ match }) => {
-          const [colUid, itemUid] = match.params.itemUid.split("|");
+          const [colUid, itemUid] = match.params.itemUid!.split("|");
           const item = entries.get(colUid)?.get(itemUid);
           if (!item) {
             return (<PageNotFound />);

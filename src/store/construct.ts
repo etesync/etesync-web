@@ -1,19 +1,19 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import * as localforage from "localforage";
+import localforage from "localforage";
 import { combineReducers } from "redux";
 import { createMigrate, persistReducer, createTransform } from "redux-persist";
 import session from "redux-persist/lib/storage/session";
 
 import * as Etebase from "etebase";
 
-import { List, Map as ImmutableMap } from "immutable";
+import { type List, Map as ImmutableMap } from "immutable";
 import {
-  SettingsType,
+  type SettingsType,
   fetchCount, credentials, settingsReducer, encryptionKeyReducer, errorsReducer, messagesReducer,
   syncGeneral, syncCollections, collections, items,
-  SyncGeneralData, SyncCollectionsData, CacheCollectionsData, CacheItemsData, CredentialsData, Message,
+  type SyncGeneralData, type SyncCollectionsData, type CacheCollectionsData, type CacheItemsData, type CredentialsData, type Message,
 } from "./reducers";
 
 export interface StoreState {
@@ -82,7 +82,7 @@ const syncDeserialize = (state: any, key: string | number) => {
 const syncPersistConfig = {
   key: "sync",
   storage: localforage,
-  transforms: [createTransform(syncSerialize, syncDeserialize)],
+  transforms: [createTransform(syncSerialize, syncDeserialize)] as any,
 };
 
 const cacheSerialize = (state: any, key: string | number) => {

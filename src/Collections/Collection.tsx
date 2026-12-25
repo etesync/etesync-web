@@ -20,7 +20,7 @@ import { Link } from "react-router-dom";
 
 import { routeResolver } from "../App";
 
-import { CachedCollection } from "../Pim/helpers";
+import type { CachedCollection } from "../Pim/helpers";
 
 interface PropsType {
   collection: CachedCollection;
@@ -48,7 +48,7 @@ class Collection extends React.Component<PropsType> {
 
     return (
       <React.Fragment>
-        <AppBarOverride title={metadata.name!!}>
+        <AppBarOverride title={metadata.name!}>
           {isAdmin &&
             <>
               <IconButton

@@ -4,14 +4,14 @@
 import * as React from "react";
 import { Switch, Route, useHistory } from "react-router";
 
-import * as Etebase from "etebase";
+import type * as Etebase from "etebase";
 
 import { useCredentials } from "../credentials";
 import { useCollections, getCollectionManager } from "../etebase-helpers";
 import { routeResolver } from "../App";
 import LoadingIndicator from "../widgets/LoadingIndicator";
 
-import { CachedCollection, getDecryptCollectionsFunction, PimFab } from "../Pim/helpers";
+import { type CachedCollection, getDecryptCollectionsFunction, PimFab } from "../Pim/helpers";
 import CollectionList from "./CollectionList";
 import CollectionImport from "./CollectionImport";
 import PageNotFound from "../PageNotFound";
@@ -55,7 +55,7 @@ export default function CollectionsMain() {
 
   async function onDelete(collection: Etebase.Collection) {
     const colMgr = getCollectionManager(etebase);
-    const mtime = (new Date()).getTime();
+    const mtime = Date.now();
     const meta = collection.getMeta();
     collection.setMeta({ ...meta, mtime });
     collection.delete(true);

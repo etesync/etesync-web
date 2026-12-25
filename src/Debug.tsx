@@ -8,7 +8,7 @@ import TextField from "@material-ui/core/TextField";
 
 import Container from "./widgets/Container";
 import { useSelector } from "react-redux";
-import { StoreState } from "./store";
+import type { StoreState } from "./store";
 import { useCredentials } from "./credentials";
 import { getCollectionManager } from "./etebase-helpers";
 
@@ -63,7 +63,7 @@ export default function Debug() {
           const col = colMgr.cacheLoad(cachedCollection);
           const itemMgr = colMgr.getItemManager(col);
 
-          const wantedEntries = {};
+          const wantedEntries: Record<string, boolean> = {};
           const wantAll = (itemsUids.trim() === "all");
           itemsUids.split("\n").forEach((ent) => wantedEntries[ent.trim()] = true);
 

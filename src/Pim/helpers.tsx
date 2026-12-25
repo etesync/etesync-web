@@ -9,7 +9,7 @@ import memoize from "memoizee";
 
 import * as Etebase from "etebase";
 
-import { PimType } from "../pim-types";
+import type { PimType } from "../pim-types";
 import { getCollectionManager } from "../etebase-helpers";
 import { asyncDispatch, store } from "../store";
 import { itemBatch, appendError } from "../store/actions";
@@ -33,7 +33,7 @@ export function getItemNavigationUid(item: PimType) {
 
 export function getDecryptCollectionsFunction(_colType?: string) {
   return memoize(
-    async function (collections: Etebase.Collection[]) {
+    async (collections: Etebase.Collection[]) => {
       const entries: CachedCollection[] = [];
       if (collections) {
         for (const collection of collections) {
@@ -57,7 +57,7 @@ export function getDecryptCollectionsFunction(_colType?: string) {
 
 export function getDecryptItemsFunction<T extends PimType>(_colType: string, parseFunc: (str: string) => T) {
   return memoize(
-    async function (items: Map<string, Map<string, Etebase.Item>>) {
+    async (items: Map<string, Map<string, Etebase.Item>>) => {
       const entries: Map<string, Map<string, T>> = new Map();
       if (items) {
         for (const [colUid, col] of items.entries()) {
@@ -90,7 +90,7 @@ export async function itemSave(etebase: Etebase.Account, collection: Etebase.Col
   const colMgr = getCollectionManager(etebase);
   const itemMgr = colMgr.getItemManager(collection);
 
-  const mtime = (new Date()).getTime();
+  const mtime = Date.now();
   const content = item.toIcal();
 
   let eteItem;
@@ -119,7 +119,7 @@ export async function itemDelete(etebase: Etebase.Account, collection: Etebase.C
   const itemMgr = colMgr.getItemManager(collection);
 
   const eteItem = items!.get(collectionUid)?.get(itemUid)!;
-  const mtime = (new Date()).getTime();
+  const mtime = Date.now();
   const meta = eteItem.getMeta();
   meta.mtime = mtime;
   eteItem.setMeta(meta);

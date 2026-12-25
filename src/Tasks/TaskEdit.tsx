@@ -37,11 +37,11 @@ import { getCurrentTimezone, mapPriority } from "../helpers";
 
 import { TaskType, TaskStatusType, timezoneLoadFromName, TaskPriorityType, TaskTags } from "../pim-types";
 
-import { History } from "history";
+import type { History } from "history";
 
 import ColoredRadio from "../widgets/ColoredRadio";
-import RRule, { RRuleOptions } from "../widgets/RRule";
-import { CachedCollection } from "../Pim/helpers";
+import RRule, { type RRuleOptions } from "../widgets/RRule";
+import type { CachedCollection } from "../Pim/helpers";
 
 interface PropsType {
   collections: CachedCollection[];
@@ -279,7 +279,7 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
       },
     };
 
-    const recurring = this.props.item && this.props.item.isRecurring();
+    const recurring = this.props.item?.isRecurring();
     const differentTimezone = this.state.timezone && (this.state.timezone !== getCurrentTimezone()) && timezoneLoadFromName(this.state.timezone);
 
     return (

@@ -28,7 +28,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import SideMenu from "./SideMenu";
 import { RouteResolver } from "./routes";
 
-import * as store from "./store";
+import type * as store from "./store";
 import * as actions from "./store/actions";
 
 import { useCredentials } from "./credentials";

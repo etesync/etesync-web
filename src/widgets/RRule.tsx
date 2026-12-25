@@ -96,7 +96,7 @@ function makeArray<T>(item: T) {
 function sanitizeByDay(item: string | string[] | undefined) {
   const ret = makeArray(item);
   return (ret as string[]).map((value) => {
-    if (parseInt(value) === 1) {
+    if (parseInt(value, 10) === 1) {
       return value.substr(1);
     }
     return value;
@@ -124,10 +124,9 @@ export default function RRule(props: PropsType) {
     }
 
     for (const key of Object.keys(updatedOptions)) {
-      const value = updatedOptions[key];
+      const value = (updatedOptions as any)[key];
       if ((value === undefined) || (value?.length === 0)) {
-        delete updatedOptions[key];
-        continue;
+        delete (updatedOptions as any)[key];
       }
     }
     props.onChange(updatedOptions);
@@ -206,7 +205,7 @@ export default function RRule(props: PropsType) {
             </Select>
           }
           {options.bysetpos &&
-            <Select value={options.bysetpos[0]}
+            <Select value={(options.bysetpos as number[])[0]}
               onChange={(event: React.FormEvent<{ value: unknown }>) => {
                 updateRule({ bysetpos: [Number((event.target as HTMLInputElement).value)] });
               }}>
@@ -224,7 +223,7 @@ export default function RRule(props: PropsType) {
         {options.freq === "MONTHLY" &&
           <TextField
             type="number"
-            value={options.bymonthday ? options.bymonthday[0] : undefined}
+            value={options.bymonthday ? (options.bymonthday as number[])[0] : undefined}
             label="Month day"
             style={styles.width}
             inputProps={{ min: 1, step: 1, max: 31 }}

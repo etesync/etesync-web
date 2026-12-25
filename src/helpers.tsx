@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import * as ICAL from "ical.js";
+import type * as ICAL from "ical.js";
 import moment from "moment";
 import { TaskPriorityType } from "./pim-types";
 
@@ -29,7 +29,7 @@ export function handleInputChange(self: React.Component, part?: string) {
     } else {
       self.setState({
         [part]: {
-          ...self.state[part],
+          ...(self.state as any)[part],
           ...newState,
         },
       });
@@ -37,7 +37,7 @@ export function handleInputChange(self: React.Component, part?: string) {
   };
 }
 
-export function insertSorted<T>(array: T[] = [], newItem: T, key: string) {
+export function insertSorted<T>(array: T[] = [], newItem: T, key: keyof T) {
   if (array.length === 0) {
     return [newItem];
   }
@@ -92,7 +92,7 @@ export function formatDateRange(start: ICAL.Time, end: ICAL.Time) {
     strEnd = mEnd.format(fullFormat);
   }
 
-  return strStart + " - " + strEnd;
+  return `${strStart} - ${strEnd}`;
 }
 
 export function formatOurTimezoneOffset() {
@@ -187,14 +187,14 @@ export function parseDate(prop: ICAL.Property) {
     const time = prop.toJSON()[3];
     if (time.length === 6 && time.startsWith("--")) {
       return {
-        day: parseInt(time.slice(4, 6)),
-        month: parseInt(time.slice(2, 4)) - 1,
+        day: parseInt(time.slice(4, 6), 10),
+        month: parseInt(time.slice(2, 4), 10) - 1,
       };
     } else if (time.length === 8) {
       return {
-        day: parseInt(time.slice(6, 8)),
-        month: parseInt(time.slice(4, 6)) - 1,
-        year: parseInt(time.slice(0, 4)),
+        day: parseInt(time.slice(6, 8), 10),
+        month: parseInt(time.slice(4, 6), 10) - 1,
+        year: parseInt(time.slice(0, 4), 10),
       };
     }
   }

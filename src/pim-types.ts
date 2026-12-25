@@ -22,9 +22,11 @@ export function timezoneLoadFromName(timezone: string | null) {
     return null;
   }
 
-  let zone = zones.zones[timezone];
-  if (!zone && zones.aliases[timezone]) {
-    zone = zones.zones[zones.aliases[timezone]];
+  const allZones: Record<string, { ics: string[] }> = zones.zones;
+  const aliases: Record<string, { aliasTo: string }> = zones.aliases;
+  let zone = allZones[timezone];
+  if (!zone && aliases[timezone]) {
+    zone = allZones[aliases[timezone].aliasTo];
   }
 
   if (!zone) {

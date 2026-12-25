@@ -10,7 +10,7 @@ import MenuItem from "@material-ui/core/MenuItem";
 import FormControl from "@material-ui/core/FormControl";
 import InputLabel from "@material-ui/core/InputLabel";
 
-import { StoreState } from "../store";
+import type { StoreState } from "../store";
 import { setSettings, login, pushMessage } from "../store/actions";
 
 import Container from "../widgets/Container";

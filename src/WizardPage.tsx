@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import * as Etebase from "etebase";
+import type * as Etebase from "etebase";
 import { Redirect, useLocation } from "react-router";
 import Button from "@material-ui/core/Button";
 import Alert from "@material-ui/lab/Alert";
@@ -11,7 +11,7 @@ import { routeResolver } from "./App";
 
 import Container from "./widgets/Container";
 import LoadingIndicator from "./widgets/LoadingIndicator";
-import Wizard, { WizardNavigationBar, PagePropsType } from "./widgets/Wizard";
+import Wizard, { WizardNavigationBar, type PagePropsType } from "./widgets/Wizard";
 
 import { SyncManager } from "./sync/SyncManager";
 
@@ -61,7 +61,7 @@ function SetupCollectionsPage(props: PagePropsType) {
       for (const [type, name] of types) {
         const meta: Etebase.ItemMetadata = {
           name,
-          mtime: (new Date()).getTime(),
+          mtime: Date.now(),
         };
         const collection = await colMgr.create(type, meta, "");
         await colMgr.upload(collection);

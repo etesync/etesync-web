@@ -7,7 +7,7 @@ import PimItemHeader from "../components/PimItemHeader";
 
 import { formatDate, formatOurTimezoneOffset } from "../helpers";
 
-import { TaskType } from "../pim-types";
+import type { TaskType } from "../pim-types";
 
 class Task extends React.PureComponent {
   public props: {

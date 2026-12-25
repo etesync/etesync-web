@@ -7,10 +7,10 @@ import LabelIcon from "@material-ui/icons/LabelOutlined";
 import TodayIcon from "@material-ui/icons/Today";
 
 import { setSettings } from "../store/actions";
-import { StoreState } from "../store";
+import type { StoreState } from "../store";
 
 import { List, ListItem, ListSubheader } from "../widgets/List";
-import { TaskType, setTaskTags } from "../pim-types";
+import { type TaskType, setTaskTags } from "../pim-types";
 
 interface ListItemPropsType {
   name: string | null;

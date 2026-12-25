@@ -17,7 +17,7 @@ import AppBarOverride from "../widgets/AppBarOverride";
 import Container from "../widgets/Container";
 
 import { routeResolver } from "../App";
-import { CachedCollection, defaultColor } from "../Pim/helpers";
+import { type CachedCollection, defaultColor } from "../Pim/helpers";
 import ColorBox from "../widgets/ColorBox";
 
 interface PropsType {
@@ -27,7 +27,7 @@ interface PropsType {
 export default function CollectionList(props: PropsType) {
   const history = useHistory();
 
-  const collectionMap = {
+  const collectionMap: Record<string, React.ReactElement[]> = {
     "etebase.vcard": [],
     "etebase.vevent": [],
     "etebase.vtodo": [],

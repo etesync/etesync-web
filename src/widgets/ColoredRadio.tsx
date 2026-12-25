@@ -5,8 +5,8 @@ import * as React from "react";
 
 import { makeStyles } from "@material-ui/core/styles";
 import Radio from "@material-ui/core/Radio";
-import { Omit } from "@material-ui/types";
-import FormControlLabel, { FormControlLabelProps } from "@material-ui/core/FormControlLabel";
+import type { Omit } from "@material-ui/types";
+import FormControlLabel, { type FormControlLabelProps } from "@material-ui/core/FormControlLabel";
 
 interface Props {
   color: string;

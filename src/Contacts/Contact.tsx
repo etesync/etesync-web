@@ -14,7 +14,7 @@ import CopyIcon from "../icons/Copy";
 
 import PimItemHeader from "../components/PimItemHeader";
 
-import { ContactType } from "../pim-types";
+import type { ContactType } from "../pim-types";
 import { IconButton, Avatar } from "@material-ui/core";
 
 class Contact extends React.PureComponent {
@@ -32,7 +32,7 @@ class Contact extends React.PureComponent {
 
     const revProp = contact.comp.getFirstProperty("rev");
     const lastModified = (revProp) ?
-      "Modified: " + moment(revProp.getFirstValue().toJSDate()).format("LLLL") : undefined;
+      `Modified: ${moment(revProp.getFirstValue().toJSDate()).format("LLLL")}` : undefined;
 
     const lists = [];
 
@@ -80,7 +80,7 @@ class Contact extends React.PureComponent {
       {
         leftIcon: <CommunicationCall />,
       },
-      (x) => ("tel:" + x)
+      (x) => (`tel:${x}`)
     ));
 
     lists.push(getAllType(
@@ -88,7 +88,7 @@ class Contact extends React.PureComponent {
       {
         leftIcon: <CommunicationEmail />,
       },
-      (x) => ("mailto:" + x)
+      (x) => (`mailto:${x}`)
     ));
 
     lists.push(getAllType(

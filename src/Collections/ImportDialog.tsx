@@ -18,9 +18,9 @@ import { arrayToChunkIterator } from "../helpers";
 
 import * as uuid from "uuid";
 import * as ICAL from "ical.js";
-import { ContactType, EventType, TaskType, PimType } from "../pim-types";
+import { ContactType, EventType, TaskType, type PimType } from "../pim-types";
 import { useCredentials } from "../credentials";
-import { CachedCollection } from "../Pim/helpers";
+import type { CachedCollection } from "../Pim/helpers";
 import { getCollectionManager } from "../etebase-helpers";
 import { useAsyncDispatch } from "../store";
 import { itemBatch } from "../store/actions";
@@ -64,7 +64,7 @@ export default function ImportDialog(props: PropsType) {
 
         const eteItems = [];
         for (const item of items) {
-          const mtime = (new Date()).getTime();
+          const mtime = Date.now();
           const meta = {
             mtime,
             name: item.uid,
@@ -174,8 +174,7 @@ export default function ImportDialog(props: PropsType) {
   }
 
   return (
-    <React.Fragment>
-      <Dialog
+    <Dialog
         open={props.open}
         onClose={onClose}
       >
@@ -210,6 +209,5 @@ export default function ImportDialog(props: PropsType) {
           </Button>
         </DialogActions>
       </Dialog>
-    </React.Fragment>
   );
 }

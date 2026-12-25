@@ -15,7 +15,7 @@ import { useCredentials } from "../credentials";
 import LoadingIndicator from "../widgets/LoadingIndicator";
 import GenericChangeHistory from "../components/GenericChangeHistory";
 import { useItems } from "../etebase-helpers";
-import { CachedCollection } from "./helpers";
+import type { CachedCollection } from "./helpers";
 import PageNotFound from "../PageNotFound";
 
 export interface CachedItem {

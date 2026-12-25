@@ -38,12 +38,14 @@ serving it from a server, please use a proper web server such as nginx.
 
 ## Building it yourself
 
-Before you can build the web app from source, you need to make sure you have `yarn` install.
+Before you can build the web app from source, you need to make sure you have a recent version of Node.js and `npm` installed.
 
-Then clone this repository `yarn`, run `yarn` and wait until all of the deps are installed.
+Then clone this repository, run `npm ci` and wait until all of the deps are installed.
 
-Then it's recommended you run `yarn build` to build a production ready client you should serve
+Then it's recommended you run `npm run build` to build a production ready client you should serve
 (even if run locally!) and then just serve the `build` directory from a web server.
+
+For development, run `npm run dev` to start a development server on http://localhost:3000.
 
 The URL of the EteSync API the web app connects to defaults to `api.etebase.com`, but can be changed on
 the login page. You can change this default by setting the environment variable `REACT_APP_DEFAULT_API_PATH`
@@ -52,4 +54,4 @@ of your self-hosted EteSync server so you don't have to change the address for e
 
 ### Serving from a subdirectory
 
-In order to run your own version and serve it from a subdirectory rather than the top level of the domain, add `"homepage": "/subdir-name"` to the `package.json` file.
+In order to run your own version and serve it from a subdirectory rather than the top level of the domain, set the `PUBLIC_URL` environment variable when building, e.g. `PUBLIC_URL=/subdir-name/ npm run build`.

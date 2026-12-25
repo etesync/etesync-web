@@ -18,7 +18,7 @@ import ConfirmationDialog from "../widgets/ConfirmationDialog";
 
 import { useCredentials } from "../credentials";
 import { getCollectionManager } from "../etebase-helpers";
-import { CachedCollection } from "../Pim/helpers";
+import type { CachedCollection } from "../Pim/helpers";
 
 import CollectionMemberAddDialog from "./CollectionMemberAddDialog";
 import Alert from "@material-ui/lab/Alert";
@@ -100,7 +100,7 @@ export default function CollectionMembers(props: PropsType) {
             </ListItem>
             {(members.length > 0 ?
               members.map((member) => {
-                let rightIcon: React.ReactElement | undefined = undefined;
+                let rightIcon: React.ReactElement | undefined ;
                 if (member.accessLevel === Etebase.CollectionAccessLevel.ReadOnly) {
                   rightIcon = (<div title="Read Only"><VisibilityIcon /></div>);
                 } else if (member.accessLevel === Etebase.CollectionAccessLevel.Admin) {

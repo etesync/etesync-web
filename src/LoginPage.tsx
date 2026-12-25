@@ -89,7 +89,7 @@ export default function LoginPage() {
           <li><ExternalLink style={style.isSafe} href={C.homePage}>
             The EteSync Website
           </ExternalLink></li>
-          <li><ExternalLink style={style.isSafe} href={C.faq + "#web-client"}>
+          <li><ExternalLink style={style.isSafe} href={`${C.faq}#web-client`}>
             Is the web client safe to use?
           </ExternalLink></li>
           <li><ExternalLink style={style.isSafe} href={C.sourceCode}>Source code</ExternalLink></li>

@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { Calendar as BigCalendar, momentLocalizer, View } from "react-big-calendar";
+import { Calendar as BigCalendar, momentLocalizer, type View } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import moment from "moment";
 import * as ICAL from "ical.js";
 import { store } from "../store";
 import { appendError } from "../store/actions";
 
-import { EventType } from "../pim-types";
+import type { EventType } from "../pim-types";
 
 import "./Calendar.css";
 
@@ -28,7 +28,7 @@ function eventPropGetter(event: EventType) {
 
 function agendaHeaderFormat(date: {start: Date, end: Date}, _culture: string, localizer: any) {
   const format = "ll";
-  return localizer.format(date.start, format) + " - " + localizer.format(date.end, format);
+  return `${localizer.format(date.start, format)} - ${localizer.format(date.end, format)}`;
 }
 
 interface PropsType {

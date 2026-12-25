@@ -5,7 +5,7 @@ import { createStore, applyMiddleware } from "redux";
 import { persistStore } from "redux-persist";
 import thunkMiddleware from "redux-thunk";
 import { createLogger } from "redux-logger";
-import { ActionMeta } from "redux-actions";
+import type { ActionMeta } from "redux-actions";
 import { useDispatch } from "react-redux";
 
 import promiseMiddleware from "./promise-middleware";
@@ -21,7 +21,7 @@ const middleware = [
   promiseMiddleware,
 ];
 
-if (process.env.NODE_ENV === "development") {
+if (import.meta.env.DEV) {
   middleware.push(createLogger());
 }
 
@@ -32,9 +32,7 @@ export function asyncDispatch<T, V>(action: ActionMeta<Promise<T> | T, V>): Prom
 
 export function useAsyncDispatch() {
   const dispatch = useDispatch();
-  return function (action: any): any {
-    return dispatch(action) as any;
-  } as typeof asyncDispatch;
+  return ((action: any): any => dispatch(action) as any) as typeof asyncDispatch;
 }
 
 export const store = createStore(

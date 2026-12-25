@@ -5,7 +5,7 @@ import * as React from "react";
 
 import { List } from "../widgets/List";
 
-import { TaskType, PimType, TaskStatusType } from "../pim-types";
+import { type TaskType, type PimType, TaskStatusType } from "../pim-types";
 import Divider from "@material-ui/core/Divider";
 import Grid from "@material-ui/core/Grid";
 import { useTheme, makeStyles } from "@material-ui/core/styles";
@@ -19,9 +19,9 @@ import Sidebar from "./Sidebar";
 import Toolbar from "./Toolbar";
 import QuickAdd from "./QuickAdd";
 
-import { StoreState } from "../store";
+import type { StoreState } from "../store";
 import { formatDate } from "../helpers";
-import { CachedCollection } from "../Pim/helpers";
+import type { CachedCollection } from "../Pim/helpers";
 import { pushMessage } from "../store/actions";
 
 function sortCompleted(a: TaskType, b: TaskType) {
@@ -94,7 +94,7 @@ function getSortFunction(sortOrder: string) {
 
 const useStyles = makeStyles((theme) => ({
   topBar: {
-    backgroundColor: theme.palette.primary[500],
+    backgroundColor: (theme.palette.primary as any)[500],
   },
 }));
 

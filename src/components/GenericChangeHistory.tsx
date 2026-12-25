@@ -5,7 +5,7 @@ import * as React from "react";
 
 import moment from "moment";
 
-import * as Etebase from "etebase";
+import type * as Etebase from "etebase";
 
 import { AutoSizer, List as VirtualizedList } from "react-virtualized";
 
@@ -43,7 +43,7 @@ export default function GenericChangeHistory(props: PropsType) {
     let comp;
     try {
       comp = parseString(cacheItem.content);
-    } catch (e) {
+    } catch (_e) {
       const icon = (<IconError style={{ color: "red" }} />);
       return (
         <ListItem
@@ -88,7 +88,7 @@ export default function GenericChangeHistory(props: PropsType) {
         style={style}
         leftIcon={icon}
         primaryText={name}
-        secondaryText={mtime && mtime.format("llll")}
+        secondaryText={mtime?.format("llll")}
         onClick={() => onItemClick(cacheItem)}
       />
     );

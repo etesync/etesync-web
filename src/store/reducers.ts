@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Action, ActionMeta, ActionFunctionAny, combineActions, handleAction, handleActions } from "redux-actions";
+import { type Action, type ActionMeta, type ActionFunctionAny, combineActions, handleAction, handleActions } from "redux-actions";
 
 import { List, Map as ImmutableMap } from "immutable";
 
-import * as Etebase from "etebase";
+import type * as Etebase from "etebase";
 
 import * as actions from "./actions";
 
@@ -179,7 +179,7 @@ for (const func in actions) {
     func.startsWith("update") ||
     func.startsWith("delete")) {
 
-    fetchActions.push(actions[func]);
+    fetchActions.push((actions as Record<string, any>)[func]);
   }
 }
 

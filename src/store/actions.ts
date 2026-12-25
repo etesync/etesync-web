@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { createAction as origCreateAction, ActionMeta } from "redux-actions";
+import { createAction as origCreateAction, type ActionMeta } from "redux-actions";
 
-import * as Etebase from "etebase";
+import type * as Etebase from "etebase";
 
-import { SettingsType } from "./";
-import { Message } from "./reducers";
+import type { SettingsType } from "./";
+import type { Message } from "./reducers";
 
 type FunctionAny = (...args: any[]) => any;
 
