@@ -11,6 +11,7 @@ import { routeResolver } from "./App";
 
 import Container from "./widgets/Container";
 import LoadingIndicator from "./widgets/LoadingIndicator";
+import SyncLoadingIndicator from "./widgets/SyncLoadingIndicator";
 import Wizard, { WizardNavigationBar, type PagePropsType } from "./widgets/Wizard";
 
 import { SyncManager } from "./sync/SyncManager";
@@ -109,13 +110,15 @@ export default function WizardPage() {
   const etebase = useCredentials();
   const location = useLocation();
   const [loading, setLoading] = React.useState(true);
+  const [progress, setProgress] = React.useState<string>();
 
   React.useEffect(() => {
     setLoading(true);
     setSyncError(undefined);
+    setProgress(undefined);
     (async () => {
       const syncManager = SyncManager.getManager(etebase!);
-      const sync = syncManager.sync(true);
+      const sync = syncManager.sync(true, setProgress);
       try {
         await sync;
 
@@ -148,7 +151,7 @@ export default function WizardPage() {
   }
 
   if (loading) {
-    return <LoadingIndicator style={{ display: "block", margin: "40px auto" }} />;
+    return <SyncLoadingIndicator message={progress} />;
   }
 
   if (!ranWizard) {

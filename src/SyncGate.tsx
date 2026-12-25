@@ -10,10 +10,8 @@ import "moment/locale/en-gb";
 
 import { routeResolver } from "./App";
 
-import Typography from "@material-ui/core/Typography";
-
 import AppBarOverride from "./widgets/AppBarOverride";
-import LoadingIndicator from "./widgets/LoadingIndicator";
+import SyncLoadingIndicator from "./widgets/SyncLoadingIndicator";
 import Container from "./widgets/Container";
 import ContactsMain from "./Contacts/Main";
 import CalendarsMain from "./Calendars/Main";
@@ -52,12 +50,7 @@ export default function SyncGate() {
   }, []);
 
   if (loading) {
-    return (
-      <div style={{ textAlign: "center" }}>
-        <LoadingIndicator style={{ display: "block", margin: "40px auto 16px" }} />
-        {progress && <Typography color="textSecondary">{progress}</Typography>}
-      </div>
-    );
+    return <SyncLoadingIndicator message={progress} />;
   }
 
   // FIXME: Shouldn't be here
