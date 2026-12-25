@@ -32,7 +32,7 @@
     "redux-persist": "^6.0.0",
     "redux-thunk": "^2.3.0",
     "reselect": "^4.0.0",
-    "uuid": "^3.1.0"
+    "uuid": "^14.0.3"
   },
   "scripts": {
     "dev": "vite",
@@ -57,12 +57,16 @@
     "@types/react-virtualized": "^9.21.8",
     "@types/redux-actions": "^2.6.1",
     "@types/redux-logger": "^3.0.8",
-    "@types/uuid": "^3.4.3",
     "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "^31.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.14"
+    }
   }
 }
