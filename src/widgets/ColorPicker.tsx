@@ -40,6 +40,7 @@ export default function ColorPicker(props: PropsType) {
       <div style={{ flex: 1, alignItems: "center", flexDirection: "row", margin: 5 }}>
         <ColorBox style={{ display: "inline-block" }} size={36} color={color} />
         <TextField
+          id="color-picker-input"
           style={{ marginLeft: 10, flex: 1 }}
           error={!!props.error}
           onChange={(event: React.FormEvent<{ value: string }>) => props.onChange(event.currentTarget.value)}

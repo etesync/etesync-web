@@ -105,7 +105,7 @@ export default function TasksMain() {
           }
           onItemSave={onItemSave}
         />
-        <PimFab onClick={() => history.push(routeResolver.getRoute("pim.tasks.new"))} />
+        <PimFab label="New task" onClick={() => history.push(routeResolver.getRoute("pim.tasks.new"))} />
       </Route>
       <Route path={routeResolver.getRoute("pim.tasks.new")} exact>
         <TaskEdit

@@ -58,6 +58,7 @@ export default React.memo(function TaskListItem(props: PropsType) {
           onClick={(e) => e.stopPropagation()}
           onChange={(_e, checked) => onToggleComplete(task, checked)}
           checked={task.finished}
+          inputProps={{ "aria-label": `Completed: ${title}` }}
           icon={<CheckBoxOutlineBlankIcon style={{ color: checkboxColor[mapPriority(task.priority)] }} />}
         />
       }

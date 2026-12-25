@@ -210,15 +210,20 @@ export default React.memo(function Settings() {
         <h1>Look & Feel</h1>
         <h2>Date & Time</h2>
         <FormControl style={{ width: "15em" }}>
-          <InputLabel>Locale</InputLabel>
-          <Select name="locale" value={settings.locale} onChange={handleChange}>
+          <InputLabel id="settings-locale-label">Locale</InputLabel>
+          <Select labelId="settings-locale-label" name="locale" value={settings.locale} onChange={handleChange}>
             <MenuItem value="en-gb">English (United Kingdom)</MenuItem>
             <MenuItem value="en-us">English (United States)</MenuItem>
           </Select>
         </FormControl>
-        <h2>Dark mode</h2>
+        <h2 id="settings-dark-mode-label">Dark mode</h2>
         <FormControl style={{ width: "15em" }}>
-          <Select name="darkModeUserSelection" value={settings.darkModeUserSelection} onChange={handleChange}>
+          <Select
+            labelId="settings-dark-mode-label"
+            name="darkModeUserSelection"
+            value={settings.darkModeUserSelection}
+            onChange={handleChange}
+          >
             <MenuItem value="auto">Auto</MenuItem>
             <MenuItem value="dark">Dark</MenuItem>
             <MenuItem value="light">Light</MenuItem>

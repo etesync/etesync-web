@@ -281,8 +281,9 @@ export default class EventEdit extends React.PureComponent<PropsType> {
           />
 
           <FormControl disabled={this.props.item !== undefined} style={styles.fullWidth}>
-            <InputLabel>Saving to</InputLabel>
+            <InputLabel id="event-collection-label">Saving to</InputLabel>
             <Select
+              labelId="event-collection-label"
               name="collectionUid"
               value={this.state.collectionUid}
               disabled={this.props.item !== undefined && !this.props.duplicate}

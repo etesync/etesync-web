@@ -224,7 +224,7 @@ export default function App() {
         <div style={styles.main} className={darkMode ? "theme-dark" : "theme-light"}>
           <AppBarWitHistory
             toggleDrawerIcon={
-              <IconButton onClick={toggleDrawer}>
+              <IconButton onClick={toggleDrawer} aria-label="Open menu" title="Open menu">
                 <NavigationMenu />
               </IconButton>
             }

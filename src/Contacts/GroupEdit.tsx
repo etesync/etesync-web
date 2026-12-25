@@ -206,8 +206,13 @@ class GroupEdit extends React.PureComponent<PropsType> {
         <h2>{this.props.item ? "Edit Group" : "New Group"}</h2>
         <form style={styles.form} onSubmit={this.onSubmit}>
           <FormControl disabled={this.props.item !== undefined} style={styles.fullWidth}>
-            <InputLabel>Saving to</InputLabel>
-            <Select name="collectionUid" value={this.state.collectionUid} onChange={this.handleCollectionChange}>
+            <InputLabel id="saving-to-label">Saving to</InputLabel>
+            <Select
+              labelId="saving-to-label"
+              name="collectionUid"
+              value={this.state.collectionUid}
+              onChange={this.handleCollectionChange}
+            >
               {this.props.collections.map((x) => (
                 <MenuItem key={x.collection.uid} value={x.collection.uid}>
                   {x.metadata.name}

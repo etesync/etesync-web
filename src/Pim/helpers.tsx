@@ -143,6 +143,7 @@ export async function itemDelete(
 
 interface PimFabPropsType {
   onClick: () => void;
+  label?: string;
 }
 
 export function PimFab(props: PimFabPropsType) {
@@ -158,7 +159,7 @@ export function PimFab(props: PimFabPropsType) {
   };
 
   return (
-    <Fab color="primary" style={style.floatingButton as any} onClick={props.onClick}>
+    <Fab color="primary" aria-label={props.label ?? "Add"} style={style.floatingButton as any} onClick={props.onClick}>
       <ContentAdd />
     </Fab>
   );

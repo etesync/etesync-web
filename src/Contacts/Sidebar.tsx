@@ -35,7 +35,7 @@ function SidebarListItem(props: ListItemPropsType) {
       secondaryAction={
         name &&
         selected && (
-          <IconButton onClick={editGroup}>
+          <IconButton aria-label="Edit group" onClick={editGroup}>
             <EditIcon />
           </IconButton>
         )
@@ -70,7 +70,7 @@ export default React.memo(function Sidebar(props: PropsType) {
     ));
 
   return (
-    <List dense>
+    <List dense aria-label="Groups">
       <SidebarListItem
         name={undefined}
         primaryText="All"
@@ -82,7 +82,7 @@ export default React.memo(function Sidebar(props: PropsType) {
 
       <div style={{ display: "flex", justifyContent: "space-between" }}>
         <ListSubheader>Groups</ListSubheader>
-        <IconButton edge="end" onClick={newGroup}>
+        <IconButton edge="end" aria-label="New group" onClick={newGroup}>
           <AddIcon />
         </IconButton>
       </div>

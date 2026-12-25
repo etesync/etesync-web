@@ -150,6 +150,7 @@ export default function SignupPage() {
     advancedSettings = (
       <React.Fragment>
         <TextField
+          id="signup-server"
           type="url"
           style={styles.textField}
           error={!!errors.server}
@@ -187,6 +188,7 @@ export default function SignupPage() {
 
       <form style={styles.form} onSubmit={signup}>
         <TextField
+          id="signup-username"
           type="text"
           style={styles.textField}
           error={!!errors.username}
@@ -197,6 +199,7 @@ export default function SignupPage() {
         />
         <br />
         <TextField
+          id="signup-email"
           type="email"
           style={styles.textField}
           error={!!errors.email}

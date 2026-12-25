@@ -149,13 +149,23 @@ export default function Toolbar(props: PropsType) {
           <MenuItem>
             <ListItemText style={{ marginRight: "1.5em" }}>Show completed</ListItemText>
             <ListItemSecondaryAction>
-              <Switch checked={showCompleted} onChange={(_e, checked) => setShowCompleted(checked)} edge="end" />
+              <Switch
+                checked={showCompleted}
+                onChange={(_e, checked) => setShowCompleted(checked)}
+                edge="end"
+                inputProps={{ "aria-label": "Show completed" }}
+              />
             </ListItemSecondaryAction>
           </MenuItem>
           <MenuItem>
             <ListItemText style={{ marginRight: "1.5em" }}>Show hidden</ListItemText>
             <ListItemSecondaryAction>
-              <Switch checked={showHidden} onChange={(_e, checked) => setShowHidden(checked)} edge="end" />
+              <Switch
+                checked={showHidden}
+                onChange={(_e, checked) => setShowHidden(checked)}
+                edge="end"
+                inputProps={{ "aria-label": "Show hidden" }}
+              />
             </ListItemSecondaryAction>
           </MenuItem>
         </Menu>

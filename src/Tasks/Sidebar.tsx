@@ -61,7 +61,7 @@ export default React.memo(function Sidebar(props: { tasks: TaskType[] }) {
     ));
 
   return (
-    <List dense>
+    <List dense aria-label="Task filters">
       <SidebarListItem name={null} primaryText="All" icon={<InboxIcon />} amount={tasks.length} />
       <SidebarListItem name="today" primaryText="Due today" icon={<TodayIcon />} amount={amountDueToday} />
 

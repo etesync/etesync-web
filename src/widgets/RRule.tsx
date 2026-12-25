@@ -154,6 +154,7 @@ export default function RRule(props: PropsType) {
         <span>Repeat</span>
         <Select
           value={options.freq}
+          inputProps={{ "aria-label": "Repeat frequency" }}
           style={{ marginLeft: "0.5em" }}
           onChange={(event: React.FormEvent<{ value: unknown }>) => {
             const freq = (event.target as HTMLSelectElement).value as ICAL.FrequencyValues;
@@ -166,7 +167,7 @@ export default function RRule(props: PropsType) {
         <TextField
           style={{ marginLeft: "0.5em", width: "2.2em" }}
           type="number"
-          inputProps={{ min: 1, max: 99 }}
+          inputProps={{ min: 1, max: 99, "aria-label": "Repeat interval" }}
           value={options.interval ?? 1}
           onChange={(event: React.FormEvent<{ value: unknown }>) => {
             event.preventDefault();
@@ -274,6 +275,7 @@ export default function RRule(props: PropsType) {
       <div style={{ display: "inline-flex", alignItems: "center" }}>
         <Select
           value={getEnds()}
+          inputProps={{ "aria-label": "Repeat ends" }}
           style={{ marginRight: "0.5em" }}
           onChange={(event: React.FormEvent<{ value: unknown }>) => {
             const value = Number((event.target as HTMLSelectElement).value);
@@ -307,7 +309,7 @@ export default function RRule(props: PropsType) {
               type="number"
               value={options.count}
               style={{ width: "4em" }}
-              inputProps={{ min: 1, step: 1 }}
+              inputProps={{ min: 1, step: 1, "aria-label": "Number of events" }}
               onChange={(event: React.FormEvent<{ value: unknown }>) => {
                 event.preventDefault();
                 const inputNode = event.currentTarget as HTMLInputElement;

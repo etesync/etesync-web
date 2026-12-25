@@ -87,7 +87,7 @@ class AddressBook extends React.PureComponent<PropsType> {
     const entries = this.props.filter ? sortedEntries.filter(this.props.filter) : sortedEntries;
 
     return (
-      <List style={{ height: "calc(100vh - 350px)" }}>
+      <List aria-label="Contacts" style={{ height: "calc(100vh - 350px)" }}>
         <AutoSizer>
           {({ height, width }) => (
             <VirtualizedList

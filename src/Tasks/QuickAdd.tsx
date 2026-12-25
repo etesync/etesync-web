@@ -42,7 +42,14 @@ function QuickAdd(props: PropsType) {
 
   return (
     <form onSubmit={handleSubmit} style={style}>
-      <TextField label="Add a new task" variant="outlined" fullWidth value={title} onChange={handleChange} />
+      <TextField
+        id="task-quick-add"
+        label="Add a new task"
+        variant="outlined"
+        fullWidth
+        value={title}
+        onChange={handleChange}
+      />
     </form>
   );
 }

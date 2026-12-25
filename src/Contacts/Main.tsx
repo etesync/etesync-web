@@ -107,7 +107,7 @@ export default function ContactsMain() {
           }
           onNewGroupClick={() => history.push(routeResolver.getRoute("pim.contacts.new.group"))}
         />
-        <PimFab onClick={() => history.push(routeResolver.getRoute("pim.contacts.new.contact"))} />
+        <PimFab label="New contact" onClick={() => history.push(routeResolver.getRoute("pim.contacts.new.contact"))} />
       </Route>
       <Route path={routeResolver.getRoute("pim.contacts.new.group")} exact>
         <GroupEdit

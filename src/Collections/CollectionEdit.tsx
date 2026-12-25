@@ -152,8 +152,9 @@ export default function CollectionEdit(props: PropsType) {
       <Container style={{ maxWidth: "30rem" }}>
         <form onSubmit={onSubmit}>
           <FormControl disabled={props.collection !== undefined} style={styles.fullWidth}>
-            <InputLabel>Collection type</InputLabel>
+            <InputLabel id="collection-type-label">Collection type</InputLabel>
             <Select
+              labelId="collection-type-label"
               name="type"
               required
               value={colType}
@@ -167,6 +168,7 @@ export default function CollectionEdit(props: PropsType) {
             </Select>
           </FormControl>
           <TextField
+            id="collection-name"
             name="name"
             required
             label="Name of this collection"
@@ -178,6 +180,7 @@ export default function CollectionEdit(props: PropsType) {
             helperText={errors.name}
           />
           <TextField
+            id="collection-description"
             name="description"
             label="Description (optional)"
             value={info.description}

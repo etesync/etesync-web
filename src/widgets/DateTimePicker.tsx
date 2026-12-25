@@ -32,8 +32,9 @@ class DateTimePicker extends React.PureComponent<PropsType> {
           format={dateFormat}
           ampm={false}
           showTodayButton
+          inputProps={{ "aria-label": this.props.placeholder }}
           KeyboardButtonProps={{
-            "aria-label": "change date",
+            "aria-label": `change date (${this.props.placeholder})`,
           }}
         />
       </MuiPickersUtilsProvider>

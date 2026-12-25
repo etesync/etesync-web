@@ -295,14 +295,16 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
           <TextField
             name="title"
             placeholder="Enter title"
+            inputProps={{ "aria-label": "Title" }}
             style={styles.fullWidth}
             value={this.state.title}
             onChange={this.handleInputChange}
           />
 
           <FormControl disabled={this.props.item !== undefined} style={styles.fullWidth}>
-            <InputLabel>Saving to</InputLabel>
+            <InputLabel id="task-collection-label">Saving to</InputLabel>
             <Select
+              labelId="task-collection-label"
               name="collectionUid"
               value={this.state.collectionUid}
               disabled={this.props.item !== undefined}
@@ -317,8 +319,13 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
           </FormControl>
 
           <FormControl style={styles.fullWidth}>
-            <InputLabel>Status</InputLabel>
-            <Select name="status" value={this.state.status} onChange={this.handleInputChange}>
+            <InputLabel id="task-status-label">Status</InputLabel>
+            <Select
+              labelId="task-status-label"
+              name="status"
+              value={this.state.status}
+              onChange={this.handleInputChange}
+            >
               <MenuItem value={TaskStatusType.NeedsAction}>Needs action</MenuItem>
               <MenuItem value={TaskStatusType.InProcess}>In progress</MenuItem>
               <MenuItem value={TaskStatusType.Completed}>Completed</MenuItem>
@@ -411,6 +418,7 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
           <TextField
             name="location"
             placeholder="Add location"
+            inputProps={{ "aria-label": "Location" }}
             style={styles.fullWidth}
             value={this.state.location}
             onChange={this.handleInputChange}
@@ -419,6 +427,7 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
           <TextField
             name="description"
             placeholder="Add description"
+            inputProps={{ "aria-label": "Description" }}
             multiline
             style={styles.fullWidth}
             value={this.state.description}
