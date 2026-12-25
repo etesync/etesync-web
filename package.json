@@ -10,7 +10,7 @@
     "@material-ui/pickers": "^3.2.10",
     "@material-ui/styles": "^4.10.0",
     "color": "^3.2.1",
-    "etebase": "^0.41.0",
+    "etebase": "^0.44.1",
     "fuse.js": "^5.0.9-beta",
     "ical.js": "^1.4.0",
     "immutable": "^4.0.0-rc.12",
