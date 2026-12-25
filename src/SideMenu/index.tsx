@@ -85,9 +85,7 @@ export default function SideMenu(props: PropsType) {
     <div style={{ overflowX: "hidden", width: 250 }}>
       <div className="App-drawer-header">
         <img alt="App logo" className="App-drawer-logo" src={logo} />
-        <div style={{ color: theme.palette.secondary.contrastText }}>
-          {username}
-        </div>
+        <div style={{ color: theme.palette.secondary.contrastText }}>{username}</div>
       </div>
       <List>
         <ListItem

@@ -18,27 +18,18 @@ function createAction<Func extends FunctionAny, MetaFunc extends FunctionAny>(
   return origCreateAction(actionType, payloadCreator, metaCreator as any) as any;
 }
 
-export const resetKey = createAction(
-  "RESET_KEY",
-  () => {
-    return null;
-  }
-);
+export const resetKey = createAction("RESET_KEY", () => {
+  return null;
+});
 
-export const logout = createAction(
-  "LOGOUT",
-  async (etebase: Etebase.Account) => {
-    // We don't wait on purpose, because we would like to logout and clear local data anyway
-    etebase.logout();
-  }
-);
+export const logout = createAction("LOGOUT", async (etebase: Etebase.Account) => {
+  // We don't wait on purpose, because we would like to logout and clear local data anyway
+  etebase.logout();
+});
 
-export const login = createAction(
-  "LOGIN",
-  async (etebase: Etebase.Account) => {
-    return etebase.save();
-  }
-);
+export const login = createAction("LOGIN", async (etebase: Etebase.Account) => {
+  return etebase.save();
+});
 
 export const setCacheCollection = createAction(
   "SET_CACHE_COLLECTION",
@@ -129,62 +120,38 @@ export const itemBatch = createAction(
   }
 );
 
-export const setSyncCollection = createAction(
-  "SET_SYNC_COLLECTION",
-  (uid: string, stoken: string) => {
-    return {
-      uid,
-      stoken,
-    };
-  }
-);
+export const setSyncCollection = createAction("SET_SYNC_COLLECTION", (uid: string, stoken: string) => {
+  return {
+    uid,
+    stoken,
+  };
+});
 
-export const setSyncGeneral = createAction(
-  "SET_SYNC_GENERAL",
-  (stoken: string | null) => {
-    return stoken;
-  }
-);
+export const setSyncGeneral = createAction("SET_SYNC_GENERAL", (stoken: string | null) => {
+  return stoken;
+});
 
-export const performSync = createAction(
-  "PERFORM_SYNC",
-  (syncPromise: Promise<any>) => {
-    return syncPromise;
-  }
-);
+export const performSync = createAction("PERFORM_SYNC", (syncPromise: Promise<any>) => {
+  return syncPromise;
+});
 
-export const appendError = createAction(
-  "APPEND_ERROR",
-  (error: Error | Error[]) => {
-    return error;
-  }
-);
+export const appendError = createAction("APPEND_ERROR", (error: Error | Error[]) => {
+  return error;
+});
 
-export const clearErros = createAction(
-  "CLEAR_ERRORS",
-  (_etesync: Etebase.Account) => {
-    return true;
-  }
-);
+export const clearErros = createAction("CLEAR_ERRORS", (_etesync: Etebase.Account) => {
+  return true;
+});
 
-export const pushMessage = createAction(
-  "PUSH_MESSAGE",
-  (message: Message) => {
-    return message;
-  }
-);
+export const pushMessage = createAction("PUSH_MESSAGE", (message: Message) => {
+  return message;
+});
 
-export const popMessage = createAction(
-  "POP_MESSAGE",
-  () => {
-    return true;
-  }
-);
+export const popMessage = createAction("POP_MESSAGE", () => {
+  return true;
+});
 
 // FIXME: Move the rest to their own file
-export const setSettings = createAction(
-  "SET_SETTINGS",
-  (settings: Partial<SettingsType>) => {
-    return { ...settings };
-  }
-);
+export const setSettings = createAction("SET_SETTINGS", (settings: Partial<SettingsType>) => {
+  return { ...settings };
+});

@@ -64,50 +64,38 @@ export default function ItemChangeHistory(props: PropsType) {
 
   React.useEffect(() => {
     if (item) {
-      loadRevisions(etebase, collection, item)
-        .then((entries) => setEntries(entries));
+      loadRevisions(etebase, collection, item).then((entries) => setEntries(entries));
     }
   }, [etebase, collection, item]);
 
   if (!item) {
-    return (<PageNotFound />);
+    return <PageNotFound />;
   }
 
   if (!entries) {
-    return (
-      <LoadingIndicator />
-    );
+    return <LoadingIndicator />;
   }
 
   return (
     <div style={{ height: "calc(100vh - 300px)" }}>
-      <Dialog
-        open={dialog !== undefined}
-        onClose={() => setDialog(undefined)}
-      >
-        <DialogTitle>
-          Raw Content
-        </DialogTitle>
+      <Dialog open={dialog !== undefined} onClose={() => setDialog(undefined)}>
+        <DialogTitle>Raw Content</DialogTitle>
         <DialogContent>
-          <div>Revision UID: <pre className="d-inline-block">{dialog?.item.etag}</pre></div>
-          <div>Content:
+          <div>
+            Revision UID: <pre className="d-inline-block">{dialog?.item.etag}</pre>
+          </div>
+          <div>
+            Content:
             <pre>{dialog?.content}</pre>
           </div>
         </DialogContent>
         <DialogActions>
-          <Button
-            color="primary"
-            onClick={() => setDialog(undefined)}
-          >
+          <Button color="primary" onClick={() => setDialog(undefined)}>
             Close
           </Button>
         </DialogActions>
       </Dialog>
-      <GenericChangeHistory
-        items={entries}
-        onItemClick={setDialog}
-      />
+      <GenericChangeHistory items={entries} onItemClick={setDialog} />
     </div>
   );
 }
-

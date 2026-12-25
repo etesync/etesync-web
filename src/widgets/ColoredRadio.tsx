@@ -23,10 +23,12 @@ export default function ColoredRadio(props: Props & Omit<FormControlLabelProps, 
   const { color, label, value, ...other } = props;
   const { root } = useStyles(props);
 
-  return <FormControlLabel
-    className={root}
-    label={label}
-    control={<Radio color="default" className={root} value={value} />}
-    {...other}
-  />;
+  return (
+    <FormControlLabel
+      className={root}
+      label={label}
+      control={<Radio color="default" className={root} value={value} />}
+      {...other}
+    />
+  );
 }

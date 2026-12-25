@@ -84,28 +84,20 @@ export const routeResolver = new RouteResolver({
           _base: ":entryUid",
         },
       },
-      members: {
-      },
+      members: {},
     },
     invitations: {
-      incoming: {
-      },
-      outgoing: {
-      },
+      incoming: {},
+      outgoing: {},
     },
     new: "new",
     import: "import",
   },
-  login: {
-  },
-  signup: {
-  },
-  wizard: {
-  },
-  settings: {
-  },
-  debug: {
-  },
+  login: {},
+  signup: {},
+  wizard: {},
+  settings: {},
+  debug: {},
 });
 
 interface AppBarPropsType {
@@ -114,20 +106,11 @@ interface AppBarPropsType {
 }
 
 function AppBarWitHistory(props: AppBarPropsType) {
-  const {
-    toggleDrawerIcon,
-    iconElementRight,
-    ...rest
-  } = props;
+  const { toggleDrawerIcon, iconElementRight, ...rest } = props;
   return (
-    <AppBar
-      position="static"
-      {...rest}
-    >
+    <AppBar position="static" {...rest}>
       <Toolbar>
-        <div style={{ marginLeft: -12, marginRight: 20 }}>
-          {toggleDrawerIcon}
-        </div>
+        <div style={{ marginLeft: -12, marginRight: 20 }}>{toggleDrawerIcon}</div>
 
         <div style={{ flexGrow: 1, fontSize: "1.25em" }} id="appbar-title" />
 
@@ -159,14 +142,20 @@ export default function App() {
     return false;
   }
 
-  const [darkModeBrowserPreference, setDarkModeBrowserPreference] = React.useState(Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches));
+  const [darkModeBrowserPreference, setDarkModeBrowserPreference] = React.useState(
+    Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches)
+  );
   const handleBrowserDarkModePreferenceChange = React.useCallback((e) => {
     setDarkModeBrowserPreference(e.matches);
   }, []);
   React.useEffect(() => {
-    window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", handleBrowserDarkModePreferenceChange);
+    window
+      .matchMedia?.("(prefers-color-scheme: dark)")
+      .addEventListener("change", handleBrowserDarkModePreferenceChange);
     return () => {
-      window.matchMedia?.("(prefers-color-scheme: dark)").removeEventListener("change", handleBrowserDarkModePreferenceChange);
+      window
+        .matchMedia?.("(prefers-color-scheme: dark)")
+        .removeEventListener("change", handleBrowserDarkModePreferenceChange);
     };
   }, [handleBrowserDarkModePreferenceChange]);
 
@@ -219,7 +208,7 @@ export default function App() {
     },
   });
 
-  const styles: {[key: string]: React.CSSProperties} = {
+  const styles: { [key: string]: React.CSSProperties } = {
     main: {
       backgroundColor: muiTheme.palette.background.default,
       color: muiTheme.palette.text.primary,
@@ -234,10 +223,14 @@ export default function App() {
       <BrowserRouter>
         <div style={styles.main} className={darkMode ? "theme-dark" : "theme-light"}>
           <AppBarWitHistory
-            toggleDrawerIcon={<IconButton onClick={toggleDrawer}><NavigationMenu /></IconButton>}
+            toggleDrawerIcon={
+              <IconButton onClick={toggleDrawer}>
+                <NavigationMenu />
+              </IconButton>
+            }
             iconElementRight={
               <>
-                {(errors.size > 0) && (
+                {errors.size > 0 && (
                   <IconButton onClick={() => setErrorsDialog(true)} title="Errors">
                     <Badge badgeContent={errors.size} color="error">
                       <ErrorsIcon />
@@ -257,9 +250,7 @@ export default function App() {
             onCancel={() => setErrorsDialog(false)}
             onOk={() => setErrorsDialog(false)}
           >
-            <h4>
-              Please contact developers if any of the errors below persist.
-            </h4>
+            <h4>Please contact developers if any of the errors below persist.</h4>
             <List>
               {errors.map((error, index) => (
                 <ListItem
@@ -273,10 +264,7 @@ export default function App() {
             </List>
           </ConfirmationDialog>
 
-          <Drawer
-            open={drawerOpen}
-            onClose={toggleDrawer}
-          >
+          <Drawer open={drawerOpen} onClose={toggleDrawer}>
             <SideMenu onCloseDrawerRequest={closeDrawer} />
           </Drawer>
 

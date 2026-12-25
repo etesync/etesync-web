@@ -21,7 +21,16 @@ import LoadingIndicator from "../widgets/LoadingIndicator";
 import EventEdit from "./EventEdit";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
 
-import { type CachedCollection, getItemNavigationUid, getDecryptCollectionsFunction, getDecryptItemsFunction, PimFab, itemDelete, itemSave, defaultColor } from "../Pim/helpers";
+import {
+  type CachedCollection,
+  getItemNavigationUid,
+  getDecryptCollectionsFunction,
+  getDecryptItemsFunction,
+  PimFab,
+  itemDelete,
+  itemSave,
+  defaultColor,
+} from "../Pim/helpers";
 import { historyPersistor } from "../persist-state-history";
 import ItemChangeHistory from "../Pim/ItemChangeHistory";
 
@@ -63,9 +72,7 @@ export default function CalendarsMain() {
   }, [items, collections]);
 
   if (!entries || !cachedCollections) {
-    return (
-      <LoadingIndicator />
-    );
+    return <LoadingIndicator />;
   }
 
   async function onItemSave(item: PimType, collectionUid: string, originalItem?: PimType): Promise<void> {
@@ -102,30 +109,19 @@ export default function CalendarsMain() {
 
   return (
     <Switch>
-      <Route
-        path={routeResolver.getRoute("pim.events")}
-        exact
-      >
+      <Route path={routeResolver.getRoute("pim.events")} exact>
         <PersistCalendar
           entries={flatEntries}
-          onItemClick={(item: EventType) => history.push(
-            routeResolver.getRoute("pim.events._id", { itemUid: getItemNavigationUid(item) })
-          )}
-          onSlotClick={(start?: Date, end?: Date) => history.push(
-            routeResolver.getRoute("pim.events.new"),
-            { start, end }
-          )}
+          onItemClick={(item: EventType) =>
+            history.push(routeResolver.getRoute("pim.events._id", { itemUid: getItemNavigationUid(item) }))
+          }
+          onSlotClick={(start?: Date, end?: Date) =>
+            history.push(routeResolver.getRoute("pim.events.new"), { start, end })
+          }
         />
-        <PimFab
-          onClick={() => history.push(
-            routeResolver.getRoute("pim.events.new")
-          )}
-        />
+        <PimFab onClick={() => history.push(routeResolver.getRoute("pim.events.new"))} />
       </Route>
-      <Route
-        path={routeResolver.getRoute("pim.events.new")}
-        exact
-      >
+      <Route path={routeResolver.getRoute("pim.events.new")} exact>
         <EventEdit
           collections={cachedCollections}
           onSave={onItemSave}
@@ -141,12 +137,10 @@ export default function CalendarsMain() {
           const [colUid, itemUid] = match.params.itemUid!.split("|");
           const cachedCollection = cachedCollections!.find((x) => x.collection.uid === colUid)!;
           if (!cachedCollection) {
-            return (<PageNotFound />);
+            return <PageNotFound />;
           }
 
-          return (
-            <ItemChangeHistory collection={cachedCollection} itemUid={itemUid} />
-          );
+          return <ItemChangeHistory collection={cachedCollection} itemUid={itemUid} />;
         }}
       />
       <Route
@@ -155,7 +149,7 @@ export default function CalendarsMain() {
           const [colUid, itemUid] = match.params.itemUid!.split("|");
           const item = entries.get(colUid)?.get(itemUid);
           if (!item) {
-            return (<PageNotFound />);
+            return <PageNotFound />;
           }
 
           const collection = collections!.find((x) => x.uid === colUid)!;
@@ -163,10 +157,7 @@ export default function CalendarsMain() {
 
           return (
             <Switch>
-              <Route
-                path={routeResolver.getRoute("pim.events._id.edit")}
-                exact
-              >
+              <Route path={routeResolver.getRoute("pim.events._id.edit")} exact>
                 <EventEdit
                   key={itemUid}
                   initialCollection={item.collectionUid}
@@ -178,10 +169,7 @@ export default function CalendarsMain() {
                   history={history}
                 />
               </Route>
-              <Route
-                path={routeResolver.getRoute("pim.events._id.duplicate")}
-                exact
-              >
+              <Route path={routeResolver.getRoute("pim.events._id.duplicate")} exact>
                 <EventEdit
                   key={itemUid}
                   initialCollection={item.collectionUid}
@@ -194,16 +182,15 @@ export default function CalendarsMain() {
                   duplicate
                 />
               </Route>
-              <Route
-                path={routeResolver.getRoute("pim.events._id")}
-                exact
-              >
+              <Route path={routeResolver.getRoute("pim.events._id")} exact>
                 <div style={{ textAlign: "right", marginBottom: 15 }}>
                   <Button
                     variant="contained"
                     style={styles.button}
                     onClick={() =>
-                      history.push(routeResolver.getRoute("pim.events._id.log", { itemUid: getItemNavigationUid(item) }))
+                      history.push(
+                        routeResolver.getRoute("pim.events._id.log", { itemUid: getItemNavigationUid(item) })
+                      )
                     }
                   >
                     <IconChangeHistory style={styles.leftIcon} />
@@ -216,7 +203,9 @@ export default function CalendarsMain() {
                     disabled={readOnly}
                     style={{ ...styles.button, marginLeft: 15 }}
                     onClick={() =>
-                      history.push(routeResolver.getRoute("pim.events._id.edit", { itemUid: getItemNavigationUid(item) }))
+                      history.push(
+                        routeResolver.getRoute("pim.events._id.edit", { itemUid: getItemNavigationUid(item) })
+                      )
                     }
                   >
                     <IconEdit style={styles.leftIcon} />
@@ -229,13 +218,14 @@ export default function CalendarsMain() {
                     disabled={readOnly}
                     style={{ ...styles.button, marginLeft: 15 }}
                     onClick={() =>
-                      history.push(routeResolver.getRoute("pim.events._id.duplicate", { itemUid: getItemNavigationUid(item) }))
+                      history.push(
+                        routeResolver.getRoute("pim.events._id.duplicate", { itemUid: getItemNavigationUid(item) })
+                      )
                     }
                   >
                     <IconDuplicate style={styles.leftIcon} />
                     Duplicate
                   </Button>
-
                 </div>
                 <Event item={item} />
               </Route>
@@ -248,4 +238,3 @@ export default function CalendarsMain() {
     </Switch>
   );
 }
-

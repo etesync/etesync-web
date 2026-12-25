@@ -64,22 +64,30 @@ const menuItemsEnds = [Ends.Forever, Ends.Until, Ends.After].map((key) => {
   }
 
   return (
-    <MenuItem key={key} value={key}>{displayhName}</MenuItem>
+    <MenuItem key={key} value={key}>
+      {displayhName}
+    </MenuItem>
   );
 });
 const menuItemsFrequency = ["YEARLY", "MONTHLY", "WEEKLY", "DAILY"].map((value) => {
   return (
-    <MenuItem key={value} value={value}>{value.toLowerCase()}</MenuItem>
+    <MenuItem key={value} value={value}>
+      {value.toLowerCase()}
+    </MenuItem>
   );
 });
 const menuItemMonths = months.map((month) => {
   return (
-    <MenuItem key={month} value={month}>{Months[month]}</MenuItem>
+    <MenuItem key={month} value={month}>
+      {Months[month]}
+    </MenuItem>
   );
 });
 const menuItemsWeekDays = weekdays.map((day) => {
   return (
-    <MenuItem key={day} value={WeekDay[day].toUpperCase()}>{WeekDay[day]}</MenuItem>
+    <MenuItem key={day} value={WeekDay[day].toUpperCase()}>
+      {WeekDay[day]}
+    </MenuItem>
   );
 });
 
@@ -125,7 +133,7 @@ export default function RRule(props: PropsType) {
 
     for (const key of Object.keys(updatedOptions)) {
       const value = (updatedOptions as any)[key];
-      if ((value === undefined) || (value?.length === 0)) {
+      if (value === undefined || value?.length === 0) {
         delete (updatedOptions as any)[key];
       }
     }
@@ -171,7 +179,7 @@ export default function RRule(props: PropsType) {
           }}
         />
       </div>
-      {(options.freq && options.freq !== "DAILY") &&
+      {options.freq && options.freq !== "DAILY" && (
         <div>
           <FormControl>
             <InputLabel>Weekdays</InputLabel>
@@ -182,16 +190,18 @@ export default function RRule(props: PropsType) {
               onChange={(event: React.ChangeEvent<{ value: unknown }>) => {
                 const value = event.target.value as string[];
                 updateRule({ byday: value });
-              }}>
+              }}
+            >
               {menuItemsWeekDays}
             </Select>
           </FormControl>
         </div>
-      }
+      )}
       {!disableComplex && (
         <div style={{ display: "flex" }}>
-          {(options.freq === "MONTHLY") &&
-            <Select value={options.bysetpos ? MonthRepeat.Bysetpos : MonthRepeat.Bymonthday}
+          {options.freq === "MONTHLY" && (
+            <Select
+              value={options.bysetpos ? MonthRepeat.Bysetpos : MonthRepeat.Bymonthday}
               onChange={(event: React.FormEvent<{ value: unknown }>) => {
                 const value = Number((event.target as HTMLInputElement).value);
                 if (value === MonthRepeat.Bymonthday) {
@@ -199,28 +209,31 @@ export default function RRule(props: PropsType) {
                 } else if (value === MonthRepeat.Bysetpos) {
                   updateRule({ bysetpos: [1], bymonthday: undefined, bymonth: undefined });
                 }
-              }}>
+              }}
+            >
               <MenuItem value={MonthRepeat.Bymonthday}>On</MenuItem>
               <MenuItem value={MonthRepeat.Bysetpos}>On the</MenuItem>
             </Select>
-          }
-          {options.bysetpos &&
-            <Select value={(options.bysetpos as number[])[0]}
+          )}
+          {options.bysetpos && (
+            <Select
+              value={(options.bysetpos as number[])[0]}
               onChange={(event: React.FormEvent<{ value: unknown }>) => {
                 updateRule({ bysetpos: [Number((event.target as HTMLInputElement).value)] });
-              }}>
+              }}
+            >
               <MenuItem value={1}>First</MenuItem>
               <MenuItem value={2}>Second</MenuItem>
               <MenuItem value={3}>Third</MenuItem>
               <MenuItem value={4}>Fourth</MenuItem>
               <MenuItem value={-1}>Last</MenuItem>
             </Select>
-          }
+          )}
         </div>
       )}
 
       <div>
-        {options.freq === "MONTHLY" &&
+        {options.freq === "MONTHLY" && (
           <TextField
             type="number"
             value={options.bymonthday ? (options.bymonthday as number[])[0] : undefined}
@@ -238,8 +251,8 @@ export default function RRule(props: PropsType) {
               }
             }}
           />
-        }
-        {options.freq === "YEARLY" &&
+        )}
+        {options.freq === "YEARLY" && (
           <div>
             <FormControl>
               <InputLabel>Months</InputLabel>
@@ -250,12 +263,13 @@ export default function RRule(props: PropsType) {
                 onChange={(event: React.ChangeEvent<{ value: unknown }>) => {
                   const value = event.target.value as string[];
                   updateRule({ bymonth: value.map((month) => Number(month)) });
-                }}>
+                }}
+              >
                 {menuItemMonths}
               </Select>
             </FormControl>
           </div>
-        }
+        )}
       </div>
       <div style={{ display: "inline-flex", alignItems: "center" }}>
         <Select
@@ -272,10 +286,11 @@ export default function RRule(props: PropsType) {
               updateOptions = { count: undefined, until: undefined };
             }
             updateRule(updateOptions);
-          }}>
+          }}
+        >
           {menuItemsEnds}
         </Select>
-        {options.until &&
+        {options.until && (
           <DateTimePicker
             dateOnly
             value={options.until?.toJSDate() || undefined}
@@ -285,8 +300,8 @@ export default function RRule(props: PropsType) {
               updateRule({ until: ICAL.Time.fromJSDate(value, true) });
             }}
           />
-        }
-        {options.count &&
+        )}
+        {options.count && (
           <>
             <TextField
               type="number"
@@ -305,9 +320,8 @@ export default function RRule(props: PropsType) {
             />
             <span style={{ marginLeft: "0.5em" }}>events</span>
           </>
-        }
+        )}
       </div>
-
     </div>
   );
 }

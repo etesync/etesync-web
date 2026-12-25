@@ -41,74 +41,53 @@ export default function CollectionMemberAddDialog(props: PropsType) {
   }
 
   function onOk() {
-    props.onOk(addUser, publicKey!, readOnly ? Etebase.CollectionAccessLevel.ReadOnly : Etebase.CollectionAccessLevel.ReadWrite);
+    props.onOk(
+      addUser,
+      publicKey!,
+      readOnly ? Etebase.CollectionAccessLevel.ReadOnly : Etebase.CollectionAccessLevel.ReadWrite
+    );
   }
 
   const { onClose } = props;
 
   if (error) {
     return (
-      <ConfirmationDialog
-          title="Error adding member"
-          labelOk="OK"
-          open
-          onOk={onClose}
-          onCancel={onClose}
-        >
-          User ({addUser}) not found.
-        </ConfirmationDialog>
+      <ConfirmationDialog title="Error adding member" labelOk="OK" open onOk={onClose} onCancel={onClose}>
+        User ({addUser}) not found.
+      </ConfirmationDialog>
     );
   }
 
   if (publicKey) {
     return (
-      <ConfirmationDialog
-          title="Verify security fingerprint"
-          labelOk="OK"
-          open
-          onOk={onOk}
-          onCancel={onClose}
-        >
-          <p>
-            Verify {addUser}'s security fingerprint to ensure the encryption is secure.
-          </p>
-          <div style={{ textAlign: "center" }}>
-            <PrettyFingerprint publicKey={publicKey} />
-          </div>
-        </ConfirmationDialog>
+      <ConfirmationDialog title="Verify security fingerprint" labelOk="OK" open onOk={onOk} onCancel={onClose}>
+        <p>Verify {addUser}'s security fingerprint to ensure the encryption is secure.</p>
+        <div style={{ textAlign: "center" }}>
+          <PrettyFingerprint publicKey={publicKey} />
+        </div>
+      </ConfirmationDialog>
     );
   } else {
     return (
-      <ConfirmationDialog
-          title="Invite user"
-          labelOk="OK"
-          open={!userChosen}
-          onOk={onAddRequest}
-          onCancel={onClose}
-        >
-          {userChosen ?
-            <LoadingIndicator />
-            :
-            <>
-              <TextField
-                name="addUser"
-                placeholder="Username"
-                style={{ width: "100%" }}
-                value={addUser}
-                onChange={(ev) => setAddUser(ev.target.value)}
-              />
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={readOnly}
-                    onChange={(event) => setReadOnly(event.target.checked)}
-                  />
-                }
-                label="Read only?"
-              />
-            </>
-          }
-        </ConfirmationDialog>
+      <ConfirmationDialog title="Invite user" labelOk="OK" open={!userChosen} onOk={onAddRequest} onCancel={onClose}>
+        {userChosen ? (
+          <LoadingIndicator />
+        ) : (
+          <>
+            <TextField
+              name="addUser"
+              placeholder="Username"
+              style={{ width: "100%" }}
+              value={addUser}
+              onChange={(ev) => setAddUser(ev.target.value)}
+            />
+            <FormControlLabel
+              control={<Checkbox checked={readOnly} onChange={(event) => setReadOnly(event.target.checked)} />}
+              label="Read only?"
+            />
+          </>
+        )}
+      </ConfirmationDialog>
     );
   }
 }

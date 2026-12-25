@@ -48,9 +48,7 @@ export default function SignupPage() {
   const [errors, setErrors] = React.useState<FormErrors>({});
 
   if (credentials) {
-    return (
-      <Redirect to={routeResolver.getRoute("wizard")} />
-    );
+    return <Redirect to={routeResolver.getRoute("wizard")} />;
   }
 
   async function signup(e: React.FormEvent<any>) {
@@ -87,17 +85,17 @@ export default function SignupPage() {
         setErrors({});
       }
 
-      const serverUrl = (showAdvanced) ? server : C.defaultServerUrl;
+      const serverUrl = showAdvanced ? server : C.defaultServerUrl;
       const user: Etebase.User = {
         username,
         email,
       };
-      const etebase = await startTask((async () => {
+      const etebase = await startTask(async () => {
         return await Etebase.Account.signup(user, password, serverUrl);
-      }));
+      });
       dispatch(login(etebase));
     } catch (e) {
-      if ((e instanceof Etebase.HttpError) && (e.content)) {
+      if (e instanceof Etebase.HttpError && e.content) {
         let found = false;
         if (e.content.errors) {
           for (const field of e.content.errors) {
@@ -127,8 +125,7 @@ export default function SignupPage() {
   }
 
   const styles = {
-    form: {
-    },
+    form: {},
     infoAlert: {
       marginTop: 20,
     },
@@ -178,17 +175,15 @@ export default function SignupPage() {
   return (
     <Container style={{ maxWidth: "30rem" }}>
       <h2 style={{ marginBottom: "0.1em" }}>Signup</h2>
-      <div style={{ fontSize: "90%" }}>or <Link to={routeResolver.getRoute("home")}>log in to your account</Link></div>
+      <div style={{ fontSize: "90%" }}>
+        or <Link to={routeResolver.getRoute("home")}>log in to your account</Link>
+      </div>
 
-      <Alert
-        style={styles.infoAlert}
-        severity="info"
-      >
+      <Alert style={styles.infoAlert} severity="info">
         <a href={C.pricing} style={{ color: "inherit", textDecoration: "inherit", display: "block" }}>
           You are signing up for a free trial. Click here for pricing information.
         </a>
       </Alert>
-
 
       <form style={styles.form} onSubmit={signup}>
         <TextField
@@ -226,19 +221,15 @@ export default function SignupPage() {
 
         <FormGroup>
           <FormControlLabel
-            control={
-              <Switch
-                color="primary"
-                checked={showAdvanced}
-                onChange={() => setShowAdvanced(!showAdvanced)}
-              />
-            }
+            control={<Switch color="primary" checked={showAdvanced} onChange={() => setShowAdvanced(!showAdvanced)} />}
             label="Advanced settings"
           />
         </FormGroup>
         {advancedSettings}
         {errors.general && (
-          <Alert severity="error" style={styles.infoAlert}>{errors.general}</Alert>
+          <Alert severity="error" style={styles.infoAlert}>
+            {errors.general}
+          </Alert>
         )}
 
         <Alert severity="warning" style={styles.infoAlert}>
@@ -250,16 +241,8 @@ export default function SignupPage() {
         </p>
 
         <div style={styles.submit}>
-          <Button
-            variant="contained"
-            type="submit"
-            color="secondary"
-            disabled={loading}
-          >
-            {loading ? (
-              <CircularProgress />
-            ) : "Sign Up"
-            }
+          <Button variant="contained" type="submit" color="secondary" disabled={loading}>
+            {loading ? <CircularProgress /> : "Sign Up"}
           </Button>
         </div>
       </form>

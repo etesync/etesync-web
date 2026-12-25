@@ -20,7 +20,15 @@ import LoadingIndicator from "../widgets/LoadingIndicator";
 import TaskEdit from "./TaskEdit";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
 
-import { type CachedCollection, getItemNavigationUid, getDecryptCollectionsFunction, getDecryptItemsFunction, PimFab, itemSave, itemDelete } from "../Pim/helpers";
+import {
+  type CachedCollection,
+  getItemNavigationUid,
+  getDecryptCollectionsFunction,
+  getDecryptItemsFunction,
+  PimFab,
+  itemSave,
+  itemDelete,
+} from "../Pim/helpers";
 import ItemChangeHistory from "../Pim/ItemChangeHistory";
 
 const colType = "etebase.vtodo";
@@ -51,9 +59,7 @@ export default function TasksMain() {
   }, [items, collections]);
 
   if (!entries || !cachedCollections) {
-    return (
-      <LoadingIndicator />
-    );
+    return <LoadingIndicator />;
   }
 
   async function onItemSave(item: PimType, collectionUid: string, originalItem?: PimType): Promise<void> {
@@ -90,28 +96,18 @@ export default function TasksMain() {
 
   return (
     <Switch>
-      <Route
-        path={routeResolver.getRoute("pim.tasks")}
-        exact
-      >
+      <Route path={routeResolver.getRoute("pim.tasks")} exact>
         <TaskList
           entries={flatEntries}
           collections={cachedCollections}
-          onItemClick={(item: TaskType) => history.push(
-            routeResolver.getRoute("pim.tasks._id", { itemUid: getItemNavigationUid(item) })
-          )}
+          onItemClick={(item: TaskType) =>
+            history.push(routeResolver.getRoute("pim.tasks._id", { itemUid: getItemNavigationUid(item) }))
+          }
           onItemSave={onItemSave}
         />
-        <PimFab
-          onClick={() => history.push(
-            routeResolver.getRoute("pim.tasks.new")
-          )}
-        />
+        <PimFab onClick={() => history.push(routeResolver.getRoute("pim.tasks.new"))} />
       </Route>
-      <Route
-        path={routeResolver.getRoute("pim.tasks.new")}
-        exact
-      >
+      <Route path={routeResolver.getRoute("pim.tasks.new")} exact>
         <TaskEdit
           collections={cachedCollections}
           onSave={onItemSave}
@@ -127,12 +123,10 @@ export default function TasksMain() {
           const [colUid, itemUid] = match.params.itemUid!.split("|");
           const cachedCollection = cachedCollections!.find((x) => x.collection.uid === colUid)!;
           if (!cachedCollection) {
-            return (<PageNotFound />);
+            return <PageNotFound />;
           }
 
-          return (
-            <ItemChangeHistory collection={cachedCollection} itemUid={itemUid} />
-          );
+          return <ItemChangeHistory collection={cachedCollection} itemUid={itemUid} />;
         }}
       />
       <Route
@@ -141,7 +135,7 @@ export default function TasksMain() {
           const [colUid, itemUid] = match.params.itemUid!.split("|");
           const item = entries.get(colUid)?.get(itemUid);
           if (!item) {
-            return (<PageNotFound />);
+            return <PageNotFound />;
           }
 
           const collection = collections!.find((x) => x.uid === colUid)!;
@@ -149,10 +143,7 @@ export default function TasksMain() {
 
           return (
             <Switch>
-              <Route
-                path={routeResolver.getRoute("pim.tasks._id.edit")}
-                exact
-              >
+              <Route path={routeResolver.getRoute("pim.tasks._id.edit")} exact>
                 <TaskEdit
                   key={itemUid}
                   initialCollection={item.collectionUid}
@@ -164,10 +155,7 @@ export default function TasksMain() {
                   history={history}
                 />
               </Route>
-              <Route
-                path={routeResolver.getRoute("pim.tasks._id")}
-                exact
-              >
+              <Route path={routeResolver.getRoute("pim.tasks._id")} exact>
                 <div style={{ textAlign: "right", marginBottom: 15 }}>
                   <Button
                     variant="contained"
@@ -186,13 +174,14 @@ export default function TasksMain() {
                     disabled={readOnly}
                     style={{ ...styles.button, marginLeft: 15 }}
                     onClick={() =>
-                      history.push(routeResolver.getRoute("pim.tasks._id.edit", { itemUid: getItemNavigationUid(item) }))
+                      history.push(
+                        routeResolver.getRoute("pim.tasks._id.edit", { itemUid: getItemNavigationUid(item) })
+                      )
                     }
                   >
                     <IconEdit style={styles.leftIcon} />
                     Edit
                   </Button>
-
                 </div>
                 <Task item={item} />
               </Route>
@@ -205,4 +194,3 @@ export default function TasksMain() {
     </Switch>
   );
 }
-

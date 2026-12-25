@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 export const appName = "EteSync";
-export const defaultServerUrl = import.meta.env.REACT_APP_DEFAULT_API_PATH ?? "https://api.etebase.com/partner/etesync/";
+export const defaultServerUrl =
+  import.meta.env.REACT_APP_DEFAULT_API_PATH ?? "https://api.etebase.com/partner/etesync/";
 export const homePage = "https://www.etesync.com/";
 export const faq = `${homePage}faq/`;
 export const pricing = `${homePage}pricing/`;

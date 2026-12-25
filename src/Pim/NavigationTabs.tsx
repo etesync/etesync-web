@@ -43,15 +43,10 @@ export default function PimNavigationTabs(props: PropsType) {
       variant="fullWidth"
       style={{ backgroundColor: theme.palette.primary.main }}
       value={selected}
-      onChange={(_event, value) => history.push(
-        routeResolver.getRoute(`pim.${tabs[value].linkValue}`)
-      )}
+      onChange={(_event, value) => history.push(routeResolver.getRoute(`pim.${tabs[value].linkValue}`))}
     >
       {tabs.map((x) => (
-        <Tab
-          key={x.linkValue}
-          label={x.title}
-        />
+        <Tab key={x.linkValue} label={x.title} />
       ))}
     </Tabs>
   );

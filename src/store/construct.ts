@@ -11,16 +11,29 @@ import * as Etebase from "etebase";
 import { type List, Map as ImmutableMap } from "immutable";
 import {
   type SettingsType,
-  fetchCount, credentials, settingsReducer, encryptionKeyReducer, errorsReducer, messagesReducer,
-  syncGeneral, syncCollections, collections, items,
-  type SyncGeneralData, type SyncCollectionsData, type CacheCollectionsData, type CacheItemsData, type CredentialsData, type Message,
+  fetchCount,
+  credentials,
+  settingsReducer,
+  encryptionKeyReducer,
+  errorsReducer,
+  messagesReducer,
+  syncGeneral,
+  syncCollections,
+  collections,
+  items,
+  type SyncGeneralData,
+  type SyncCollectionsData,
+  type CacheCollectionsData,
+  type CacheItemsData,
+  type CredentialsData,
+  type Message,
 } from "./reducers";
 
 export interface StoreState {
   fetchCount: number;
   credentials: CredentialsData;
   settings: SettingsType;
-  encryptionKey: {key: string};
+  encryptionKey: { key: string };
   sync: {
     collections: SyncCollectionsData;
     general: SyncGeneralData;
@@ -127,14 +140,20 @@ const reducers = combineReducers({
   settings: persistReducer(settingsPersistConfig, settingsReducer),
   credentials: persistReducer(credentialsPersistConfig, credentials),
   encryptionKey: persistReducer(encryptionKeyPersistConfig, encryptionKeyReducer),
-  sync: persistReducer(syncPersistConfig, combineReducers({
-    collections: syncCollections,
-    general: syncGeneral,
-  })),
-  cache: persistReducer(cachePersistConfig, combineReducers({
-    collections,
-    items,
-  })),
+  sync: persistReducer(
+    syncPersistConfig,
+    combineReducers({
+      collections: syncCollections,
+      general: syncGeneral,
+    })
+  ),
+  cache: persistReducer(
+    cachePersistConfig,
+    combineReducers({
+      collections,
+      items,
+    })
+  ),
   errors: errorsReducer,
   messages: messagesReducer,
 });

@@ -64,8 +64,8 @@ export default function Debug() {
           const itemMgr = colMgr.getItemManager(col);
 
           const wantedEntries: Record<string, boolean> = {};
-          const wantAll = (itemsUids.trim() === "all");
-          itemsUids.split("\n").forEach((ent) => wantedEntries[ent.trim()] = true);
+          const wantAll = itemsUids.trim() === "all";
+          itemsUids.split("\n").forEach((ent) => (wantedEntries[ent.trim()] = true));
 
           const retEntries = [];
           console.log(wantAll, colItems.size);

@@ -39,7 +39,11 @@ export default function ImportDialog(props: PropsType) {
   const [loading, setLoading] = React.useState(false);
   const [itemsProcessed, setItemsProccessed] = React.useState<number>();
 
-  function onFileDropCommon(itemsCreator: (fileText: string) => PimType[], acceptedFiles: File[], rejectedFiles: File[]) {
+  function onFileDropCommon(
+    itemsCreator: (fileText: string) => PimType[],
+    acceptedFiles: File[],
+    rejectedFiles: File[]
+  ) {
     // XXX: implement handling of rejectedFiles
     const reader = new FileReader();
 
@@ -174,40 +178,33 @@ export default function ImportDialog(props: PropsType) {
   }
 
   return (
-    <Dialog
-        open={props.open}
-        onClose={onClose}
-      >
-        <DialogTitle>Import entries from file?</DialogTitle>
-        <DialogContent>
-          {(itemsProcessed !== undefined) ? (
-            <p>Imported {itemsProcessed} items.</p>
-          ) : (loading ?
-            <LoadingIndicator style={{ display: "block", margin: "auto" }} />
-            :
-            <Dropzone
-              onDrop={dropFunction}
-              multiple={false}
-              accept={acceptTypes}
-            >
-              {({ getRootProps, getInputProps }) => (
-                <section>
-                  <div {...getRootProps()}>
-                    <input {...getInputProps()} />
-                    <DialogContentText id="alert-dialog-description">
-                      To import entries from a file, drag 'n' drop it here, or click to open the file selector.
-                    </DialogContentText>
-                  </div>
-                </section>
-              )}
-            </Dropzone>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={loading} onClick={onClose} color="primary">
-            Close
-          </Button>
-        </DialogActions>
-      </Dialog>
+    <Dialog open={props.open} onClose={onClose}>
+      <DialogTitle>Import entries from file?</DialogTitle>
+      <DialogContent>
+        {itemsProcessed !== undefined ? (
+          <p>Imported {itemsProcessed} items.</p>
+        ) : loading ? (
+          <LoadingIndicator style={{ display: "block", margin: "auto" }} />
+        ) : (
+          <Dropzone onDrop={dropFunction} multiple={false} accept={acceptTypes}>
+            {({ getRootProps, getInputProps }) => (
+              <section>
+                <div {...getRootProps()}>
+                  <input {...getInputProps()} />
+                  <DialogContentText id="alert-dialog-description">
+                    To import entries from a file, drag 'n' drop it here, or click to open the file selector.
+                  </DialogContentText>
+                </div>
+              </section>
+            )}
+          </Dropzone>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button disabled={loading} onClick={onClose} color="primary">
+          Close
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }

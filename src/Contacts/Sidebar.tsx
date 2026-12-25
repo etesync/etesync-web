@@ -32,10 +32,13 @@ function SidebarListItem(props: ListItemPropsType) {
       selected={selected}
       leftIcon={icon}
       primaryText={primaryText}
-      secondaryAction={name && selected &&
-        <IconButton onClick={editGroup}>
-          <EditIcon />
-        </IconButton>
+      secondaryAction={
+        name &&
+        selected && (
+          <IconButton onClick={editGroup}>
+            <EditIcon />
+          </IconButton>
+        )
       }
     />
   );
@@ -52,17 +55,19 @@ interface PropsType {
 export default React.memo(function Sidebar(props: PropsType) {
   const { groups, filterByGroup, setFilterByGroup, newGroup, editGroup } = props;
 
-  const groupList = [...groups].sort((a, b) => a.fn.localeCompare(b.fn)).map((group) => (
-    <SidebarListItem
-      key={group.uid}
-      name={group.uid}
-      primaryText={group.fn}
-      icon={<LabelIcon />}
-      filterByGroup={filterByGroup}
-      setFilterByGroup={setFilterByGroup}
-      editGroup={() => editGroup(group)}
-    />
-  ));
+  const groupList = [...groups]
+    .sort((a, b) => a.fn.localeCompare(b.fn))
+    .map((group) => (
+      <SidebarListItem
+        key={group.uid}
+        name={group.uid}
+        primaryText={group.fn}
+        icon={<LabelIcon />}
+        filterByGroup={filterByGroup}
+        setFilterByGroup={setFilterByGroup}
+        editGroup={() => editGroup(group)}
+      />
+    ));
 
   return (
     <List dense>
@@ -76,13 +81,8 @@ export default React.memo(function Sidebar(props: PropsType) {
       />
 
       <div style={{ display: "flex", justifyContent: "space-between" }}>
-        <ListSubheader>
-          Groups
-        </ListSubheader>
-        <IconButton
-          edge="end"
-          onClick={newGroup}
-        >
+        <ListSubheader>Groups</ListSubheader>
+        <IconButton edge="end" onClick={newGroup}>
           <AddIcon />
         </IconButton>
       </div>

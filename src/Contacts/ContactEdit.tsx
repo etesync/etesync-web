@@ -29,38 +29,23 @@ import { ContactType } from "../pim-types";
 import type { History } from "history";
 import Autocomplete from "@material-ui/lab/Autocomplete";
 
-const telTypes = [
-  { type: "Home" },
-  { type: "Work" },
-  { type: "Cell" },
-  { type: "Other" },
-];
+const telTypes = [{ type: "Home" }, { type: "Work" }, { type: "Cell" }, { type: "Other" }];
 
 const emailTypes = telTypes;
 
-const addressTypes = [
-  { type: "Home" },
-  { type: "Work" },
-  { type: "Other" },
-];
+const addressTypes = [{ type: "Home" }, { type: "Work" }, { type: "Other" }];
 
-const imppTypes = [
-  { type: "Jabber" },
-  { type: "Hangouts" },
-  { type: "Other" },
-];
+const imppTypes = [{ type: "Jabber" }, { type: "Hangouts" }, { type: "Other" }];
 
 const TypeSelector = (props: any) => {
   const types = props.types as Array<{ type: string }>;
 
   return (
-    <Select
-      style={props.style}
-      value={props.value}
-      onChange={props.onChange}
-    >
+    <Select style={props.style} value={props.value} onChange={props.onChange}>
       {types.map((x) => (
-        <MenuItem key={x.type} value={x.type.toLowerCase()}>{x.type}</MenuItem>
+        <MenuItem key={x.type} value={x.type.toLowerCase()}>
+          {x.type}
+        </MenuItem>
       ))}
     </Select>
   );
@@ -100,18 +85,15 @@ const ValueTypeComponent = (props: ValueTypeComponentProps) => {
         value={props.value.value}
         onChange={(event: React.ChangeEvent<any>) => props.onChange(props.name, props.value.type, event.target.value)}
       />
-      <IconButton
-        onClick={() => props.onClearRequest(props.name)}
-        title="Remove"
-      >
+      <IconButton onClick={() => props.onClearRequest(props.name)} title="Remove">
         <IconClear />
       </IconButton>
       <TypeSelector
         value={props.value.type}
         types={props.types}
-        onChange={(event: React.ChangeEvent<HTMLSelectElement>) => (
+        onChange={(event: React.ChangeEvent<HTMLSelectElement>) =>
           props.onChange(props.name, event.target.value, props.value.value)
-        )}
+        }
       />
     </React.Fragment>
   );
@@ -207,14 +189,8 @@ class ContactEdit extends React.PureComponent<PropsType> {
       }
 
       // FIXME: Am I really getting all the values this way?
-      const propToValueType = (comp: ICAL.Component, propName: string) => (
-        comp.getAllProperties(propName).map((prop) => (
-          new ValueType(
-            prop.toJSON()[1].type,
-            prop.getFirstValue()
-          )
-        ))
-      );
+      const propToValueType = (comp: ICAL.Component, propName: string) =>
+        comp.getAllProperties(propName).map((prop) => new ValueType(prop.toJSON()[1].type, prop.getFirstValue()));
 
       this.state.phone = propToValueType(contact.comp, "tel");
       this.state.email = propToValueType(contact.comp, "email");
@@ -229,7 +205,6 @@ class ContactEdit extends React.PureComponent<PropsType> {
       this.state.org = propToStringType(contact.comp, "org");
       this.state.title = propToStringType(contact.comp, "title");
       this.state.note = propToStringType(contact.comp, "note");
-
     } else {
       this.state.uid = uuid.v4();
     }
@@ -345,11 +320,7 @@ class ContactEdit extends React.PureComponent<PropsType> {
   public onSubmit(e: React.FormEvent<any>) {
     e.preventDefault();
 
-    const contact = (this.props.item) ?
-      this.props.item.clone()
-      :
-      new ContactType(new ICAL.Component(["vcard", [], []]))
-      ;
+    const contact = this.props.item ? this.props.item.clone() : new ContactType(new ICAL.Component(["vcard", [], []]));
 
     const comp = contact.comp;
     this.addMetadata(contact, this.state.uid, false);
@@ -371,37 +342,34 @@ class ContactEdit extends React.PureComponent<PropsType> {
     });
 
     // Remove deleted groups
-    Object.keys(this.state.originalGroups).filter((x) => !this.state.newGroups.includes(x)).forEach((removed) => {
-      const deletedGroup = this.state.collectionGroups[removed];
-      const updatedGroup = deletedGroup.clone();
-      const members = updatedGroup.members.filter((uid: string) => uid !== this.state.uid);
-      updatedGroup.comp.removeAllProperties("member");
-      members.forEach((m: string) => updatedGroup.comp.addPropertyWithValue("member", `urn:uuid:${m}`));
-      this.props.onSave(updatedGroup, this.state.collectionUid, deletedGroup);
-    });
+    Object.keys(this.state.originalGroups)
+      .filter((x) => !this.state.newGroups.includes(x))
+      .forEach((removed) => {
+        const deletedGroup = this.state.collectionGroups[removed];
+        const updatedGroup = deletedGroup.clone();
+        const members = updatedGroup.members.filter((uid: string) => uid !== this.state.uid);
+        updatedGroup.comp.removeAllProperties("member");
+        members.forEach((m: string) => updatedGroup.comp.addPropertyWithValue("member", `urn:uuid:${m}`));
+        this.props.onSave(updatedGroup, this.state.collectionUid, deletedGroup);
+      });
 
     const lastName = this.state.lastName.trim();
     const firstName = this.state.firstName.trim();
     const middleName = this.state.middleName.trim();
     const namePrefix = this.state.namePrefix.trim();
     const nameSuffix = this.state.nameSuffix.trim();
-    
+
     let fn = `${namePrefix} ${firstName} ${middleName} ${lastName}`.trim();
 
-    if (fn === "") { 
+    if (fn === "") {
       fn = nameSuffix;
-    } else if (nameSuffix !== "") { 
+    } else if (nameSuffix !== "") {
       fn = `${fn}, ${nameSuffix}`;
     }
 
     comp.updatePropertyWithValue("fn", fn);
 
-    const name = [lastName,
-      firstName,
-      middleName,
-      namePrefix,
-      nameSuffix,
-    ];
+    const name = [lastName, firstName, middleName, namePrefix, nameSuffix];
 
     comp.updatePropertyWithValue("n", name);
 
@@ -422,9 +390,10 @@ class ContactEdit extends React.PureComponent<PropsType> {
     setProperties("tel", this.state.phone);
     setProperties("email", this.state.email);
     setProperties("adr", this.state.address);
-    setProperties("impp", this.state.impp.map((x) => (
-      { type: x.type, value: `${x.type}:${x.value}` }
-    )));
+    setProperties(
+      "impp",
+      this.state.impp.map((x) => ({ type: x.type, value: `${x.type}:${x.value}` }))
+    );
 
     function setProperty(name: string, value: string) {
       comp.removeAllProperties(name);
@@ -437,10 +406,9 @@ class ContactEdit extends React.PureComponent<PropsType> {
     setProperty("title", this.state.title);
     setProperty("note", this.state.note);
 
-    this.props.onSave(contact, this.state.collectionUid, this.props.item)
-      .then(() => {
-        this.props.history.goBack();
-      });
+    this.props.onSave(contact, this.state.collectionUid, this.props.item).then(() => {
+      this.props.history.goBack();
+    });
   }
 
   public onDeleteRequest() {
@@ -451,8 +419,7 @@ class ContactEdit extends React.PureComponent<PropsType> {
 
   public render() {
     const styles = {
-      form: {
-      },
+      form: {},
       fullWidth: {
         width: "100%",
         boxSizing: "border-box" as any,
@@ -466,21 +433,15 @@ class ContactEdit extends React.PureComponent<PropsType> {
 
     return (
       <React.Fragment>
-        <h2>
-          {this.props.item ? "Edit Contact" : "New Contact"}
-        </h2>
+        <h2>{this.props.item ? "Edit Contact" : "New Contact"}</h2>
         <form style={styles.form} onSubmit={this.onSubmit}>
           <FormControl disabled={this.props.item !== undefined} style={styles.fullWidth}>
-            <InputLabel>
-              Saving to
-            </InputLabel>
-            <Select
-              name="collectionUid"
-              value={this.state.collectionUid}
-              onChange={this.handleCollectionChange}
-            >
+            <InputLabel>Saving to</InputLabel>
+            <Select name="collectionUid" value={this.state.collectionUid} onChange={this.handleCollectionChange}>
               {this.props.collections.map((x) => (
-                <MenuItem key={x.collection.uid} value={x.collection.uid}>{x.metadata.name}</MenuItem>
+                <MenuItem key={x.collection.uid} value={x.collection.uid}>
+                  {x.metadata.name}
+                </MenuItem>
               ))}
             </Select>
           </FormControl>
@@ -527,10 +488,7 @@ class ContactEdit extends React.PureComponent<PropsType> {
 
           <div>
             Phone numbers
-            <IconButton
-              onClick={() => this.addValueType("phone")}
-              title="Add phone number"
-            >
+            <IconButton onClick={() => this.addValueType("phone")} title="Add phone number">
               <IconAdd />
             </IconButton>
           </div>
@@ -542,18 +500,15 @@ class ContactEdit extends React.PureComponent<PropsType> {
               types={telTypes}
               value={x}
               onClearRequest={(name: string) => this.removeValueType(name, idx)}
-              onChange={(name: string, type: string, value: string) => (
+              onChange={(name: string, type: string, value: string) =>
                 this.handleValueTypeChange(name, idx, { type, value })
-              )}
+              }
             />
           ))}
 
           <div>
             Emails
-            <IconButton
-              onClick={() => this.addValueType("email")}
-              title="Add email address"
-            >
+            <IconButton onClick={() => this.addValueType("email")} title="Add email address">
               <IconAdd />
             </IconButton>
           </div>
@@ -565,18 +520,15 @@ class ContactEdit extends React.PureComponent<PropsType> {
               types={emailTypes}
               value={x}
               onClearRequest={(name: string) => this.removeValueType(name, idx)}
-              onChange={(name: string, type: string, value: string) => (
+              onChange={(name: string, type: string, value: string) =>
                 this.handleValueTypeChange(name, idx, { type, value })
-              )}
+              }
             />
           ))}
 
           <div>
             IMPP
-            <IconButton
-              onClick={() => this.addValueType("impp", "jabber")}
-              title="Add impp address"
-            >
+            <IconButton onClick={() => this.addValueType("impp", "jabber")} title="Add impp address">
               <IconAdd />
             </IconButton>
           </div>
@@ -588,18 +540,15 @@ class ContactEdit extends React.PureComponent<PropsType> {
               types={imppTypes}
               value={x}
               onClearRequest={(name: string) => this.removeValueType(name, idx)}
-              onChange={(name: string, type: string, value: string) => (
+              onChange={(name: string, type: string, value: string) =>
                 this.handleValueTypeChange(name, idx, { type, value })
-              )}
+              }
             />
           ))}
 
           <div>
             Addresses
-            <IconButton
-              onClick={() => this.addValueType("address")}
-              title="Add address"
-            >
+            <IconButton onClick={() => this.addValueType("address")} title="Add address">
               <IconAdd />
             </IconButton>
           </div>
@@ -612,9 +561,9 @@ class ContactEdit extends React.PureComponent<PropsType> {
               multiline
               value={x}
               onClearRequest={(name: string) => this.removeValueType(name, idx)}
-              onChange={(name: string, type: string, value: string) => (
+              onChange={(name: string, type: string, value: string) =>
                 this.handleValueTypeChange(name, idx, { type, value })
-              )}
+              }
             />
           ))}
 
@@ -651,26 +600,16 @@ class ContactEdit extends React.PureComponent<PropsType> {
             options={Object.keys(this.state.collectionGroups)}
             value={this.state.newGroups}
             onChange={(_e, value) => this.handleChange("newGroups", value)}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                variant="standard"
-                label="Groups"
-                fullWidth
-              />
-            )}
+            renderInput={(params) => <TextField {...params} variant="standard" label="Groups" fullWidth />}
           />
 
           <div style={styles.submit}>
-            <Button
-              variant="contained"
-              onClick={this.props.onCancel}
-            >
+            <Button variant="contained" onClick={this.props.onCancel}>
               <IconCancel style={{ marginRight: 8 }} />
               Cancel
             </Button>
 
-            {this.props.item &&
+            {this.props.item && (
               <Button
                 variant="contained"
                 style={{ marginLeft: 15, backgroundColor: colors.red[500], color: "white" }}
@@ -679,14 +618,9 @@ class ContactEdit extends React.PureComponent<PropsType> {
                 <IconDelete style={{ marginRight: 8 }} />
                 Delete
               </Button>
-            }
+            )}
 
-            <Button
-              type="submit"
-              variant="contained"
-              color="secondary"
-              style={{ marginLeft: 15 }}
-            >
+            <Button type="submit" variant="contained" color="secondary" style={{ marginLeft: 15 }}>
               <IconSave style={{ marginRight: 8 }} />
               Save
             </Button>

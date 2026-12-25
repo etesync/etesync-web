@@ -16,32 +16,20 @@ import { useSelector, useDispatch } from "react-redux";
 import type { StoreState } from "./store";
 import { popMessage } from "./store/actions";
 
-
 export default function MainRouter() {
   return (
     <>
       <Switch>
-        <Route
-          path={routeResolver.getRoute("signup")}
-          exact
-        >
+        <Route path={routeResolver.getRoute("signup")} exact>
           <SignupPage />
         </Route>
-        <Route
-          path={routeResolver.getRoute("login")}
-          exact
-        >
+        <Route path={routeResolver.getRoute("login")} exact>
           <LoginPage />
         </Route>
-        <PrivateRoute
-          path={routeResolver.getRoute("wizard")}
-          exact
-        >
+        <PrivateRoute path={routeResolver.getRoute("wizard")} exact>
           <WizardPage />
         </PrivateRoute>
-        <PrivateRoute
-          path="*"
-        >
+        <PrivateRoute path="*">
           <SyncGate />
         </PrivateRoute>
       </Switch>
@@ -78,14 +66,14 @@ function PrivateRoute(props: Omit<RouteProps, "render">) {
   const { children, ...rest } = props;
 
   if (credentials === undefined) {
-    return (<LoadingIndicator style={{ display: "block", margin: "40px auto" }} />);
+    return <LoadingIndicator style={{ display: "block", margin: "40px auto" }} />;
   }
 
   return (
     <Route
       {...rest}
-      render={({ location }) => (
-        (credentials) ? (
+      render={({ location }) =>
+        credentials ? (
           children
         ) : (
           <Redirect
@@ -95,7 +83,7 @@ function PrivateRoute(props: Omit<RouteProps, "render">) {
             }}
           />
         )
-      )}
+      }
     />
   );
 }

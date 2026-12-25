@@ -52,15 +52,12 @@ export default function CollectionChangeEntries(props: PropsType) {
 
   React.useEffect(() => {
     if (items) {
-      decryptItems(items)
-        .then((entries) => setEntries(entries.get(collection.uid)));
+      decryptItems(items).then((entries) => setEntries(entries.get(collection.uid)));
     }
   }, [items]);
 
   if (!entries) {
-    return (
-      <LoadingIndicator />
-    );
+    return <LoadingIndicator />;
   }
 
   const entriesList = Array.from(entries.values()).sort((a_, b_) => {
@@ -90,7 +87,9 @@ export default function CollectionChangeEntries(props: PropsType) {
       <GenericChangeHistory
         items={entriesList}
         onItemClick={(item) =>
-          history.push(routeResolver.getRoute(changelogRoute, { itemUid: getRawItemNavigationUid(collection.uid, item.item.uid) }))
+          history.push(
+            routeResolver.getRoute(changelogRoute, { itemUid: getRawItemNavigationUid(collection.uid, item.item.uid) })
+          )
         }
       />
     </div>

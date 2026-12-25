@@ -31,22 +31,20 @@ export default function LoginPage() {
   const [fetchError, setFetchError] = React.useState<Error>();
 
   if (credentials) {
-    return (
-      <Redirect to={{ pathname: routeResolver.getRoute("wizard"), state: location.state }} />
-    );
+    return <Redirect to={{ pathname: routeResolver.getRoute("wizard"), state: location.state }} />;
   }
 
   async function onFormSubmit(username: string, password: string, serviceApiUrl?: string) {
     try {
       setLoading(true);
       setFetchError(undefined);
-      const etebase = await startTask((async () => {
+      const etebase = await startTask(async () => {
         return await Etebase.Account.login(username, password, serviceApiUrl ?? C.defaultServerUrl);
-      }));
+      });
       dispatch(login(etebase));
     } catch (e) {
       console.log(e);
-      if ((e instanceof Etebase.HttpError) && (e.status === 404)) {
+      if (e instanceof Etebase.HttpError && e.status === 404) {
         setFetchError(new Error("Etebase server not found: are you sure the server URL is correct?"));
       } else {
         setFetchError(e);
@@ -57,9 +55,7 @@ export default function LoginPage() {
   }
 
   if (credentials === undefined) {
-    return (
-      <LoadingIndicator />
-    );
+    return <LoadingIndicator />;
   } else {
     const style = {
       isSafe: {
@@ -75,24 +71,30 @@ export default function LoginPage() {
     return (
       <Container style={{ maxWidth: "30rem" }}>
         <h2 style={{ marginBottom: "0.1em" }}>Log In</h2>
-        <div style={{ fontSize: "90%" }}>or <Link to={routeResolver.getRoute("signup")}>create an account</Link></div>
-        <LoginForm
-          onSubmit={onFormSubmit}
-          loading={loading}
-          error={fetchError}
-        />
+        <div style={{ fontSize: "90%" }}>
+          or <Link to={routeResolver.getRoute("signup")}>create an account</Link>
+        </div>
+        <LoginForm onSubmit={onFormSubmit} loading={loading} error={fetchError} />
         <hr style={style.divider} />
         <ExternalLink style={style.isSafe} href="https://www.etesync.com/faq/#signed-pages">
           <img alt="SignedPgaes badge" src={SignedPagesBadge} />
         </ExternalLink>
         <ul>
-          <li><ExternalLink style={style.isSafe} href={C.homePage}>
-            The EteSync Website
-          </ExternalLink></li>
-          <li><ExternalLink style={style.isSafe} href={`${C.faq}#web-client`}>
-            Is the web client safe to use?
-          </ExternalLink></li>
-          <li><ExternalLink style={style.isSafe} href={C.sourceCode}>Source code</ExternalLink></li>
+          <li>
+            <ExternalLink style={style.isSafe} href={C.homePage}>
+              The EteSync Website
+            </ExternalLink>
+          </li>
+          <li>
+            <ExternalLink style={style.isSafe} href={`${C.faq}#web-client`}>
+              Is the web client safe to use?
+            </ExternalLink>
+          </li>
+          <li>
+            <ExternalLink style={style.isSafe} href={C.sourceCode}>
+              Source code
+            </ExternalLink>
+          </li>
         </ul>
       </Container>
     );

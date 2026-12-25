@@ -25,20 +25,20 @@ import type { CachedCollection } from "../Pim/helpers";
 import { pushMessage } from "../store/actions";
 
 function sortCompleted(a: TaskType, b: TaskType) {
-  return (!!a.finished === !!b.finished) ? 0 : (a.finished) ? 1 : -1;
+  return !!a.finished === !!b.finished ? 0 : a.finished ? 1 : -1;
 }
 
 function sortLastModifiedDate(aIn: TaskType, bIn: TaskType) {
   const a = aIn.lastModified?.toJSDate() ?? new Date(0);
   const b = bIn.lastModified?.toJSDate() ?? new Date(0);
-  return (a > b) ? -1 : (a < b) ? 1 : 0;
+  return a > b ? -1 : a < b ? 1 : 0;
 }
 
 function sortDueDate(aIn: TaskType, bIn: TaskType) {
   const impossiblyLargeDate = 8640000000000000;
   const a = aIn.dueDate?.toJSDate() ?? new Date(impossiblyLargeDate);
   const b = bIn.dueDate?.toJSDate() ?? new Date(impossiblyLargeDate);
-  return (a < b) ? -1 : (a > b) ? 1 : 0;
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function sortPriority(aIn: TaskType, bIn: TaskType) {
@@ -126,33 +126,34 @@ export default function TaskList(props: PropsType) {
     try {
       await props.onItemSave(clonedTask, task.collectionUid!, task);
       if (nextTask) {
-        dispatch(pushMessage({ message: `${nextTask.title} rescheduled for ${formatDate(nextTask.startDate ?? nextTask.dueDate)}`, severity: "success" }));
+        dispatch(
+          pushMessage({
+            message: `${nextTask.title} rescheduled for ${formatDate(nextTask.startDate ?? nextTask.dueDate)}`,
+            severity: "success",
+          })
+        );
       }
     } catch (_e) {
-      dispatch(pushMessage({ message: "Failed to save changes. This may be due to a network error.", severity: "error" }));
+      dispatch(
+        pushMessage({ message: "Failed to save changes. This may be due to a network error.", severity: "error" })
+      );
     }
   };
 
-  const potentialEntries = React.useMemo(
-    () => {
-      if (searchTerm) {
-        const result = new Fuse(props.entries, {
-          shouldSort: true,
-          threshold: 0.6,
-          maxPatternLength: 32,
-          minMatchCharLength: 2,
-          keys: [
-            "title",
-            "desc",
-          ],
-        }).search(searchTerm);
-        return result.map((x) => x.item);
-      } else {
-        return props.entries.filter((x) => (showCompleted || !x.finished) && (showHidden || !x.hidden));
-      }
-    },
-    [showCompleted, props.entries, searchTerm, showHidden]
-  );
+  const potentialEntries = React.useMemo(() => {
+    if (searchTerm) {
+      const result = new Fuse(props.entries, {
+        shouldSort: true,
+        threshold: 0.6,
+        maxPatternLength: 32,
+        minMatchCharLength: 2,
+        keys: ["title", "desc"],
+      }).search(searchTerm);
+      return result.map((x) => x.item);
+    } else {
+      return props.entries.filter((x) => (showCompleted || !x.finished) && (showHidden || !x.hidden));
+    }
+  }, [showCompleted, props.entries, searchTerm, showHidden]);
 
   let entries;
 
@@ -221,14 +222,17 @@ export default function TaskList(props: PropsType) {
       </Grid>
 
       <Grid item xs>
-
-        {props.collections?.[0] && <QuickAdd style={{ flexGrow: 1, marginRight: "0.75em" }} onSubmit={props.onItemSave} defaultCollection={props.collections?.[0]} />}
+        {props.collections?.[0] && (
+          <QuickAdd
+            style={{ flexGrow: 1, marginRight: "0.75em" }}
+            onSubmit={props.onItemSave}
+            defaultCollection={props.collections?.[0]}
+          />
+        )}
 
         <Divider style={{ marginTop: "1em" }} />
 
-        <List>
-          {itemList}
-        </List>
+        <List>{itemList}</List>
       </Grid>
     </Grid>
   );

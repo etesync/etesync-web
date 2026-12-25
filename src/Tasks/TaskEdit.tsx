@@ -141,7 +141,6 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
     this.setState({
       [name]: value,
     });
-
   }
 
   public handleInputChange(event: React.ChangeEvent<any>) {
@@ -203,11 +202,7 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
       }
     }
 
-    const task = (this.props.item) ?
-      this.props.item.clone()
-      :
-      new TaskType(null)
-      ;
+    const task = this.props.item ? this.props.item.clone() : new TaskType(null);
 
     task.uid = this.state.uid;
     task.summary = this.state.title;
@@ -240,7 +235,8 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
 
     task.component.updatePropertyWithValue("last-modified", ICAL.Time.now());
 
-    this.props.onSave(task, this.state.collectionUid, this.props.item)
+    this.props
+      .onSave(task, this.state.collectionUid, this.props.item)
       .then(() => {
         const nextTask = task.finished && task.getNextOccurence();
         if (nextTask) {
@@ -265,8 +261,7 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
 
   public render() {
     const styles = {
-      form: {
-      },
+      form: {},
       fullWidth: {
         width: "100%",
         boxSizing: "border-box" as any,
@@ -280,18 +275,17 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
     };
 
     const recurring = this.props.item?.isRecurring();
-    const differentTimezone = this.state.timezone && (this.state.timezone !== getCurrentTimezone()) && timezoneLoadFromName(this.state.timezone);
+    const differentTimezone =
+      this.state.timezone && this.state.timezone !== getCurrentTimezone() && timezoneLoadFromName(this.state.timezone);
 
     return (
       <React.Fragment>
-        <h2>
-          {this.props.item ? "Edit Task" : "New Task"}
-        </h2>
+        <h2>{this.props.item ? "Edit Task" : "New Task"}</h2>
         {recurring && (
           <div>
             <span style={{ color: "red" }}>IMPORTANT: </span>
-            This is a recurring task, for now, only editing the whole series
-            (by editing the first instance) is supported.
+            This is a recurring task, for now, only editing the whole series (by editing the first instance) is
+            supported.
           </div>
         )}
         <Toast open={!!this.state.error} severity="error" onClose={this.handleCloseToast}>
@@ -307,9 +301,7 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
           />
 
           <FormControl disabled={this.props.item !== undefined} style={styles.fullWidth}>
-            <InputLabel>
-              Saving to
-            </InputLabel>
+            <InputLabel>Saving to</InputLabel>
             <Select
               name="collectionUid"
               value={this.state.collectionUid}
@@ -317,20 +309,16 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
               onChange={this.handleInputChange}
             >
               {this.props.collections.map((x) => (
-                <MenuItem key={x.collection.uid} value={x.collection.uid}>{x.metadata.name}</MenuItem>
+                <MenuItem key={x.collection.uid} value={x.collection.uid}>
+                  {x.metadata.name}
+                </MenuItem>
               ))}
             </Select>
           </FormControl>
 
           <FormControl style={styles.fullWidth}>
-            <InputLabel>
-              Status
-            </InputLabel>
-            <Select
-              name="status"
-              value={this.state.status}
-              onChange={this.handleInputChange}
-            >
+            <InputLabel>Status</InputLabel>
+            <Select name="status" value={this.state.status} onChange={this.handleInputChange}>
               <MenuItem value={TaskStatusType.NeedsAction}>Needs action</MenuItem>
               <MenuItem value={TaskStatusType.InProcess}>In progress</MenuItem>
               <MenuItem value={TaskStatusType.Completed}>Completed</MenuItem>
@@ -362,7 +350,9 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
               onChange={(date?: Date) => this.setState({ start: date })}
             />
             {differentTimezone && this.state.start && (
-              <FormHelperText>{ICAL.Time.fromJSDate(this.state.start, false).convertToZone(differentTimezone!).toJSDate().toString()}</FormHelperText>
+              <FormHelperText>
+                {ICAL.Time.fromJSDate(this.state.start, false).convertToZone(differentTimezone!).toJSDate().toString()}
+              </FormHelperText>
             )}
           </FormControl>
 
@@ -375,7 +365,9 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
               onChange={(date?: Date) => this.setState({ due: date })}
             />
             {differentTimezone && this.state.due && (
-              <FormHelperText>{ICAL.Time.fromJSDate(this.state.due, false).convertToZone(differentTimezone!).toJSDate().toString()}</FormHelperText>
+              <FormHelperText>
+                {ICAL.Time.fromJSDate(this.state.due, false).convertToZone(differentTimezone!).toJSDate().toString()}
+              </FormHelperText>
             )}
           </FormControl>
 
@@ -393,29 +385,28 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
             />
           </FormGroup>
 
-          {(this.state.includeTime) && (
-            <TimezonePicker style={styles.fullWidth} value={this.state.timezone} onChange={(zone) => this.setState({ timezone: zone })} />
+          {this.state.includeTime && (
+            <TimezonePicker
+              style={styles.fullWidth}
+              value={this.state.timezone}
+              onChange={(zone) => this.setState({ timezone: zone })}
+            />
           )}
 
           <FormGroup>
             <FormControlLabel
               control={
-                <Switch
-                  name="recurring"
-                  checked={!!this.state.rrule}
-                  onChange={this.toggleRecurring}
-                  color="primary"
-                />
+                <Switch name="recurring" checked={!!this.state.rrule} onChange={this.toggleRecurring} color="primary" />
               }
               label="Recurring"
             />
           </FormGroup>
-          {this.state.rrule &&
+          {this.state.rrule && (
             <RRule
               onChange={this.handleRRuleChange}
               rrule={this.state.rrule ? this.state.rrule : { freq: "DAILY", interval: 1 }}
             />
-          }
+          )}
 
           <TextField
             name="location"
@@ -441,26 +432,16 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
             options={TaskTags}
             value={this.state.tags}
             onChange={(_e, value) => this.handleChange("tags", value)}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                variant="standard"
-                label="Tags"
-                fullWidth
-              />
-            )}
+            renderInput={(params) => <TextField {...params} variant="standard" label="Tags" fullWidth />}
           />
 
           <div style={styles.submit}>
-            <Button
-              variant="contained"
-              onClick={this.props.onCancel}
-            >
+            <Button variant="contained" onClick={this.props.onCancel}>
               <IconCancel style={{ marginRight: 8 }} />
               Cancel
             </Button>
 
-            {this.props.item &&
+            {this.props.item && (
               <Button
                 variant="contained"
                 style={{ marginLeft: 15, backgroundColor: colors.red[500], color: "white" }}
@@ -469,14 +450,9 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
                 <IconDelete style={{ marginRight: 8 }} />
                 Delete
               </Button>
-            }
+            )}
 
-            <Button
-              type="submit"
-              variant="contained"
-              color="secondary"
-              style={{ marginLeft: 15 }}
-            >
+            <Button type="submit" variant="contained" color="secondary" style={{ marginLeft: 15 }}>
               <IconSave style={{ marginRight: 8 }} />
               Save
             </Button>

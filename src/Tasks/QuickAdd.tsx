@@ -22,7 +22,6 @@ function QuickAdd(props: PropsType) {
   const [title, setTitle] = React.useState("");
   const { style, onSubmit: save, defaultCollection } = props;
 
-
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     setTitle(e.target.value);
   }
@@ -41,16 +40,9 @@ function QuickAdd(props: PropsType) {
     setTitle("");
   }
 
-
   return (
     <form onSubmit={handleSubmit} style={style}>
-      <TextField
-        label="Add a new task"
-        variant="outlined"
-        fullWidth
-        value={title}
-        onChange={handleChange}
-      />
+      <TextField label="Add a new task" variant="outlined" fullWidth value={title} onChange={handleChange} />
     </form>
   );
 }

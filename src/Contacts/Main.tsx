@@ -21,7 +21,15 @@ import ContactEdit from "./ContactEdit";
 import GroupEdit from "./GroupEdit";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
 
-import { type CachedCollection, getItemNavigationUid, getDecryptCollectionsFunction, getDecryptItemsFunction, PimFab, itemSave, itemDelete } from "../Pim/helpers";
+import {
+  type CachedCollection,
+  getItemNavigationUid,
+  getDecryptCollectionsFunction,
+  getDecryptItemsFunction,
+  PimFab,
+  itemSave,
+  itemDelete,
+} from "../Pim/helpers";
 import ItemChangeHistory from "../Pim/ItemChangeHistory";
 
 const colType = "etebase.vcard";
@@ -52,9 +60,7 @@ export default function ContactsMain() {
   }, [items, collections]);
 
   if (!entries || !cachedCollections) {
-    return (
-      <LoadingIndicator />
-    );
+    return <LoadingIndicator />;
   }
 
   async function onItemSave(item: PimType, collectionUid: string, originalItem?: PimType): Promise<void> {
@@ -93,29 +99,17 @@ export default function ContactsMain() {
 
   return (
     <Switch>
-      <Route
-        path={routeResolver.getRoute("pim.contacts")}
-        exact
-      >
+      <Route path={routeResolver.getRoute("pim.contacts")} exact>
         <SearchableAddressBook
           entries={flatEntries}
-          onItemClick={(item) => history.push(
-            routeResolver.getRoute("pim.contacts._id", { itemUid: getItemNavigationUid(item) })
-          )}
-          onNewGroupClick={() => history.push(
-            routeResolver.getRoute("pim.contacts.new.group")
-          )}
+          onItemClick={(item) =>
+            history.push(routeResolver.getRoute("pim.contacts._id", { itemUid: getItemNavigationUid(item) }))
+          }
+          onNewGroupClick={() => history.push(routeResolver.getRoute("pim.contacts.new.group"))}
         />
-        <PimFab
-          onClick={() => history.push(
-            routeResolver.getRoute("pim.contacts.new.contact")
-          )}
-        />
+        <PimFab onClick={() => history.push(routeResolver.getRoute("pim.contacts.new.contact"))} />
       </Route>
-      <Route
-        path={routeResolver.getRoute("pim.contacts.new.group")}
-        exact
-      >
+      <Route path={routeResolver.getRoute("pim.contacts.new.group")} exact>
         <GroupEdit
           collections={cachedCollections}
           onSave={onItemSave}
@@ -125,10 +119,7 @@ export default function ContactsMain() {
           allGroups={allGroups}
         />
       </Route>
-      <Route
-        path={routeResolver.getRoute("pim.contacts.new.contact")}
-        exact
-      >
+      <Route path={routeResolver.getRoute("pim.contacts.new.contact")} exact>
         <ContactEdit
           collections={cachedCollections}
           onSave={onItemSave}
@@ -145,12 +136,10 @@ export default function ContactsMain() {
           const [colUid, itemUid] = match.params.itemUid!.split("|");
           const cachedCollection = cachedCollections!.find((x) => x.collection.uid === colUid)!;
           if (!cachedCollection) {
-            return (<PageNotFound />);
+            return <PageNotFound />;
           }
 
-          return (
-            <ItemChangeHistory collection={cachedCollection} itemUid={itemUid} />
-          );
+          return <ItemChangeHistory collection={cachedCollection} itemUid={itemUid} />;
         }}
       />
       <Route
@@ -159,7 +148,7 @@ export default function ContactsMain() {
           const [colUid, itemUid] = match.params.itemUid!.split("|");
           const item = entries.get(colUid)?.get(itemUid);
           if (!item) {
-            return (<PageNotFound />);
+            return <PageNotFound />;
           }
 
           const collection = collections!.find((x) => x.uid === colUid)!;
@@ -168,11 +157,8 @@ export default function ContactsMain() {
 
           return (
             <Switch>
-              <Route
-                path={routeResolver.getRoute(path)}
-                exact
-              >
-                {item.group ?
+              <Route path={routeResolver.getRoute(path)} exact>
+                {item.group ? (
                   <GroupEdit
                     key={itemUid}
                     initialCollection={item.collectionUid}
@@ -184,7 +170,7 @@ export default function ContactsMain() {
                     history={history}
                     allGroups={allGroups}
                   />
-                  :
+                ) : (
                   <ContactEdit
                     key={itemUid}
                     initialCollection={item.collectionUid}
@@ -196,18 +182,17 @@ export default function ContactsMain() {
                     history={history}
                     allGroups={allGroups}
                   />
-                }
+                )}
               </Route>
-              <Route
-                path={routeResolver.getRoute("pim.contacts._id")}
-                exact
-              >
+              <Route path={routeResolver.getRoute("pim.contacts._id")} exact>
                 <div style={{ textAlign: "right", marginBottom: 15 }}>
                   <Button
                     variant="contained"
                     style={styles.button}
                     onClick={() =>
-                      history.push(routeResolver.getRoute("pim.contacts._id.log", { itemUid: getItemNavigationUid(item) }))
+                      history.push(
+                        routeResolver.getRoute("pim.contacts._id.log", { itemUid: getItemNavigationUid(item) })
+                      )
                     }
                   >
                     <IconChangeHistory style={styles.leftIcon} />
@@ -219,14 +204,11 @@ export default function ContactsMain() {
                     variant="contained"
                     disabled={readOnly}
                     style={{ ...styles.button, marginLeft: 15 }}
-                    onClick={() =>
-                      history.push(routeResolver.getRoute(path, { itemUid: getItemNavigationUid(item) }))
-                    }
+                    onClick={() => history.push(routeResolver.getRoute(path, { itemUid: getItemNavigationUid(item) }))}
                   >
                     <IconEdit style={styles.leftIcon} />
                     Edit
                   </Button>
-
                 </div>
                 <Contact item={item} />
               </Route>
@@ -239,4 +221,3 @@ export default function ContactsMain() {
     </Switch>
   );
 }
-

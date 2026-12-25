@@ -97,7 +97,7 @@ export function formatDateRange(start: ICAL.Time, end: ICAL.Time) {
 
 export function formatOurTimezoneOffset() {
   let offset = new Date().getTimezoneOffset();
-  const prefix = (offset > 0) ? "-" : "+";
+  const prefix = offset > 0 ? "-" : "+";
   offset = Math.abs(offset);
   const hours = Math.floor(offset / 60);
   const minutes = offset % 60;
@@ -122,7 +122,7 @@ export function mapPriority(priority: number): TaskPriorityType {
 }
 
 export function* arrayToChunkIterator<T>(arr: T[], size: number) {
-  for (let i = 0 ; i < arr.length ; i += size) {
+  for (let i = 0; i < arr.length; i += size) {
     yield arr.slice(i, i + size);
   }
 }
@@ -137,25 +137,26 @@ export function isDefined<T>(x: T | undefined): x is T {
 
 export function startTask<T = any>(func: () => Promise<T> | T, delay = 0): Promise<T> {
   return new Promise((resolve, reject) => {
-    setTimeout(
-      () => {
-        try {
-          const ret = func();
-          if (isPromise(ret)) {
-            ret.then(resolve)
-              .catch(reject);
-          } else {
-            resolve(ret);
-          }
-        } catch (e) {
-          reject(e);
+    setTimeout(() => {
+      try {
+        const ret = func();
+        if (isPromise(ret)) {
+          ret.then(resolve).catch(reject);
+        } else {
+          resolve(ret);
         }
-      },
-      delay);
+      } catch (e) {
+        reject(e);
+      }
+    }, delay);
   });
 }
 
-export function usePromiseMemo<T>(promise: Promise<T> | undefined | null, deps: React.DependencyList, initial: T | undefined = undefined): T | undefined {
+export function usePromiseMemo<T>(
+  promise: Promise<T> | undefined | null,
+  deps: React.DependencyList,
+  initial: T | undefined = undefined
+): T | undefined {
   const [val, setVal] = React.useState<T>((promise as any)._returnedValue ?? initial);
   React.useEffect(() => {
     let cancel = false;
@@ -177,7 +178,7 @@ export function usePromiseMemo<T>(promise: Promise<T> | undefined | null, deps: 
 
 export function parseDate(prop: ICAL.Property) {
   const value = prop.getFirstValue();
-  if ((value.day !== null) && (value.day !== undefined)) {
+  if (value.day !== null && value.day !== undefined) {
     return {
       day: value.day,
       month: value.month - 1,
@@ -205,7 +206,6 @@ export function parseDate(prop: ICAL.Property) {
 export const PASSWORD_MIN_LENGTH = 8;
 
 export function enforcePasswordRules(password: string): string | undefined {
-
   if (password.length < PASSWORD_MIN_LENGTH) {
     return `Passwourds should be at least ${PASSWORD_MIN_LENGTH} digits long.`;
   }

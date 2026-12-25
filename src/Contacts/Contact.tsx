@@ -31,8 +31,7 @@ class Contact extends React.PureComponent {
     const name = contact.fn;
 
     const revProp = contact.comp.getFirstProperty("rev");
-    const lastModified = (revProp) ?
-      `Modified: ${moment(revProp.getFirstValue().toJSDate()).format("LLLL")}` : undefined;
+    const lastModified = revProp ? `Modified: ${moment(revProp.getFirstValue().toJSDate()).format("LLLL")}` : undefined;
 
     const lists = [];
 
@@ -41,8 +40,8 @@ class Contact extends React.PureComponent {
       props_: any,
       valueToHref?: (value: string, type: string) => string,
       primaryTransform?: (value: string, type: string) => string,
-      secondaryTransform?: (value: string, type: string) => string) {
-
+      secondaryTransform?: (value: string, type: string) => string
+    ) {
       return contact.comp.getAllProperties(propName).map((prop, idx) => {
         const type = prop.toJSON()[1].type;
         const values = prop.getValues().map((val) => {
@@ -75,86 +74,99 @@ class Contact extends React.PureComponent {
       });
     }
 
-    lists.push(getAllType(
-      "tel",
-      {
-        leftIcon: <CommunicationCall />,
-      },
-      (x) => (`tel:${x}`)
-    ));
+    lists.push(
+      getAllType(
+        "tel",
+        {
+          leftIcon: <CommunicationCall />,
+        },
+        (x) => `tel:${x}`
+      )
+    );
 
-    lists.push(getAllType(
-      "email",
-      {
-        leftIcon: <CommunicationEmail />,
-      },
-      (x) => (`mailto:${x}`)
-    ));
+    lists.push(
+      getAllType(
+        "email",
+        {
+          leftIcon: <CommunicationEmail />,
+        },
+        (x) => `mailto:${x}`
+      )
+    );
 
-    lists.push(getAllType(
-      "impp",
-      {
-        leftIcon: <CommunicationChatBubble />,
-      },
-      (x) => x,
-      (x) => (x.substring(x.indexOf(":") + 1)),
-      (x) => (x.substring(0, x.indexOf(":")))
-    ));
+    lists.push(
+      getAllType(
+        "impp",
+        {
+          leftIcon: <CommunicationChatBubble />,
+        },
+        (x) => x,
+        (x) => x.substring(x.indexOf(":") + 1),
+        (x) => x.substring(0, x.indexOf(":"))
+      )
+    );
 
-    lists.push(getAllType(
-      "adr",
-      {
+    lists.push(
+      getAllType("adr", {
         leftIcon: <IconHome />,
-      }
-    ));
+      })
+    );
 
-    lists.push(getAllType(
+    lists.push(
+      getAllType(
+        "bday",
+        {
+          leftIcon: <IconDate />,
+        },
+        undefined,
+        (x: any) => moment(x.toJSDate()).format("dddd, LL"),
+        () => "Birthday"
+      )
+    );
+
+    lists.push(
+      getAllType(
+        "anniversary",
+        {
+          leftIcon: <IconDate />,
+        },
+        undefined,
+        (x: any) => moment(x.toJSDate()).format("dddd, LL"),
+        () => "Anniversary"
+      )
+    );
+
+    const skips = [
+      "tel",
+      "email",
+      "impp",
+      "adr",
       "bday",
-      {
-        leftIcon: <IconDate />,
-      },
-      undefined,
-      ((x: any) => moment(x.toJSDate()).format("dddd, LL")),
-      () => "Birthday"
-    ));
-
-    lists.push(getAllType(
       "anniversary",
-      {
-        leftIcon: <IconDate />,
-      },
-      undefined,
-      ((x: any) => moment(x.toJSDate()).format("dddd, LL")),
-      () => "Anniversary"
-    ));
-
-    const skips = ["tel", "email", "impp", "adr", "bday", "anniversary", "rev",
-      "prodid", "uid", "fn", "n", "version", "photo", "note"];
-    const theRest = contact.comp.getAllProperties().filter((prop) => (
-      skips.indexOf(prop.name) === -1
-    )).map((prop, idx) => {
-      const values = prop.getValues().map((_val) => {
-        const val = (_val instanceof String) ? _val : _val.toString();
-        return (
-          <ListItem
-            key={idx}
-            insetChildren
-            primaryText={val}
-            secondaryText={prop.name}
-          />
-        );
+      "rev",
+      "prodid",
+      "uid",
+      "fn",
+      "n",
+      "version",
+      "photo",
+      "note",
+    ];
+    const theRest = contact.comp
+      .getAllProperties()
+      .filter((prop) => skips.indexOf(prop.name) === -1)
+      .map((prop, idx) => {
+        const values = prop.getValues().map((_val) => {
+          const val = _val instanceof String ? _val : _val.toString();
+          return <ListItem key={idx} insetChildren primaryText={val} secondaryText={prop.name} />;
+        });
+        return values;
       });
-      return values;
-    });
 
     {
       const note = contact.comp.getFirstPropertyValue("note");
       const item = (
-        <ListItem
-          key="note"
-          insetChildren
-          secondaryText="note"
-        >
+        <ListItem key="note" insetChildren secondaryText="note">
           <pre style={{ wordWrap: "break-word", whiteSpace: "pre-wrap", overflowX: "auto" }}>{note}</pre>
         </ListItem>
       );
@@ -165,9 +177,7 @@ class Contact extends React.PureComponent {
       if (items.length > 0) {
         return (
           <React.Fragment>
-            <List>
-              {items}
-            </List>
+            <List>{items}</List>
             <List>
               <Divider inset />
             </List>
@@ -182,19 +192,16 @@ class Contact extends React.PureComponent {
 
     return (
       <div>
-        <PimItemHeader text={name} rightItem={contactImageSrc && (<Avatar style={{ width: "3em", height: "3em" }} src={contactImageSrc} />)}>
-          {lastModified && (
-            <span style={{ fontSize: "90%" }}>{lastModified}</span>
-          )}
+        <PimItemHeader
+          text={name}
+          rightItem={contactImageSrc && <Avatar style={{ width: "3em", height: "3em" }} src={contactImageSrc} />}
+        >
+          {lastModified && <span style={{ fontSize: "90%" }}>{lastModified}</span>}
         </PimItemHeader>
         {lists.map((list, idx) => (
-          <React.Fragment key={idx}>
-            {listIfNotEmpty(list)}
-          </React.Fragment>
+          <React.Fragment key={idx}>{listIfNotEmpty(list)}</React.Fragment>
         ))}
-        <List>
-          {theRest}
-        </List>
+        <List>{theRest}</List>
       </div>
     );
   }

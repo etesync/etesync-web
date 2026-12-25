@@ -15,23 +15,10 @@ interface PropsType {
   onChange: (color: string) => void;
 }
 
-
 export default function ColorPicker(props: PropsType) {
   const colors = [
-    [
-      "#F44336",
-      "#E91E63",
-      "#673AB7",
-      "#3F51B5",
-      "#2196F3",
-    ],
-    [
-      "#03A9F4",
-      "#4CAF50",
-      "#8BC34A",
-      "#FFEB3B",
-      "#FF9800",
-    ],
+    ["#F44336", "#E91E63", "#673AB7", "#3F51B5", "#2196F3"],
+    ["#03A9F4", "#4CAF50", "#8BC34A", "#FFEB3B", "#FF9800"],
   ];
   const color = props.color;
 
@@ -51,11 +38,7 @@ export default function ColorPicker(props: PropsType) {
         </div>
       ))}
       <div style={{ flex: 1, alignItems: "center", flexDirection: "row", margin: 5 }}>
-        <ColorBox
-          style={{ display: "inline-block" }}
-          size={36}
-          color={color}
-        />
+        <ColorBox style={{ display: "inline-block" }} size={36} color={color} />
         <TextField
           style={{ marginLeft: 10, flex: 1 }}
           error={!!props.error}

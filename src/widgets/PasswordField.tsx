@@ -13,7 +13,7 @@ import VisibilityOff from "@material-ui/icons/VisibilityOff";
 
 let formIdCounter = 0;
 
-export default function PasswordField(props_: Omit<InputProps, "type"> & { helperText?: string, label?: string }) {
+export default function PasswordField(props_: Omit<InputProps, "type"> & { helperText?: string; label?: string }) {
   const [showPassword, setShowPassword] = React.useState(false);
   const formId_ = React.useMemo(() => formIdCounter++, []);
   const { helperText, label, style, id, ...props } = props_;
@@ -26,7 +26,7 @@ export default function PasswordField(props_: Omit<InputProps, "type"> & { helpe
         {...props}
         id={formId}
         type={showPassword ? "text" : "password"}
-        endAdornment={(
+        endAdornment={
           <InputAdornment position="end">
             <IconButton
               aria-label="Toggle password visibility"
@@ -36,7 +36,7 @@ export default function PasswordField(props_: Omit<InputProps, "type"> & { helpe
               {showPassword ? <Visibility /> : <VisibilityOff />}
             </IconButton>
           </InputAdornment>
-        )}
+        }
       />
       <FormHelperText id={formId}>{helperText}</FormHelperText>
     </FormControl>

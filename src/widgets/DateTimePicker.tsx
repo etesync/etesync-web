@@ -22,8 +22,8 @@ class DateTimePicker extends React.PureComponent<PropsType> {
   }
 
   public render() {
-    const Picker = (this.props.dateOnly) ? KeyboardDatePicker : KeyboardDateTimePicker;
-    const dateFormat = (this.props.dateOnly) ? "L" : "L LT";
+    const Picker = this.props.dateOnly ? KeyboardDatePicker : KeyboardDateTimePicker;
+    const dateFormat = this.props.dateOnly ? "L" : "L LT";
     return (
       <MuiPickersUtilsProvider utils={MomentUtils}>
         <Picker

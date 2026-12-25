@@ -17,7 +17,7 @@ class ErrorBoundary extends React.Component<PropsType> {
 
   constructor(props: PropsType) {
     super(props);
-    this.state = { };
+    this.state = {};
   }
 
   public componentDidCatch(error: Error, _info: any) {
@@ -32,11 +32,10 @@ class ErrorBoundary extends React.Component<PropsType> {
           <div>
             <h2>Integrity Error</h2>
             <p>
-              Please log out from the menu, refresh the page and try again, and if the problem persists, contact support.
+              Please log out from the menu, refresh the page and try again, and if the problem persists, contact
+              support.
             </p>
-            <pre>
-              {error.message}
-            </pre>
+            <pre>{error.message}</pre>
           </div>
         );
       }

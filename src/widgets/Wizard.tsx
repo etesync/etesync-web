@@ -19,20 +19,11 @@ export function WizardNavigationBar(props: PagePropsType) {
 
   return (
     <div style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", marginTop: "auto" }}>
-      <Button
-        variant="contained"
-        disabled={first}
-        onClick={props.prev}
-      >
+      <Button variant="contained" disabled={first} onClick={props.prev}>
         Prev
       </Button>
-      <Button
-        variant="contained"
-        color="primary"
-        disabled={!props.next}
-        onClick={props.next}
-      >
-        {(last) ? "Finish" : "Next"}
+      <Button variant="contained" color="primary" disabled={!props.next} onClick={props.next}>
+        {last ? "Finish" : "Next"}
       </Button>
     </div>
   );
@@ -54,10 +45,5 @@ export default function Wizard(inProps: PropsType) {
   const prev = !first ? () => setCurrentPage(currentPage - 1) : undefined;
   const next = !last ? () => setCurrentPage(currentPage + 1) : onFinish;
 
-  return (
-    <Container {...props}>
-      {Content({ prev, next, currentPage, totalPages: pages.length })}
-    </Container>
-  );
+  return <Container {...props}>{Content({ prev, next, currentPage, totalPages: pages.length })}</Container>;
 }
-

@@ -30,9 +30,7 @@ function SecurityFingerprint() {
 
   return (
     <>
-      <p>
-        Your security fingerprint is:
-      </p>
+      <p>Your security fingerprint is:</p>
       <PrettyFingerprint publicKey={publicKey} />
     </>
   );
@@ -121,9 +119,7 @@ function ChangePassword() {
 
   return (
     <>
-      <p>
-        Change your password by clicking here;
-      </p>
+      <p>Change your password by clicking here;</p>
       <Button color="secondary" variant="contained" onClick={() => setShowDialog(true)}>
         Change Password
       </Button>
@@ -154,7 +150,9 @@ function ChangePassword() {
           onChange={handleInputChange(setNewPassword)}
         />
         {errors.general && (
-          <Alert severity="error" style={styles.infoAlert}>{errors.general}</Alert>
+          <Alert severity="error" style={styles.infoAlert}>
+            {errors.general}
+          </Alert>
         )}
 
         <Alert severity="warning" style={styles.infoAlert}>
@@ -181,24 +179,26 @@ export default React.memo(function Settings() {
     <>
       <AppBarOverride title="Settings" />
       <Container>
-        {(etebase) && (
+        {etebase && (
           <>
             <h1>Account</h1>
             <h2>Security Fingerprint</h2>
             <SecurityFingerprint />
 
             <h2>Account Dashboard</h2>
-            <p>
-              Change your payment info, plan and other account settings
-            </p>
-            <Button color="secondary" variant="contained" onClick={async () => {
-              try {
-                const url = await etebase!.getDashboardUrl();
-                window.open(url, "_blank", "noopener,noreferrer");
-              } catch (e) {
-                dispatch(pushMessage({ message: e.message, severity: "error" }));
-              }
-            }}>
+            <p>Change your payment info, plan and other account settings</p>
+            <Button
+              color="secondary"
+              variant="contained"
+              onClick={async () => {
+                try {
+                  const url = await etebase!.getDashboardUrl();
+                  window.open(url, "_blank", "noopener,noreferrer");
+                } catch (e) {
+                  dispatch(pushMessage({ message: e.message, severity: "error" }));
+                }
+              }}
+            >
               Open Dashboard
             </Button>
 
@@ -210,25 +210,15 @@ export default React.memo(function Settings() {
         <h1>Look & Feel</h1>
         <h2>Date & Time</h2>
         <FormControl style={{ width: "15em" }}>
-          <InputLabel>
-            Locale
-          </InputLabel>
-          <Select
-            name="locale"
-            value={settings.locale}
-            onChange={handleChange}
-          >
+          <InputLabel>Locale</InputLabel>
+          <Select name="locale" value={settings.locale} onChange={handleChange}>
             <MenuItem value="en-gb">English (United Kingdom)</MenuItem>
             <MenuItem value="en-us">English (United States)</MenuItem>
           </Select>
         </FormControl>
         <h2>Dark mode</h2>
         <FormControl style={{ width: "15em" }}>
-          <Select
-            name="darkModeUserSelection"
-            value={settings.darkModeUserSelection}
-            onChange={handleChange}
-          >
+          <Select name="darkModeUserSelection" value={settings.darkModeUserSelection} onChange={handleChange}>
             <MenuItem value="auto">Auto</MenuItem>
             <MenuItem value="dark">Dark</MenuItem>
             <MenuItem value="light">Light</MenuItem>

@@ -12,6 +12,7 @@
 .theme-dark .rbc-toolbar button:not(:focus):not(:hover):not(.rbc-active) {
   color: #fff;
 }
-.theme-dark .rbc-now a, .theme-dark .rbc-today a {
+.theme-dark .rbc-now a,
+.theme-dark .rbc-today a {
   color: #000;
 }

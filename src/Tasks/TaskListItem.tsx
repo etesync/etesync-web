@@ -22,15 +22,14 @@ const checkboxColor = {
 
 const TagsList = React.memo((props: { tags: string[] }) => (
   <ul>
-    {props.tags.map((tag, i) => tag && <Chip
-      key={i}
-      color="secondary"
-      size="small"
-      label={tag}
-      style={{ marginRight: "0.75em" }}
-      component="li"
-    />)}
-  </ul>));
+    {props.tags.map(
+      (tag, i) =>
+        tag && (
+          <Chip key={i} color="secondary" size="small" label={tag} style={{ marginRight: "0.75em" }} component="li" />
+        )
+    )}
+  </ul>
+));
 
 interface PropsType {
   entry: TaskType;
@@ -40,12 +39,7 @@ interface PropsType {
 }
 
 export default React.memo(function TaskListItem(props: PropsType) {
-  const {
-    entry: task,
-    nestedItems,
-    onClick,
-    onToggleComplete,
-  } = props;
+  const { entry: task, nestedItems, onClick, onToggleComplete } = props;
   const title = task.title;
 
   const dueDateText = task.dueDate ? `Due ${formatDate(task.dueDate)}` : "";

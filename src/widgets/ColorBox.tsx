@@ -12,7 +12,5 @@ interface PropsType {
 export default function ColorBox(props: PropsType) {
   const size = props.size ?? 64;
   const style = { ...props.style, backgroundColor: props.color, width: size, height: size };
-  return (
-    <div style={style} />
-  );
+  return <div style={style} />;
 }

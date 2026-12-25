@@ -1,7 +1,14 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { type Action, type ActionMeta, type ActionFunctionAny, combineActions, handleAction, handleActions } from "redux-actions";
+import {
+  type Action,
+  type ActionMeta,
+  type ActionFunctionAny,
+  combineActions,
+  handleAction,
+  handleActions,
+} from "redux-actions";
 
 import { List, Map as ImmutableMap } from "immutable";
 
@@ -41,8 +48,7 @@ export interface CredentialsData {
 
 export const credentials = handleActions(
   {
-    [actions.login.toString()]: (
-      state: CredentialsData, action: Action<string>) => {
+    [actions.login.toString()]: (state: CredentialsData, action: Action<string>) => {
       if (action.error) {
         return state;
       } else if (action.payload === undefined) {
@@ -60,11 +66,7 @@ export const credentials = handleActions(
   { storedSession: undefined }
 );
 
-export const encryptionKeyReducer = handleActions(
-  {
-  },
-  { key: null }
-);
+export const encryptionKeyReducer = handleActions({}, { key: null });
 
 export const syncCollections = handleActions(
   {
@@ -101,11 +103,10 @@ export const syncGeneral = handleActions(
 
 export const collections = handleActions(
   {
-    [combineActions(
-      actions.setCacheCollection,
-      actions.collectionUpload,
-      actions.unsetCacheCollection
-    ).toString()]: (state: CacheCollectionsData, action: ActionMeta<CacheCollection, { colUid: string, deleted: boolean }>) => {
+    [combineActions(actions.setCacheCollection, actions.collectionUpload, actions.unsetCacheCollection).toString()]: (
+      state: CacheCollectionsData,
+      action: ActionMeta<CacheCollection, { colUid: string; deleted: boolean }>
+    ) => {
       if (action.payload !== undefined) {
         if (action.meta.deleted) {
           return state.remove(action.meta.colUid);
@@ -124,20 +125,21 @@ export const collections = handleActions(
 
 export const items = handleActions(
   {
-    [combineActions(
-      actions.setCacheItem
-    ).toString()]: (state: CacheItemsData, action: ActionMeta<CacheItem, { colUid: string, itemUid: string, deleted: boolean }>) => {
+    [combineActions(actions.setCacheItem).toString()]: (
+      state: CacheItemsData,
+      action: ActionMeta<CacheItem, { colUid: string; itemUid: string; deleted: boolean }>
+    ) => {
       if (action.payload !== undefined) {
         return state.setIn([action.meta.colUid, action.meta.itemUid], action.payload);
       }
       return state;
     },
-    [combineActions(
-      actions.itemBatch,
-      actions.setCacheItemMulti
-    ).toString()]: (state: CacheItemsData, action_: any) => {
+    [combineActions(actions.itemBatch, actions.setCacheItemMulti).toString()]: (
+      state: CacheItemsData,
+      action_: any
+    ) => {
       // Fails without it for some reason
-      const action = action_ as ActionMeta<CacheItem[], { colUid: string, items: Etebase.Item[] }>;
+      const action = action_ as ActionMeta<CacheItem[], { colUid: string; items: Etebase.Item[] }>;
       if (action.payload !== undefined) {
         return state.withMutations((state) => {
           let i = 0;
@@ -149,7 +151,10 @@ export const items = handleActions(
       }
       return state;
     },
-    [actions.setCacheCollection.toString()]: (state: CacheItemsData, action: ActionMeta<CacheCollection, { colUid: string }>) => {
+    [actions.setCacheCollection.toString()]: (
+      state: CacheItemsData,
+      action: ActionMeta<CacheCollection, { colUid: string }>
+    ) => {
       if (action.payload !== undefined) {
         if (!state.has(action.meta.colUid)) {
           return state.set(action.meta.colUid, ImmutableMap());
@@ -157,7 +162,10 @@ export const items = handleActions(
       }
       return state;
     },
-    [actions.unsetCacheCollection.toString()]: (state: CacheItemsData, action: ActionMeta<string, { colUid: string }>) => {
+    [actions.unsetCacheCollection.toString()]: (
+      state: CacheItemsData,
+      action: ActionMeta<string, { colUid: string }>
+    ) => {
       if (action.payload !== undefined) {
         return state.remove(action.meta.colUid);
       }
@@ -170,25 +178,17 @@ export const items = handleActions(
   ImmutableMap({})
 );
 
-const fetchActions = [
-] as Array<ActionFunctionAny<Action<any>>>;
+const fetchActions = [] as Array<ActionFunctionAny<Action<any>>>;
 
 for (const func in actions) {
-  if (func.startsWith("fetch") ||
-    func.startsWith("add") ||
-    func.startsWith("update") ||
-    func.startsWith("delete")) {
-
+  if (func.startsWith("fetch") || func.startsWith("add") || func.startsWith("update") || func.startsWith("delete")) {
     fetchActions.push((actions as Record<string, any>)[func]);
   }
 }
 
 // Indicates network activity, not just fetch
 export const fetchCount = handleAction(
-  combineActions(
-    actions.performSync.toString(),
-    ...fetchActions
-  ),
+  combineActions(actions.performSync.toString(), ...fetchActions),
   (state: number, action: any) => {
     if (action.payload === undefined) {
       return state + 1;
@@ -201,9 +201,7 @@ export const fetchCount = handleAction(
 
 export const errorsReducer = handleActions(
   {
-    [combineActions(
-      actions.performSync
-    ).toString()]: (state: List<Error>, action: Action<any>) => {
+    [combineActions(actions.performSync).toString()]: (state: List<Error>, action: Action<any>) => {
       if (action.error) {
         return state.push(action.payload);
       }
@@ -236,7 +234,6 @@ export const messagesReducer = handleActions(
   List([])
 );
 
-
 // FIXME Move all the below (potentially the fetchCount ones too) to their own file
 export interface SettingsType {
   locale: string;
@@ -249,9 +246,7 @@ export interface SettingsType {
 
 export const settingsReducer = handleActions(
   {
-    [actions.setSettings.toString()]: (state: { key: string | null }, action: any) => (
-      { ...state, ...action.payload }
-    ),
+    [actions.setSettings.toString()]: (state: { key: string | null }, action: any) => ({ ...state, ...action.payload }),
   },
   {
     locale: "en-gb",

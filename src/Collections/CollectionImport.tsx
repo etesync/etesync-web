@@ -37,17 +37,19 @@ export default function CollectionImport(props: PropsType) {
   for (const col of props.collections) {
     const colType = col.collectionType;
     if (collectionMap[colType]) {
-      const supportsColor = (["etebase.vevent", "etebase.vtodo"].includes(colType));
-      const colorBox = (supportsColor) ? (
-        <ColorBox size={24} color={col.metadata.color || defaultColor} />
-      ) : undefined;
+      const supportsColor = ["etebase.vevent", "etebase.vtodo"].includes(colType);
+      const colorBox = supportsColor ? <ColorBox size={24} color={col.metadata.color || defaultColor} /> : undefined;
 
-      collectionMap[colType].push((
-        <ListItem key={col.collection.uid} rightIcon={colorBox} insetChildren
-          onClick={() => colClicked(col.collection.uid)}>
+      collectionMap[colType].push(
+        <ListItem
+          key={col.collection.uid}
+          rightIcon={colorBox}
+          insetChildren
+          onClick={() => colClicked(col.collection.uid)}
+        >
           {col.metadata.name}
         </ListItem>
-      ));
+      );
     }
   }
 

@@ -14,14 +14,16 @@ import Divider from "@material-ui/core/Divider";
 
 import ExternalLink from "./ExternalLink";
 
-const useStyles = makeStyles((theme) => (createStyles({
-  inset: {
-    marginLeft: 64,
-  },
-  nested: {
-    paddingLeft: theme.spacing(4),
-  },
-})));
+const useStyles = makeStyles((theme) =>
+  createStyles({
+    inset: {
+      marginLeft: 64,
+    },
+    nested: {
+      paddingLeft: theme.spacing(4),
+    },
+  })
+);
 
 export const List = MuiList;
 
@@ -29,10 +31,8 @@ export const ListSubheader = MuiListSubheader;
 
 export const ListDivider = React.memo(function ListDivider(props: { inset?: boolean }) {
   const classes = useStyles();
-  const insetClass = (props.inset) ? classes.inset : undefined;
-  return (
-    <Divider className={insetClass} />
-  );
+  const insetClass = props.inset ? classes.inset : undefined;
+  return <Divider className={insetClass} />;
 });
 
 interface ListItemPropsType {
@@ -69,39 +69,30 @@ export const ListItem = React.memo(function ListItem(_props: ListItemPropsType) 
     secondaryAction,
   } = _props;
 
-  const extraProps = (onClick || href) ? {
-    button: true,
-    href,
-    onClick,
-    component: (href) ? ExternalLink : "div",
-  } : undefined;
+  const extraProps =
+    onClick || href
+      ? {
+          button: true,
+          href,
+          onClick,
+          component: href ? ExternalLink : "div",
+        }
+      : undefined;
 
   return (
     <>
-      <MuiListItem
-        style={style}
-        onClick={onClick}
-        selected={selected}
-        {...(extraProps as any)}
-      >
-        {leftIcon && (
-          <ListItemIcon>
-            {leftIcon}
-          </ListItemIcon>
-        )}
-        <ListItemText inset={insetChildren} primary={primaryText} secondary={secondaryText} secondaryTypographyProps={{ color: secondaryTextColor }}>
+      <MuiListItem style={style} onClick={onClick} selected={selected} {...(extraProps as any)}>
+        {leftIcon && <ListItemIcon>{leftIcon}</ListItemIcon>}
+        <ListItemText
+          inset={insetChildren}
+          primary={primaryText}
+          secondary={secondaryText}
+          secondaryTypographyProps={{ color: secondaryTextColor }}
+        >
           {children}
         </ListItemText>
-        {rightIcon && (
-          <ListItemIcon>
-            {rightIcon}
-          </ListItemIcon>
-        )}
-        {secondaryAction && (
-          <MuiListItemSecondaryAction>
-            {secondaryAction}
-          </MuiListItemSecondaryAction>
-        )}
+        {rightIcon && <ListItemIcon>{rightIcon}</ListItemIcon>}
+        {secondaryAction && <MuiListItemSecondaryAction>{secondaryAction}</MuiListItemSecondaryAction>}
       </MuiListItem>
       {nestedItems && (
         <List className={classes.nested} disablePadding>

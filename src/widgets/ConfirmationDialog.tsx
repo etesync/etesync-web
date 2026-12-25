@@ -10,37 +10,17 @@ import DialogActions from "@material-ui/core/DialogActions";
 import Button from "@material-ui/core/Button";
 
 export default React.memo((_props: any) => {
-  const {
-    title,
-    children,
-    onCancel,
-    onOk,
-    labelOk,
-    ...props
-  } = _props;
+  const { title, children, onCancel, onOk, labelOk, ...props } = _props;
 
   return (
-    <Dialog
-      onClose={onCancel}
-      {...props}
-    >
-      <DialogTitle>
-        {title}
-      </DialogTitle>
-      <DialogContent>
-        {children}
-      </DialogContent>
+    <Dialog onClose={onCancel} {...props}>
+      <DialogTitle>{title}</DialogTitle>
+      <DialogContent>{children}</DialogContent>
       <DialogActions>
-        <Button
-          color="primary"
-          onClick={onCancel}
-        >
+        <Button color="primary" onClick={onCancel}>
           Cancel
         </Button>
-        <Button
-          color="primary"
-          onClick={onOk}
-        >
+        <Button color="primary" onClick={onOk}>
           {labelOk || "Confirm"}
         </Button>
       </DialogActions>

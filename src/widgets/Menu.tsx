@@ -17,12 +17,5 @@ const transferOrigin: PopoverOrigin = {
 };
 
 export default function Menu(props: MenuProps) {
-  return (
-    <MuiMenu
-      getContentAnchorEl={null}
-      anchorOrigin={anchorOrigin}
-      transformOrigin={transferOrigin}
-      {...props}
-    />
-  );
+  return <MuiMenu getContentAnchorEl={null} anchorOrigin={anchorOrigin} transformOrigin={transferOrigin} {...props} />;
 }

@@ -22,14 +22,10 @@ function MyPersistGate(props: React.PropsWithChildren<{}>) {
   }, []);
 
   if (loading) {
-    return (<React.Fragment />);
+    return <React.Fragment />;
   }
 
-  return (
-    <PersistGate persistor={persistor}>
-      {props.children}
-    </PersistGate>
-  );
+  return <PersistGate persistor={persistor}>{props.children}</PersistGate>;
 }
 
 import { store, persistor } from "./store";

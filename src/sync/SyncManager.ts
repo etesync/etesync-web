@@ -6,7 +6,14 @@ import * as Etebase from "etebase";
 import { store, type StoreState } from "../store";
 
 import { credentialsSelector } from "../credentials";
-import { setSyncCollection, setSyncGeneral, setCacheCollection, unsetCacheCollection, setCacheItemMulti, appendError } from "../store/actions";
+import {
+  setSyncCollection,
+  setSyncGeneral,
+  setCacheCollection,
+  unsetCacheCollection,
+  setCacheItemMulti,
+  appendError,
+} from "../store/actions";
 
 const cachedSyncManager = new Map<string, SyncManager>();
 export class SyncManager {

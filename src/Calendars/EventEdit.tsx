@@ -82,13 +82,14 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     const locState = this.props.history.location.state as EventType;
     if (locState) {
       // FIXME: Hack to determine if all day. Should be passed as a proper state.
-      this.state.allDay = (locState.start &&
-        (locState.start.getHours() === 0) &&
-        (locState.start.getMinutes() === 0) &&
-        (locState.start.getHours() === locState.end.getHours()) &&
-        (locState.start.getMinutes() === locState.end.getMinutes()));
-      this.state.start = (locState.start) ? locState.start : undefined;
-      this.state.end = (locState.end) ? locState.end : undefined;
+      this.state.allDay =
+        locState.start &&
+        locState.start.getHours() === 0 &&
+        locState.start.getMinutes() === 0 &&
+        locState.start.getHours() === locState.end.getHours() &&
+        locState.start.getMinutes() === locState.end.getMinutes();
+      this.state.start = locState.start ? locState.start : undefined;
+      this.state.end = locState.end ? locState.end : undefined;
     }
 
     if (this.props.item !== undefined) {
@@ -147,7 +148,6 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     this.setState({
       [name]: value,
     });
-
   }
 
   public handleInputChange(event: React.ChangeEvent<any>) {
@@ -164,7 +164,6 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     this.setState({ rrule: value });
   }
 
-
   public handleRRuleChange(rrule: RRuleOptions): void {
     this.setState({ rrule: rrule });
   }
@@ -180,7 +179,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
   public onSubmit(e: React.FormEvent<any>) {
     e.preventDefault();
 
-    if ((!this.state.start) || (!this.state.end)) {
+    if (!this.state.start || !this.state.end) {
       this.setState({ error: "Both start and end time must be set!" });
       return;
     }
@@ -208,11 +207,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
       return;
     }
 
-    const event = (this.props.item && !this.props.duplicate) ?
-      this.props.item.clone()
-      :
-      new EventType()
-      ;
+    const event = this.props.item && !this.props.duplicate ? this.props.item.clone() : new EventType();
 
     event.uid = this.state.uid;
     event.summary = this.state.title;
@@ -233,10 +228,9 @@ export default class EventEdit extends React.PureComponent<PropsType> {
 
     event.component.updatePropertyWithValue("last-modified", ICAL.Time.now());
 
-    this.props.onSave(event, this.state.collectionUid, this.props.item)
-      .then(() => {
-        this.props.history.goBack();
-      });
+    this.props.onSave(event, this.state.collectionUid, this.props.item).then(() => {
+      this.props.history.goBack();
+    });
   }
 
   public onDeleteRequest() {
@@ -247,8 +241,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
 
   public render() {
     const styles = {
-      form: {
-      },
+      form: {},
       fullWidth: {
         width: "100%",
         boxSizing: "border-box" as any,
@@ -262,18 +255,17 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     };
 
     const recurring = this.props.item?.isRecurring();
-    const differentTimezone = this.state.timezone && (this.state.timezone !== getCurrentTimezone()) && timezoneLoadFromName(this.state.timezone);
+    const differentTimezone =
+      this.state.timezone && this.state.timezone !== getCurrentTimezone() && timezoneLoadFromName(this.state.timezone);
 
     return (
       <>
-        <h2>
-          {(this.props.item && !this.props.duplicate) ? "Edit Event" : "New Event"}
-        </h2>
+        <h2>{this.props.item && !this.props.duplicate ? "Edit Event" : "New Event"}</h2>
         {recurring && (
           <div>
             <span style={{ color: "red" }}>IMPORTANT: </span>
-            This is a recurring event, for now, only editing the whole series
-            (by editing the first instance) is supported.
+            This is a recurring event, for now, only editing the whole series (by editing the first instance) is
+            supported.
           </div>
         )}
         <Toast open={!!this.state.error} onClose={this.handleCloseToast}>
@@ -289,9 +281,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
           />
 
           <FormControl disabled={this.props.item !== undefined} style={styles.fullWidth}>
-            <InputLabel>
-              Saving to
-            </InputLabel>
+            <InputLabel>Saving to</InputLabel>
             <Select
               name="collectionUid"
               value={this.state.collectionUid}
@@ -299,7 +289,9 @@ export default class EventEdit extends React.PureComponent<PropsType> {
               onChange={this.handleInputChange}
             >
               {this.props.collections.map((x) => (
-                <MenuItem key={x.collection.uid} value={x.collection.uid}>{x.metadata.name}</MenuItem>
+                <MenuItem key={x.collection.uid} value={x.collection.uid}>
+                  {x.metadata.name}
+                </MenuItem>
               ))}
             </Select>
           </FormControl>
@@ -312,14 +304,14 @@ export default class EventEdit extends React.PureComponent<PropsType> {
               value={this.state.start}
               onChange={(date?: Date) => {
                 // If end is unset, set it to start + 30 minutes
-                const end = this.state.end ?? (
-                  new Date(date!.getTime() + 30 * 60 * 1000)
-                );
+                const end = this.state.end ?? new Date(date!.getTime() + 30 * 60 * 1000);
                 this.setState({ start: date, end });
               }}
             />
             {differentTimezone && this.state.start && (
-              <FormHelperText>{ICAL.Time.fromJSDate(this.state.start, false).convertToZone(differentTimezone!).toJSDate().toString()}</FormHelperText>
+              <FormHelperText>
+                {ICAL.Time.fromJSDate(this.state.start, false).convertToZone(differentTimezone!).toJSDate().toString()}
+              </FormHelperText>
             )}
           </FormControl>
 
@@ -332,25 +324,22 @@ export default class EventEdit extends React.PureComponent<PropsType> {
               onChange={(date?: Date) => this.setState({ end: date })}
             />
             {differentTimezone && this.state.end && (
-              <FormHelperText>{ICAL.Time.fromJSDate(this.state.end, false).convertToZone(differentTimezone!).toJSDate().toString()}</FormHelperText>
+              <FormHelperText>
+                {ICAL.Time.fromJSDate(this.state.end, false).convertToZone(differentTimezone!).toJSDate().toString()}
+              </FormHelperText>
             )}
           </FormControl>
 
           <FormGroup>
             <FormControlLabel
               control={
-                <Switch
-                  name="allDay"
-                  checked={this.state.allDay}
-                  onChange={this.toggleAllDay}
-                  color="primary"
-                />
+                <Switch name="allDay" checked={this.state.allDay} onChange={this.toggleAllDay} color="primary" />
               }
               label="All Day"
             />
           </FormGroup>
 
-          {(!this.state.allDay) && (
+          {!this.state.allDay && (
             <TimezonePicker value={this.state.timezone} onChange={(zone) => this.setState({ timezone: zone })} />
           )}
 
@@ -373,32 +362,24 @@ export default class EventEdit extends React.PureComponent<PropsType> {
           <FormGroup>
             <FormControlLabel
               control={
-                <Switch
-                  name="recurring"
-                  checked={!!this.state.rrule}
-                  onChange={this.toggleRecurring}
-                  color="primary"
-                />
+                <Switch name="recurring" checked={!!this.state.rrule} onChange={this.toggleRecurring} color="primary" />
               }
               label="Recurring"
             />
           </FormGroup>
-          {this.state.rrule &&
+          {this.state.rrule && (
             <RRule
               onChange={this.handleRRuleChange}
               rrule={this.state.rrule ? this.state.rrule : { freq: "DAILY", interval: 1 }}
             />
-          }
+          )}
           <div style={styles.submit}>
-            <Button
-              variant="contained"
-              onClick={this.props.onCancel}
-            >
+            <Button variant="contained" onClick={this.props.onCancel}>
               <IconCancel style={{ marginRight: 8 }} />
               Cancel
             </Button>
 
-            {this.props.item &&
+            {this.props.item && (
               <Button
                 variant="contained"
                 style={{ marginLeft: 15, backgroundColor: colors.red[500], color: "white" }}
@@ -407,14 +388,9 @@ export default class EventEdit extends React.PureComponent<PropsType> {
                 <IconDelete style={{ marginRight: 8 }} />
                 Delete
               </Button>
-            }
+            )}
 
-            <Button
-              type="submit"
-              variant="contained"
-              color="secondary"
-              style={{ marginLeft: 15 }}
-            >
+            <Button type="submit" variant="contained" color="secondary" style={{ marginLeft: 15 }}>
               <IconSave style={{ marginRight: 8 }} />
               Save
             </Button>

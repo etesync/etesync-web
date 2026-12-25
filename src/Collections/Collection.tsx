@@ -9,7 +9,6 @@ import IconImport from "@material-ui/icons/ImportExport";
 
 import * as Etebase from "etebase";
 
-
 import AppBarOverride from "../widgets/AppBarOverride";
 import Container from "../widgets/Container";
 
@@ -49,7 +48,7 @@ class Collection extends React.Component<PropsType> {
     return (
       <React.Fragment>
         <AppBarOverride title={metadata.name!}>
-          {isAdmin &&
+          {isAdmin && (
             <>
               <IconButton
                 component={Link}
@@ -66,11 +65,8 @@ class Collection extends React.Component<PropsType> {
                 <IconMembers />
               </IconButton>
             </>
-          }
-          <IconButton
-            title="Import"
-            onClick={this.importDialogToggle}
-          >
+          )}
+          <IconButton title="Import" onClick={this.importDialogToggle}>
             <IconImport />
           </IconButton>
         </AppBarOverride>

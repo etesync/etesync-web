@@ -61,12 +61,11 @@ export default function LoginForm(props: PropsType) {
       setErrors({});
     }
 
-    props.onSubmit(username, password, (showAdvanced) ? server : undefined);
+    props.onSubmit(username, password, showAdvanced ? server : undefined);
   }
 
   const styles = {
-    form: {
-    },
+    form: {},
     forgotPassword: {
       paddingTop: 20,
     },
@@ -118,56 +117,47 @@ export default function LoginForm(props: PropsType) {
 
   return (
     <form style={styles.form} onSubmit={generateEncryption}>
-        <TextField
-          type="text"
-          style={styles.textField}
-          error={!!errors.errorEmail}
-          helperText={errors.errorEmail}
-          label="Username"
-          value={username}
-          onChange={handleInputChange(setUsername)}
+      <TextField
+        type="text"
+        style={styles.textField}
+        error={!!errors.errorEmail}
+        helperText={errors.errorEmail}
+        label="Username"
+        value={username}
+        onChange={handleInputChange(setUsername)}
+      />
+      <br />
+      <PasswordField
+        style={styles.textField}
+        error={!!errors.errorPassword}
+        helperText={errors.errorPassword}
+        label="Password"
+        name="password"
+        value={password}
+        onChange={handleInputChange(setPassword)}
+      />
+      <div style={styles.forgotPassword}>
+        <ExternalLink href={C.forgotPassword}>Forgot password?</ExternalLink>
+      </div>
+      <FormGroup>
+        <FormControlLabel
+          control={<Switch color="primary" checked={showAdvanced} onChange={() => setShowAdvanced(!showAdvanced)} />}
+          label="Advanced settings"
         />
-        <br />
-        <PasswordField
-          style={styles.textField}
-          error={!!errors.errorPassword}
-          helperText={errors.errorPassword}
-          label="Password"
-          name="password"
-          value={password}
-          onChange={handleInputChange(setPassword)}
-        />
-        <div style={styles.forgotPassword}>
-          <ExternalLink href={C.forgotPassword}>Forgot password?</ExternalLink>
-        </div>
-        <FormGroup>
-          <FormControlLabel
-            control={
-              <Switch
-                color="primary"
-                checked={showAdvanced}
-                onChange={() => setShowAdvanced(!showAdvanced)}
-              />
-            }
-            label="Advanced settings"
-          />
-        </FormGroup>
-        {advancedSettings}
+      </FormGroup>
+      {advancedSettings}
 
-        {props.error && (
-          <Alert severity="error" style={styles.infoAlert}>{props.error.message}</Alert>
-        )}
+      {props.error && (
+        <Alert severity="error" style={styles.infoAlert}>
+          {props.error.message}
+        </Alert>
+      )}
 
-        <div style={styles.submit}>
-          <Button
-            variant="contained"
-            type="submit"
-            color="secondary"
-            disabled={props.loading}
-          >
-            {props.loading ? "Loading…" : "Log In"}
-          </Button>
-        </div>
-      </form>
+      <div style={styles.submit}>
+        <Button variant="contained" type="submit" color="secondary" disabled={props.loading}>
+          {props.loading ? "Loading…" : "Log In"}
+        </Button>
+      </div>
+    </form>
   );
 }

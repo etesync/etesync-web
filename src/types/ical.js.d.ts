@@ -47,7 +47,10 @@ declare module "ical.js" {
 
     public component: Component;
 
-    public constructor(component?: Component | null, options?: {strictExceptions: boolean, exepctions: Array<Component | Event>});
+    public constructor(
+      component?: Component | null,
+      options?: { strictExceptions: boolean; exepctions: Array<Component | Event> }
+    );
 
     public isRecurring(): boolean;
     public iterator(startTime?: Time): RecurExpansion;
@@ -103,7 +106,12 @@ declare module "ical.js" {
     public convertToZone(zone: Timezone): Time;
 
     public adjust(
-      aExtraDays: number, aExtraHours: number, aExtraMinutes: number, aExtraSeconds: number, aTimeopt?: Time): void;
+      aExtraDays: number,
+      aExtraHours: number,
+      aExtraMinutes: number,
+      aExtraSeconds: number,
+      aTimeopt?: Time
+    ): void;
 
     public addDuration(aDuration: Duration): void;
     public subtractDateTz(aDate: Time): Duration;
@@ -128,18 +136,21 @@ declare module "ical.js" {
     public static localTimezone: Timezone;
     public static convert_time(tt: Time, fromZone: Timezone, toZone: Timezone): Time;
 
-
     public tzid: string;
     public component: Component;
 
-    constructor(data: Component | {
-      component: string | Component;
-      tzid?: string;
-      location?: string;
-      tznames?: string;
-      latitude?: number;
-      longitude?: number;
-    });
+    constructor(
+      data:
+        | Component
+        | {
+            component: string | Component;
+            tzid?: string;
+            location?: string;
+            tznames?: string;
+            latitude?: number;
+            longitude?: number;
+          }
+    );
   }
 
   export class TimezoneService {

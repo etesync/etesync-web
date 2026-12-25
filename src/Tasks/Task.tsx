@@ -32,19 +32,26 @@ class Task extends React.PureComponent {
     return (
       <React.Fragment>
         <PimItemHeader text={this.props.item.summary} backgroundColor={this.props.item.color}>
-          {item.startDate &&
-            <div>Start: {formatDate(item.startDate)} {timezone && <small>({formatOurTimezoneOffset()})</small>}</div>
-          }
-          {item.dueDate &&
-            <div>Due: {formatDate(item.dueDate)} {timezone && <small>({formatOurTimezoneOffset()})</small>}</div>
-          }
+          {item.startDate && (
+            <div>
+              Start: {formatDate(item.startDate)} {timezone && <small>({formatOurTimezoneOffset()})</small>}
+            </div>
+          )}
+          {item.dueDate && (
+            <div>
+              Due: {formatDate(item.dueDate)} {timezone && <small>({formatOurTimezoneOffset()})</small>}
+            </div>
+          )}
           <br />
-          <div><u>{this.props.item.location}</u></div>
+          <div>
+            <u>{this.props.item.location}</u>
+          </div>
         </PimItemHeader>
         <div style={style.content}>
           <p style={{ wordWrap: "break-word" }}>{this.props.item.description}</p>
-          {(this.props.item.attendees.length > 0) && (
-            <div>Attendees: {this.props.item.attendees.map((x) => (x.getFirstValue())).join(", ")}</div>)}
+          {this.props.item.attendees.length > 0 && (
+            <div>Attendees: {this.props.item.attendees.map((x) => x.getFirstValue()).join(", ")}</div>
+          )}
         </div>
       </React.Fragment>
     );

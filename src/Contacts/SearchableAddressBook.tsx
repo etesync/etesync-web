@@ -31,20 +31,11 @@ export default function SearchableAddressBook(props: PropsType) {
   const theme = useTheme();
   const classes = useStyles();
 
-  const groups = React.useMemo(
-    (() => props.entries.filter((x) => x.group)),
-    [props.entries]
-  );
-  const group = React.useMemo(
-    (() => groups.find((x) => x.uid === filterByGroup)),
-    [groups, filterByGroup]
-  );
+  const groups = React.useMemo(() => props.entries.filter((x) => x.group), [props.entries]);
+  const group = React.useMemo(() => groups.find((x) => x.uid === filterByGroup), [groups, filterByGroup]);
 
   function filterFunc(ent: ContactType) {
-    return (
-      (!group || (group.members.includes(ent.uid))) &&
-      ent.fn?.match(reg)
-    );
+    return (!group || group.members.includes(ent.uid)) && ent.fn?.match(reg);
   }
 
   const reg = new RegExp(searchQuery, "i");
@@ -56,10 +47,7 @@ export default function SearchableAddressBook(props: PropsType) {
       </Grid>
 
       <Grid item xs={9} className={classes.topBar}>
-        <Toolbar
-          searchTerm={searchQuery}
-          setSearchTerm={setSearchQuery}
-        />
+        <Toolbar searchTerm={searchQuery} setSearchTerm={setSearchQuery} />
       </Grid>
 
       <Grid item xs={3} style={{ borderRight: `1px solid ${theme.palette.divider}` }}>

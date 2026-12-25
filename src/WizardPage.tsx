@@ -30,19 +30,17 @@ interface LocationState {
 const wizardPages = [
   (props: PagePropsType) => (
     <>
-      <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", alignItems: "center" }}>
+      <div
+        style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", alignItems: "center" }}
+      >
         <h2 style={{ textAlign: "center" }}>Welcome to EteSync!</h2>
-        <p style={{ textAlign: "center" }}>
-          Please follow these few quick steps to help you get started.
-        </p>
+        <p style={{ textAlign: "center" }}>Please follow these few quick steps to help you get started.</p>
         <img src={wizardWelcome} style={{ maxWidth: "30em", marginTop: "2em" }} />
       </div>
       <WizardNavigationBar {...props} />
     </>
   ),
-  (props: PagePropsType) => (
-    <SetupCollectionsPage {...props} />
-  ),
+  (props: PagePropsType) => <SetupCollectionsPage {...props} />,
 ];
 
 function SetupCollectionsPage(props: PagePropsType) {
@@ -75,24 +73,23 @@ function SetupCollectionsPage(props: PagePropsType) {
     }
   }
 
-  const next = (loading) ? undefined : onNext;
+  const next = loading ? undefined : onNext;
   return (
     <>
-      <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", alignItems: "center" }}>
+      <div
+        style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", alignItems: "center" }}
+      >
         <h2 style={{ textAlign: "center" }}>Setup Collections</h2>
         <p style={{ textAlign: "center", maxWidth: "50em" }}>
-          In order to start using EteSync you need to create collections to store your data. Clicking <i>Finish</i> below will create a default calendar, address book and a task list for you.
+          In order to start using EteSync you need to create collections to store your data. Clicking <i>Finish</i>{" "}
+          below will create a default calendar, address book and a task list for you.
         </p>
-        {(loading) ? (
+        {loading ? (
           <LoadingIndicator style={{ display: "block", margin: "40px auto" }} />
-        ) : (error) ? (
+        ) : error ? (
           <>
             <Alert severity="error">{error.message}</Alert>
-            <Button
-              variant="contained"
-              color="primary"
-              onClick={props.next}
-            >
+            <Button variant="contained" color="primary" onClick={props.next}>
               Skip
             </Button>
           </>
@@ -137,16 +134,12 @@ export default function WizardPage() {
   if (syncError) {
     return (
       <Container>
-        <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", alignItems: "center" }}>
+        <div
+          style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", alignItems: "center" }}
+        >
           <h2 style={{ textAlign: "center" }}>Important</h2>
-          <p style={{ textAlign: "center" }}>
-            {syncError?.message}
-          </p>
-          <Button
-            variant="contained"
-            color="primary"
-            onClick={() => setTryCount(tryCount + 1)}
-          >
+          <p style={{ textAlign: "center" }}>{syncError?.message}</p>
+          <Button variant="contained" color="primary" onClick={() => setTryCount(tryCount + 1)}>
             Retry
           </Button>
         </div>
@@ -155,17 +148,19 @@ export default function WizardPage() {
   }
 
   if (loading) {
-    return (<LoadingIndicator style={{ display: "block", margin: "40px auto" }} />);
+    return <LoadingIndicator style={{ display: "block", margin: "40px auto" }} />;
   }
 
   if (!ranWizard) {
     return (
-      <Wizard pages={wizardPages} onFinish={() => setRanWizard(true)} style={{ display: "flex", flexDirection: "column", flex: 1 }} />
+      <Wizard
+        pages={wizardPages}
+        onFinish={() => setRanWizard(true)}
+        style={{ display: "flex", flexDirection: "column", flex: 1 }}
+      />
     );
   }
 
-  const { from } = location.state as LocationState || { from: { pathname: routeResolver.getRoute("home") } };
-  return (
-    <Redirect to={from.pathname} />
-  );
+  const { from } = (location.state as LocationState) || { from: { pathname: routeResolver.getRoute("home") } };
+  return <Redirect to={from.pathname} />;
 }

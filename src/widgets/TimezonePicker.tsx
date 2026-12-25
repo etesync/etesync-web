@@ -23,9 +23,7 @@ export default React.memo(function TimezonePicker(props: PropsType) {
       onChange={(_e: any, value: string) => props.onChange(value)}
       getOptionLabel={(option) => option.replace("_", " ")}
       style={props.style}
-      renderInput={(params) => (
-        <TextField {...params} label="Timezone" fullWidth />
-      )}
+      renderInput={(params) => <TextField {...params} label="Timezone" fullWidth />}
     />
   );
 });

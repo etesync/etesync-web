@@ -159,7 +159,7 @@ export enum TaskPriorityType {
   Undefined = 0,
   High = 1,
   Medium = 5,
-  Low = 9
+  Low = 9,
 }
 
 export let TaskTags = ["Work", "Home"];
@@ -190,8 +190,7 @@ export class TaskType extends EventType {
   }
 
   get finished() {
-    return this.status === TaskStatusType.Completed ||
-      this.status === TaskStatusType.Cancelled;
+    return this.status === TaskStatusType.Completed || this.status === TaskStatusType.Cancelled;
   }
 
   set status(status: TaskStatusType) {
@@ -227,7 +226,12 @@ export class TaskType extends EventType {
   }
 
   get tags() {
-    return this.component.getFirstProperty("categories")?.getValues()?.filter((x) => x !== "") ?? [];
+    return (
+      this.component
+        .getFirstProperty("categories")
+        ?.getValues()
+        ?.filter((x) => x !== "") ?? []
+    );
   }
 
   set dueDate(date: ICAL.Time | undefined) {
@@ -272,7 +276,7 @@ export class TaskType extends EventType {
   }
 
   get allDay() {
-    return !!((this.startDate?.isDate) || (this.dueDate?.isDate));
+    return !!(this.startDate?.isDate || this.dueDate?.isDate);
   }
 
   get dueToday() {
@@ -286,7 +290,7 @@ export class TaskType extends EventType {
 
     const dueDate = moment(this.dueDate.toJSDate());
     const now = moment();
-    return (this.dueDate.isDate) ? dueDate.isBefore(now, "day") : dueDate.isBefore(now);
+    return this.dueDate.isDate ? dueDate.isBefore(now, "day") : dueDate.isBefore(now);
   }
 
   get hidden() {
@@ -361,7 +365,6 @@ export class ContactType implements PimType {
   public comp: ICAL.Component;
   public collectionUid?: string;
   public itemUid?: string;
-
 
   public static parse(content: string) {
     return new ContactType(parseString(content));

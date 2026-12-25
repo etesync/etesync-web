@@ -6,16 +6,9 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": [
-      "src/**",
-      "*.ts",
-      "*.json",
-      "!src/data",
-      "!**/*.svg"
-    ]
+    "includes": ["src/**", "*.ts", "*.json", "!src/data", "!**/*.svg"]
   },
   "formatter": {
-    "enabled": false,
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 120
@@ -64,9 +57,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "**/*.d.ts"
-      ],
+      "includes": ["**/*.d.ts"],
       "linter": {
         "rules": {
           "complexity": {
@@ -79,9 +70,7 @@
       }
     },
     {
-      "includes": [
-        "**/*.css"
-      ],
+      "includes": ["**/*.css"],
       "linter": {
         "rules": {
           "suspicious": {

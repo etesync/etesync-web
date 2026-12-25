@@ -16,10 +16,7 @@ import reducers from "./construct";
 export * from "./reducers";
 export * from "./construct";
 
-const middleware = [
-  thunkMiddleware,
-  promiseMiddleware,
-];
+const middleware = [thunkMiddleware, promiseMiddleware];
 
 if (import.meta.env.DEV) {
   middleware.push(createLogger());
@@ -35,9 +32,6 @@ export function useAsyncDispatch() {
   return ((action: any): any => dispatch(action) as any) as typeof asyncDispatch;
 }
 
-export const store = createStore(
-  reducers,
-  applyMiddleware(...middleware)
-);
+export const store = createStore(reducers, applyMiddleware(...middleware));
 
 export const persistor = persistStore(store, { manualPersist: true } as any);

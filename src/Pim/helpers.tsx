@@ -85,7 +85,14 @@ export function getDecryptItemsFunction<T extends PimType>(_colType: string, par
   );
 }
 
-export async function itemSave(etebase: Etebase.Account, collection: Etebase.Collection, items: Map<string, Map<string, Etebase.Item>>, item: PimType, collectionUid: string, originalItem?: PimType): Promise<void> {
+export async function itemSave(
+  etebase: Etebase.Account,
+  collection: Etebase.Collection,
+  items: Map<string, Map<string, Etebase.Item>>,
+  item: PimType,
+  collectionUid: string,
+  originalItem?: PimType
+): Promise<void> {
   const itemUid = originalItem?.itemUid;
   const colMgr = getCollectionManager(etebase);
   const itemMgr = colMgr.getItemManager(collection);
@@ -113,7 +120,13 @@ export async function itemSave(etebase: Etebase.Account, collection: Etebase.Col
   await asyncDispatch(itemBatch(collection, itemMgr, [eteItem]));
 }
 
-export async function itemDelete(etebase: Etebase.Account, collection: Etebase.Collection, items: Map<string, Map<string, Etebase.Item>>, item: PimType, collectionUid: string) {
+export async function itemDelete(
+  etebase: Etebase.Account,
+  collection: Etebase.Collection,
+  items: Map<string, Map<string, Etebase.Item>>,
+  item: PimType,
+  collectionUid: string
+) {
   const itemUid = item.itemUid!;
   const colMgr = getCollectionManager(etebase);
   const itemMgr = colMgr.getItemManager(collection);
@@ -145,11 +158,7 @@ export function PimFab(props: PimFabPropsType) {
   };
 
   return (
-    <Fab
-      color="primary"
-      style={style.floatingButton as any}
-      onClick={props.onClick}
-    >
+    <Fab color="primary" style={style.floatingButton as any} onClick={props.onClick}>
       <ContentAdd />
     </Fab>
   );

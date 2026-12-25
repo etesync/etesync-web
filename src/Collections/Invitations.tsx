@@ -39,18 +39,11 @@ async function loadInvitations(etebase: Etebase.Account) {
 export default function Invitations() {
   return (
     <Switch>
-      <Route
-        path={routeResolver.getRoute("collections.invitations")}
-        exact
-      >
+      <Route path={routeResolver.getRoute("collections.invitations")} exact>
         <Redirect to={routeResolver.getRoute("collections.invitations.incoming")} />
       </Route>
-      <Route
-        path={routeResolver.getRoute("collections.invitations.incoming")}
-        exact
-      >
-        <InvitationsIncoming
-        />
+      <Route path={routeResolver.getRoute("collections.invitations.incoming")} exact>
+        <InvitationsIncoming />
       </Route>
     </Switch>
   );
@@ -86,13 +79,13 @@ function InvitationsIncoming() {
     <>
       <AppBarOverride title="Incoming Invitations" />
       <Container style={{ maxWidth: "30rem" }}>
-        {invitations ?
+        {invitations ? (
           <List>
-            {(invitations.length > 0 ?
+            {invitations.length > 0 ? (
               invitations.map((invite) => (
                 <ListItem
                   key={invite.uid}
-                  rightIcon={(
+                  rightIcon={
                     <>
                       <IconButton title="Reject" onClick={() => reject(invite)}>
                         <IconReject color="error" />
@@ -101,20 +94,18 @@ function InvitationsIncoming() {
                         <IconAccept color="secondary" />
                       </IconButton>
                     </>
-                  )}
+                  }
                 >
                   Invitation from {invite.fromUsername}
                 </ListItem>
               ))
-              :
-              <ListItem>
-                No invitations
-              </ListItem>
+            ) : (
+              <ListItem>No invitations</ListItem>
             )}
           </List>
-          :
+        ) : (
           <LoadingIndicator />
-        }
+        )}
       </Container>
       {chosenInvitation && (
         <ConfirmationDialog

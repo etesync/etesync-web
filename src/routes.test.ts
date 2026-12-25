@@ -28,10 +28,10 @@ it("translating routes", () => {
   expect(routeResolver.getRoute("home")).toBe("/");
   expect(routeResolver.getRoute("post")).toBe("/post");
   expect(routeResolver.getRoute("post._id", { postId: 3 })).toBe("/post/3");
-  expect(routeResolver.getRoute("post._id.comment",
-    { postId: 3, commentId: 5 })).toBe("/post/3/comment/5");
-  expect(routeResolver.getRoute("post._id.revision",
-    { postId: 3, revisionId: 5, someOtherVar: "a" })).toBe("/post/3/history/5/a/test");
+  expect(routeResolver.getRoute("post._id.comment", { postId: 3, commentId: 5 })).toBe("/post/3/comment/5");
+  expect(routeResolver.getRoute("post._id.revision", { postId: 3, revisionId: 5, someOtherVar: "a" })).toBe(
+    "/post/3/history/5/a/test"
+  );
 
   // Failing basic resolves
   expect(() => {

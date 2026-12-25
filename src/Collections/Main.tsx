@@ -33,16 +33,13 @@ export default function CollectionsMain() {
 
   React.useEffect(() => {
     if (collections) {
-      decryptCollections(collections)
-        .then((entries) => setCachedCollections(entries));
+      decryptCollections(collections).then((entries) => setCachedCollections(entries));
       // FIXME: handle failure to decrypt collections
     }
   }, [collections]);
 
   if (!cachedCollections) {
-    return (
-      <LoadingIndicator />
-    );
+    return <LoadingIndicator />;
   }
 
   async function onSave(collection: Etebase.Collection): Promise<void> {
@@ -71,40 +68,17 @@ export default function CollectionsMain() {
 
   return (
     <Switch>
-      <Route
-        path={routeResolver.getRoute("collections")}
-        exact
-      >
-        <CollectionList
-          collections={cachedCollections}
-        />
-        <PimFab
-          onClick={() => history.push(
-            routeResolver.getRoute("collections.new")
-          )}
-        />
+      <Route path={routeResolver.getRoute("collections")} exact>
+        <CollectionList collections={cachedCollections} />
+        <PimFab onClick={() => history.push(routeResolver.getRoute("collections.new"))} />
       </Route>
-      <Route
-        path={routeResolver.getRoute("collections.import")}
-        exact
-      >
-        <CollectionImport
-          collections={cachedCollections}
-        />
+      <Route path={routeResolver.getRoute("collections.import")} exact>
+        <CollectionImport collections={cachedCollections} />
       </Route>
-      <Route
-        path={routeResolver.getRoute("collections.new")}
-        exact
-      >
-        <CollectionEdit
-          onSave={onSave}
-          onDelete={onDelete}
-          onCancel={onCancel}
-        />
+      <Route path={routeResolver.getRoute("collections.new")} exact>
+        <CollectionEdit onSave={onSave} onDelete={onDelete} onCancel={onCancel} />
       </Route>
-      <Route
-        path={routeResolver.getRoute("collections.invitations")}
-      >
+      <Route path={routeResolver.getRoute("collections.invitations")}>
         <Invitations />
       </Route>
       <Route
@@ -113,32 +87,18 @@ export default function CollectionsMain() {
           const colUid = match.params.colUid;
           const collection = cachedCollections.find((x) => x.collection.uid === colUid);
           if (!collection) {
-            return (<PageNotFound />);
+            return <PageNotFound />;
           }
 
           return (
             <Switch>
-              <Route
-                path={routeResolver.getRoute("collections._id.edit")}
-                exact
-              >
-                <CollectionEdit
-                  collection={collection}
-                  onSave={onSave}
-                  onDelete={onDelete}
-                  onCancel={onCancel}
-                />
+              <Route path={routeResolver.getRoute("collections._id.edit")} exact>
+                <CollectionEdit collection={collection} onSave={onSave} onDelete={onDelete} onCancel={onCancel} />
               </Route>
-              <Route
-                path={routeResolver.getRoute("collections._id.members")}
-                exact
-              >
+              <Route path={routeResolver.getRoute("collections._id.members")} exact>
                 <CollectionMembers collection={collection} />
               </Route>
-              <Route
-                path={routeResolver.getRoute("collections._id")}
-                exact
-              >
+              <Route path={routeResolver.getRoute("collections._id")} exact>
                 <Collection collection={collection} />
               </Route>
             </Switch>
@@ -148,4 +108,3 @@ export default function CollectionsMain() {
     </Switch>
   );
 }
-

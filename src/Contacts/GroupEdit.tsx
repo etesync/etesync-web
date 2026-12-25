@@ -148,7 +148,7 @@ class GroupEdit extends React.PureComponent<PropsType> {
     const name = contact.target.name;
     const collectionUid: string = contact.target.value;
     this.handleChange(name, collectionUid);
-    this.setState({ "collectionGroups": this.getCollectionGroups(collectionUid) });
+    this.setState({ collectionGroups: this.getCollectionGroups(collectionUid) });
   }
 
   public handleInputChange(contact: any) {
@@ -166,11 +166,7 @@ class GroupEdit extends React.PureComponent<PropsType> {
       return;
     }
 
-    const group = (this.props.item) ?
-      this.props.item.clone()
-      :
-      new ContactType(new ICAL.Component(["vcard", [], []]))
-      ;
+    const group = this.props.item ? this.props.item.clone() : new ContactType(new ICAL.Component(["vcard", [], []]));
 
     const comp = group.comp;
     comp.updatePropertyWithValue("prodid", "-//iCal.js EteSync Web");
@@ -180,10 +176,9 @@ class GroupEdit extends React.PureComponent<PropsType> {
     comp.updatePropertyWithValue("kind", "group");
     comp.updatePropertyWithValue("fn", this.state.fn.trim());
 
-    this.props.onSave(group, this.state.collectionUid, this.props.item)
-      .then(() => {
-        this.props.history.goBack();
-      });
+    this.props.onSave(group, this.state.collectionUid, this.props.item).then(() => {
+      this.props.history.goBack();
+    });
   }
 
   public onDeleteRequest() {
@@ -194,8 +189,7 @@ class GroupEdit extends React.PureComponent<PropsType> {
 
   public render() {
     const styles = {
-      form: {
-      },
+      form: {},
       fullWidth: {
         width: "100%",
         boxSizing: "border-box" as any,
@@ -209,21 +203,15 @@ class GroupEdit extends React.PureComponent<PropsType> {
 
     return (
       <React.Fragment>
-        <h2>
-          {this.props.item ? "Edit Group" : "New Group"}
-        </h2>
+        <h2>{this.props.item ? "Edit Group" : "New Group"}</h2>
         <form style={styles.form} onSubmit={this.onSubmit}>
           <FormControl disabled={this.props.item !== undefined} style={styles.fullWidth}>
-            <InputLabel>
-              Saving to
-            </InputLabel>
-            <Select
-              name="collectionUid"
-              value={this.state.collectionUid}
-              onChange={this.handleCollectionChange}
-            >
+            <InputLabel>Saving to</InputLabel>
+            <Select name="collectionUid" value={this.state.collectionUid} onChange={this.handleCollectionChange}>
               {this.props.collections.map((x) => (
-                <MenuItem key={x.collection.uid} value={x.collection.uid}>{x.metadata.name}</MenuItem>
+                <MenuItem key={x.collection.uid} value={x.collection.uid}>
+                  {x.metadata.name}
+                </MenuItem>
               ))}
             </Select>
           </FormControl>
@@ -239,15 +227,12 @@ class GroupEdit extends React.PureComponent<PropsType> {
           />
 
           <div style={styles.submit}>
-            <Button
-              variant="contained"
-              onClick={this.props.onCancel}
-            >
+            <Button variant="contained" onClick={this.props.onCancel}>
               <IconCancel style={{ marginRight: 8 }} />
               Cancel
             </Button>
 
-            {this.props.item &&
+            {this.props.item && (
               <Button
                 variant="contained"
                 style={{ marginLeft: 15, backgroundColor: colors.red[500], color: "white" }}
@@ -256,7 +241,7 @@ class GroupEdit extends React.PureComponent<PropsType> {
                 <IconDelete style={{ marginRight: 8 }} />
                 Delete
               </Button>
-            }
+            )}
 
             <Button
               type="submit"

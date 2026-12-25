@@ -12,7 +12,5 @@ interface PropsType {
 export default function PrettyFingerprint(props: PropsType) {
   const prettyFingerprint = Etebase.getPrettyFingerprint(props.publicKey);
 
-  return (
-    <pre>{prettyFingerprint}</pre>
-  );
+  return <pre>{prettyFingerprint}</pre>;
 }

@@ -25,7 +25,6 @@ export interface CachedItem {
 interface PropsType {
   items: CachedItem[];
   onItemClick: (item: CachedItem) => void;
-
 }
 
 export default function GenericChangeHistory(props: PropsType) {
@@ -37,14 +36,14 @@ export default function GenericChangeHistory(props: PropsType) {
 
   const onItemClick = props.onItemClick;
 
-  const rowRenderer = (params: { index: number, key: string, style: React.CSSProperties }) => {
+  const rowRenderer = (params: { index: number; key: string; style: React.CSSProperties }) => {
     const { key, index, style } = params;
     const cacheItem = entriesList[entriesList.length - index - 1]!;
     let comp;
     try {
       comp = parseString(cacheItem.content);
     } catch (_e) {
-      const icon = (<IconError style={{ color: "red" }} />);
+      const icon = <IconError style={{ color: "red" }} />;
       return (
         <ListItem
           key={key}
@@ -59,9 +58,9 @@ export default function GenericChangeHistory(props: PropsType) {
 
     let icon;
     if (!cacheItem.item.isDeleted) {
-      icon = (<IconEdit style={{ color: "#16B14B" }} />);
+      icon = <IconEdit style={{ color: "#16B14B" }} />;
     } else {
-      icon = (<IconDelete style={{ color: "#F20C0C" }} />);
+      icon = <IconDelete style={{ color: "#F20C0C" }} />;
     }
 
     let name;
@@ -80,7 +79,7 @@ export default function GenericChangeHistory(props: PropsType) {
       name = "Error processing entry";
     }
 
-    const mtime = (cacheItem.metadata.mtime) ? moment(cacheItem.metadata.mtime) : undefined;
+    const mtime = cacheItem.metadata.mtime ? moment(cacheItem.metadata.mtime) : undefined;
 
     return (
       <ListItem
@@ -96,7 +95,7 @@ export default function GenericChangeHistory(props: PropsType) {
 
   return (
     <List style={{ height: "100%" }}>
-      {(entriesList.length > 0) ? (
+      {entriesList.length > 0 ? (
         <AutoSizer>
           {({ height, width }) => (
             <VirtualizedList
@@ -109,9 +108,7 @@ export default function GenericChangeHistory(props: PropsType) {
           )}
         </AutoSizer>
       ) : (
-        <ListItem
-          primaryText="No entries found"
-        />
+        <ListItem primaryText="No entries found" />
       )}
     </List>
   );

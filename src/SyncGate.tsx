@@ -49,7 +49,7 @@ export default function SyncGate() {
   }, []);
 
   if (loading) {
-    return (<LoadingIndicator style={{ display: "block", margin: "40px auto" }} />);
+    return <LoadingIndicator style={{ display: "block", margin: "40px auto" }} />;
   }
 
   // FIXME: Shouldn't be here
@@ -60,40 +60,27 @@ export default function SyncGate() {
       <Route
         path={routeResolver.getRoute("home")}
         exact
-        render={() => (
-          <Redirect to={routeResolver.getRoute("pim")} />
-        )}
+        render={() => <Redirect to={routeResolver.getRoute("pim")} />}
       />
-      <Route
-        path={routeResolver.getRoute("pim")}
-      >
+      <Route path={routeResolver.getRoute("pim")}>
         <AppBarOverride title="EteSync" />
         <Switch>
-          <Route
-            path={routeResolver.getRoute("pim")}
-            exact
-          >
+          <Route path={routeResolver.getRoute("pim")} exact>
             <Redirect to={routeResolver.getRoute("pim.events")} />
           </Route>
-          <Route
-            path={routeResolver.getRoute("pim.contacts")}
-          >
+          <Route path={routeResolver.getRoute("pim.contacts")}>
             <PimNavigationTabs value="contacts" />
             <Container>
               <ContactsMain />
             </Container>
           </Route>
-          <Route
-            path={routeResolver.getRoute("pim.events")}
-          >
+          <Route path={routeResolver.getRoute("pim.events")}>
             <PimNavigationTabs value="events" />
             <Container>
               <CalendarsMain />
             </Container>
           </Route>
-          <Route
-            path={routeResolver.getRoute("pim.tasks")}
-          >
+          <Route path={routeResolver.getRoute("pim.tasks")}>
             <PimNavigationTabs value="tasks" />
             <Container>
               <TasksMain />
@@ -102,25 +89,11 @@ export default function SyncGate() {
           <PageNotFoundRoute container />
         </Switch>
       </Route>
-      <Route
-        path={routeResolver.getRoute("collections")}
-      >
+      <Route path={routeResolver.getRoute("collections")}>
         <CollectionsMain />
       </Route>
-      <Route
-        path={routeResolver.getRoute("settings")}
-        exact
-        render={() => (
-          <Settings />
-        )}
-      />
-      <Route
-        path={routeResolver.getRoute("debug")}
-        exact
-        render={() => (
-          <Debug />
-        )}
-      />
+      <Route path={routeResolver.getRoute("settings")} exact render={() => <Settings />} />
+      <Route path={routeResolver.getRoute("debug")} exact render={() => <Debug />} />
       <PageNotFoundRoute container />
     </Switch>
   );

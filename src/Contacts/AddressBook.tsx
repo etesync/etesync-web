@@ -41,7 +41,7 @@ function getContactColor(contact: ContactType) {
 
   let sum = 0;
   const uid = contact.uid;
-  for (let i = 0 ; i < uid.length ; i++) {
+  for (let i = 0; i < uid.length; i++) {
     sum += uid.charCodeAt(i);
   }
 
@@ -49,20 +49,13 @@ function getContactColor(contact: ContactType) {
 }
 
 const AddressBookItem = React.memo((_props: any) => {
-  const {
-    style,
-    entry,
-    onClick,
-  } = _props;
+  const { style, entry, onClick } = _props;
   const name = entry.fn;
 
   return (
     <ListItem
       style={style}
-      leftIcon={
-        <Avatar style={{ backgroundColor: getContactColor(entry) }}>
-          {name?.[0]?.toUpperCase()}
-        </Avatar>}
+      leftIcon={<Avatar style={{ backgroundColor: getContactColor(entry) }}>{name?.[0]?.toUpperCase()}</Avatar>}
       primaryText={name}
       onClick={() => onClick(entry)}
     />
@@ -91,9 +84,7 @@ class AddressBook extends React.PureComponent<PropsType> {
   public render() {
     const sortedEntries = sortSelector(this.props.entries);
 
-    const entries = (this.props.filter) ?
-      sortedEntries.filter(this.props.filter)
-      : sortedEntries;
+    const entries = this.props.filter ? sortedEntries.filter(this.props.filter) : sortedEntries;
 
     return (
       <List style={{ height: "calc(100vh - 350px)" }}>
@@ -106,12 +97,7 @@ class AddressBook extends React.PureComponent<PropsType> {
               rowHeight={56}
               rowRenderer={({ index, key, style }) => {
                 return (
-                  <AddressBookItem
-                    key={key}
-                    style={style}
-                    entry={entries[index]}
-                    onClick={this.props.onItemClick}
-                  />
+                  <AddressBookItem key={key} style={style} entry={entries[index]} onClick={this.props.onItemClick} />
                 );
               }}
             />

@@ -34,7 +34,7 @@ function SidebarListItem(props: ListItemPropsType) {
       onClick={handleClick}
       selected={name === filterBy}
       leftIcon={icon}
-      rightIcon={<span style={{ width: "100%", textAlign: "right" }}>{(amount > 0) && amount}</span>}
+      rightIcon={<span style={{ width: "100%", textAlign: "right" }}>{amount > 0 && amount}</span>}
       primaryText={primaryText}
     />
   );
@@ -46,21 +46,19 @@ export default React.memo(function Sidebar(props: { tasks: TaskType[] }) {
   const amountDueToday = tasks.filter((x) => x.dueToday).length;
 
   const tags = new Map<string, number>();
-  tasks.forEach((task) => task.tags.forEach((tag) => {
-    tags.set(tag, (tags.get(tag) ?? 0) + 1);
-  }));
+  tasks.forEach((task) =>
+    task.tags.forEach((tag) => {
+      tags.set(tag, (tags.get(tag) ?? 0) + 1);
+    })
+  );
   // FIXME: ugly hack to support potential tags. Will be fixed very soon.
   setTaskTags(Array.from(tags.keys()));
 
-  const tagsList = [...tags].sort(([a], [b]) => a.localeCompare(b)).map(([tag, amount]) => (
-    <SidebarListItem
-      key={tag}
-      name={`tag:${tag}`}
-      primaryText={tag}
-      icon={<LabelIcon />}
-      amount={amount}
-    />
-  ));
+  const tagsList = [...tags]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([tag, amount]) => (
+      <SidebarListItem key={tag} name={`tag:${tag}`} primaryText={tag} icon={<LabelIcon />} amount={amount} />
+    ));
 
   return (
     <List dense>

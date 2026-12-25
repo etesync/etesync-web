@@ -88,70 +88,68 @@ export default function CollectionMembers(props: PropsType) {
     <>
       <AppBarOverride title={`${metadata.name} - Members`} />
       <Container style={{ maxWidth: "30rem" }}>
-        {error && (
-          <Alert color="error">
-            {error.toString()}
-          </Alert>
-        )}
-        {members ?
+        {error && <Alert color="error">{error.toString()}</Alert>}
+        {members ? (
           <List>
             <ListItem rightIcon={<IconMemberAdd />} onClick={() => setAddMemberOpen(true)}>
               Invite user
             </ListItem>
-            {(members.length > 0 ?
+            {members.length > 0 ? (
               members.map((member) => {
-                let rightIcon: React.ReactElement | undefined ;
+                let rightIcon: React.ReactElement | undefined;
                 if (member.accessLevel === Etebase.CollectionAccessLevel.ReadOnly) {
-                  rightIcon = (<div title="Read Only"><VisibilityIcon /></div>);
+                  rightIcon = (
+                    <div title="Read Only">
+                      <VisibilityIcon />
+                    </div>
+                  );
                 } else if (member.accessLevel === Etebase.CollectionAccessLevel.Admin) {
-                  rightIcon = (<div title="Admin"><AdminIcon /></div>);
+                  rightIcon = (
+                    <div title="Admin">
+                      <AdminIcon />
+                    </div>
+                  );
                 }
                 return (
-                  <ListItem
-                    key={member.username}
-                    onClick={() => setRevokeUser(member)}
-                    rightIcon={rightIcon}
-                  >
+                  <ListItem key={member.username} onClick={() => setRevokeUser(member)} rightIcon={rightIcon}>
                     {member.username}
                   </ListItem>
                 );
               })
-              :
-              <ListItem>
-                No members
-              </ListItem>
+            ) : (
+              <ListItem>No members</ListItem>
             )}
           </List>
-          :
+        ) : (
           <LoadingIndicator />
-        }
+        )}
       </Container>
       <ConfirmationDialog
         title="Remove member"
         labelOk="OK"
         open={revokeUser !== null}
-        onOk={(revokeUserIsAdmin) ? () => setRevokeUser(null) : onRevokeDo}
+        onOk={revokeUserIsAdmin ? () => setRevokeUser(null) : onRevokeDo}
         onCancel={() => setRevokeUser(null)}
       >
-        {(revokeUserIsAdmin) ? (
-          <p>
-            Revoking admin access is not allowed.
-          </p>
+        {revokeUserIsAdmin ? (
+          <p>Revoking admin access is not allowed.</p>
         ) : (
           <p>
-            Would you like to revoke {revokeUser?.username}'s access?<br />
-            Please be advised that a malicious user would potentially be able to retain access to encryption keys. Please refer to the FAQ for more information.
+            Would you like to revoke {revokeUser?.username}'s access?
+            <br />
+            Please be advised that a malicious user would potentially be able to retain access to encryption keys.
+            Please refer to the FAQ for more information.
           </p>
         )}
       </ConfirmationDialog>
 
-      {addMemberOpen &&
+      {addMemberOpen && (
         <CollectionMemberAddDialog
           collection={props.collection}
           onOk={onMemberAdd}
           onClose={() => setAddMemberOpen(false)}
         />
-      }
+      )}
     </>
   );
 }

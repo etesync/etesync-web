@@ -113,7 +113,7 @@ export default function CollectionEdit(props: PropsType) {
   const { collection, onDelete, onCancel } = props;
   const item = collection?.metadata;
 
-  const pageTitle = (item !== undefined) ? item.name! : "New Collection";
+  const pageTitle = item !== undefined ? item.name! : "New Collection";
 
   const styles = {
     fullWidth: {
@@ -152,9 +152,7 @@ export default function CollectionEdit(props: PropsType) {
       <Container style={{ maxWidth: "30rem" }}>
         <form onSubmit={onSubmit}>
           <FormControl disabled={props.collection !== undefined} style={styles.fullWidth}>
-            <InputLabel>
-              Collection type
-            </InputLabel>
+            <InputLabel>Collection type</InputLabel>
             <Select
               name="type"
               required
@@ -162,7 +160,9 @@ export default function CollectionEdit(props: PropsType) {
               onChange={(event: React.ChangeEvent<{ value: string }>) => setColType(event.target.value)}
             >
               {Object.keys(colTypes).map((x) => (
-                <MenuItem key={x} value={x}>{colTypes[x]}</MenuItem>
+                <MenuItem key={x} value={x}>
+                  {colTypes[x]}
+                </MenuItem>
               ))}
             </Select>
           </FormControl>
@@ -181,22 +181,21 @@ export default function CollectionEdit(props: PropsType) {
             name="description"
             label="Description (optional)"
             value={info.description}
-            onChange={(event: React.ChangeEvent<{ value: string }>) => setInfo({ ...info, description: event.target.value })}
+            onChange={(event: React.ChangeEvent<{ value: string }>) =>
+              setInfo({ ...info, description: event.target.value })
+            }
             style={styles.fullWidth}
             margin="normal"
           />
           {collectionColorBox}
 
           <div style={styles.submit}>
-            <Button
-              variant="contained"
-              onClick={onCancel}
-            >
+            <Button variant="contained" onClick={onCancel}>
               <IconCancel style={{ marginRight: 8 }} />
               Cancel
             </Button>
 
-            {props.collection &&
+            {props.collection && (
               <Button
                 variant="contained"
                 style={{ marginLeft: 15, backgroundColor: colors.red[500], color: "white" }}
@@ -205,14 +204,9 @@ export default function CollectionEdit(props: PropsType) {
                 <IconDelete style={{ marginRight: 8 }} />
                 Delete
               </Button>
-            }
+            )}
 
-            <Button
-              type="submit"
-              variant="contained"
-              color="secondary"
-              style={{ marginLeft: 15 }}
-            >
+            <Button type="submit" variant="contained" color="secondary" style={{ marginLeft: 15 }}>
               <IconSave style={{ marginRight: 8 }} />
               Save
             </Button>
