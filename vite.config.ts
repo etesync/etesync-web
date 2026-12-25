@@ -51,6 +51,8 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,ico,svg,json}"],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         navigateFallback: "index.html",
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
     subresourceIntegrity(),
