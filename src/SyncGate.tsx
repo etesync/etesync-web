@@ -10,6 +10,8 @@ import "moment/locale/en-gb";
 
 import { routeResolver } from "./App";
 
+import Typography from "@material-ui/core/Typography";
+
 import AppBarOverride from "./widgets/AppBarOverride";
 import LoadingIndicator from "./widgets/LoadingIndicator";
 import Container from "./widgets/Container";
@@ -34,6 +36,7 @@ export default function SyncGate() {
   const settings = useSelector((state: StoreState) => state.settings);
   const dispatch = useDispatch();
   const [loading, setLoading] = React.useState(true);
+  const [progress, setProgress] = React.useState<string>();
 
   // Doing this so we refresh on route changes
   useHistory();
@@ -41,7 +44,7 @@ export default function SyncGate() {
   React.useEffect(() => {
     (async () => {
       const syncManager = SyncManager.getManager(etebase!);
-      const sync = syncManager.sync();
+      const sync = syncManager.sync(false, setProgress);
       dispatch(performSync(sync));
       await sync;
       setLoading(false);
@@ -49,7 +52,12 @@ export default function SyncGate() {
   }, []);
 
   if (loading) {
-    return <LoadingIndicator style={{ display: "block", margin: "40px auto" }} />;
+    return (
+      <div style={{ textAlign: "center" }}>
+        <LoadingIndicator style={{ display: "block", margin: "40px auto 16px" }} />
+        {progress && <Typography color="textSecondary">{progress}</Typography>}
+      </div>
+    );
   }
 
   // FIXME: Shouldn't be here

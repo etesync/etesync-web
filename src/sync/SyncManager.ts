@@ -15,6 +15,8 @@ import {
   appendError,
 } from "../store/actions";
 
+export type SyncProgressCallback = (message: string) => void;
+
 const cachedSyncManager = new Map<string, SyncManager>();
 export class SyncManager {
   private COLLECTION_TYPES = ["etebase.vcard", "etebase.vevent", "etebase.vtodo"];
@@ -38,7 +40,7 @@ export class SyncManager {
   protected etebase: Etebase.Account;
   protected isSyncing: boolean;
 
-  private async fetchCollection(col: Etebase.Collection) {
+  private async fetchCollection(col: Etebase.Collection, onProgress?: SyncProgressCallback) {
     const storeState = store.getState() as unknown as StoreState;
     const etebase = (await credentialsSelector(storeState))!;
     const syncCollection = storeState.sync.collections.get(col.uid, undefined);
@@ -46,12 +48,20 @@ export class SyncManager {
     const colMgr = etebase.getCollectionManager();
     const itemMgr = colMgr.getItemManager(col);
 
+    const name = col.getMeta().name;
+    onProgress?.(`Fetching ${name}`);
+
     let stoken = syncCollection?.stoken;
     const limit = this.BATCH_SIZE;
     let done = false;
+    let fetched = 0;
     while (!done) {
       const items = await itemMgr.list({ stoken, limit });
       store.dispatch(setCacheItemMulti(col.uid, itemMgr, items.data));
+      fetched += items.data.length;
+      if (fetched > 0) {
+        onProgress?.(`Fetching ${name}: ${fetched} items`);
+      }
       done = items.done;
       stoken = items.stoken;
     }
@@ -61,7 +71,7 @@ export class SyncManager {
     }
   }
 
-  private async fetchAllCollections() {
+  private async fetchAllCollections(onProgress?: SyncProgressCallback) {
     const storeState = store.getState() as unknown as StoreState;
     const etebase = (await credentialsSelector(storeState))!;
     const syncGeneral = storeState.sync.general;
@@ -70,13 +80,14 @@ export class SyncManager {
     const limit = this.BATCH_SIZE;
     let stoken = syncGeneral?.stoken;
     let done = false;
+    onProgress?.("Fetching collections");
     while (!done) {
       const collections = await colMgr.list(this.COLLECTION_TYPES, { stoken, limit });
       for (const col of collections.data) {
         const collectionType = col.getCollectionType();
         if (this.COLLECTION_TYPES.includes(collectionType)) {
           store.dispatch(setCacheCollection(colMgr, col));
-          await this.fetchCollection(col);
+          await this.fetchCollection(col, onProgress);
         }
       }
       if (collections.removedMemberships) {
@@ -94,14 +105,14 @@ export class SyncManager {
     return true;
   }
 
-  public async sync(alwaysThrowErrors = false) {
+  public async sync(alwaysThrowErrors = false, onProgress?: SyncProgressCallback) {
     if (this.isSyncing) {
       return false;
     }
     this.isSyncing = true;
 
     try {
-      const stoken = await this.fetchAllCollections();
+      const stoken = await this.fetchAllCollections(onProgress);
       return stoken;
     } catch (e) {
       if (alwaysThrowErrors) {
