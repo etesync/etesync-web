@@ -21,7 +21,7 @@ MAX_RECURRENCE_DATE.adjust(800, 0, 0, 0);
 function eventPropGetter(event: EventType) {
   return {
     style: {
-      backgroundColor: event.color,
+      backgroundColor: event.collectionColor,
     },
   };
 }

@@ -29,7 +29,7 @@ class Event extends React.PureComponent {
 
     return (
       <React.Fragment>
-        <PimItemHeader text={this.props.item.summary} backgroundColor={this.props.item.color}>
+        <PimItemHeader text={this.props.item.summary} backgroundColor={this.props.item.collectionColor}>
           <div>
             {formatDateRange(this.props.item.startDate, this.props.item.endDate)}{" "}
             {timezone && <small>({formatOurTimezoneOffset()})</small>}

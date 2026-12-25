@@ -62,7 +62,7 @@ export default function CalendarsMain() {
       for (const collection of colEntries) {
         const items = entries.get(collection.collection.uid)!;
         for (const item of items.values()) {
-          item.color = collection.metadata.color || defaultColor;
+          item.collectionColor = collection.metadata.color || defaultColor;
         }
       }
 

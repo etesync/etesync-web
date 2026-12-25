@@ -31,7 +31,7 @@ class Task extends React.PureComponent {
 
     return (
       <React.Fragment>
-        <PimItemHeader text={this.props.item.summary} backgroundColor={this.props.item.color}>
+        <PimItemHeader text={this.props.item.summary} backgroundColor={this.props.item.collectionColor}>
           {item.startDate && (
             <div>
               Start: {formatDate(item.startDate)} {timezone && <small>({formatOurTimezoneOffset()})</small>}

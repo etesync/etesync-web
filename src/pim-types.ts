@@ -77,7 +77,7 @@ export class EventType extends ICAL.Event implements PimType {
     return EventType.fromVCalendar(parseString(content));
   }
 
-  public color: string;
+  public collectionColor: string;
 
   get timezone() {
     if (this.startDate) {
@@ -141,7 +141,7 @@ export class EventType extends ICAL.Event implements PimType {
 
   public clone() {
     const ret = new EventType(ICAL.Component.fromString(this.component.toString()));
-    ret.color = this.color;
+    ret.collectionColor = this.collectionColor;
     ret.collectionUid = this.collectionUid;
     ret.itemUid = this.itemUid;
     return ret;
@@ -183,7 +183,7 @@ export class TaskType extends EventType {
     return TaskType.fromVCalendar(parseString(content));
   }
 
-  public color: string;
+  public collectionColor: string;
 
   constructor(comp?: ICAL.Component | null) {
     super(comp ? comp : new ICAL.Component("vtodo"));
@@ -305,7 +305,7 @@ export class TaskType extends EventType {
 
   public clone() {
     const ret = new TaskType(ICAL.Component.fromString(this.component.toString()));
-    ret.color = this.color;
+    ret.collectionColor = this.collectionColor;
     return ret;
   }
 
