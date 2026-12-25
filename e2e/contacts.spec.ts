@@ -1,0 +1,524 @@
+import type { Page } from "@playwright/test";
+import { test, expect, loginAndWait } from "./fixtures";
+import {
+  addItem,
+  createCollection,
+  listItemContents,
+  vcard,
+  COL_TYPES,
+  DEFAULT_COLLECTIONS,
+  type TestAccount,
+} from "./server";
+
+const CONTACTS = DEFAULT_COLLECTIONS.contacts;
+
+function field(page: Page, name: string) {
+  return page.getByRole("textbox", { name, exact: true });
+}
+
+function savingTo(page: Page) {
+  return page.getByLabel("Saving to").first();
+}
+
+function contactList(page: Page) {
+  return page.getByRole("list", { name: "Contacts" });
+}
+
+function groupList(page: Page) {
+  return page.getByRole("list", { name: "Groups" });
+}
+
+async function openAddressBook(page: Page, account: TestAccount) {
+  await loginAndWait(page, account);
+  await page.getByRole("tab", { name: "Address Book" }).click();
+  await expect(page.getByRole("button", { name: "New contact" })).toBeVisible();
+}
+
+async function openContact(page: Page, name: string) {
+  await contactList(page).getByText(name, { exact: true }).click();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+}
+
+function serverCards(account: TestAccount, collection: string = CONTACTS) {
+  return listItemContents(account, collection);
+}
+
+async function serverCard(account: TestAccount, predicate: (card: string) => boolean, collection: string = CONTACTS) {
+  let found: string | undefined;
+  await expect
+    .poll(async () => {
+      found = (await serverCards(account, collection)).find(predicate);
+      return found !== undefined;
+    })
+    .toBe(true);
+  return found!;
+}
+
+function groupCard(opts: { uid: string; fn: string; members?: string[] }) {
+  const lines = ["BEGIN:VCARD", "VERSION:4.0", `UID:${opts.uid}`, `FN:${opts.fn}`, "KIND:group"];
+  for (const m of opts.members ?? []) {
+    lines.push(`MEMBER:urn:uuid:${m}`);
+  }
+  lines.push("END:VCARD");
+  return lines.join("\r\n");
+}
+
+async function seedContacts(account: TestAccount) {
+  await addItem(account, CONTACTS, "alice", vcard({ uid: "alice", fn: "Alice Smith", email: "alice@example.com" }));
+  await addItem(account, CONTACTS, "bob", vcard({ uid: "bob", fn: "Bob Jones", tel: "+15550001" }));
+  await addItem(account, CONTACTS, "carol", vcard({ uid: "carol", fn: "Carol White", org: "Initech" }));
+}
+
+test.describe("address book list", () => {
+  test("shows seeded contacts sorted by name", async ({ page, account }) => {
+    await addItem(account, CONTACTS, "carol", vcard({ uid: "carol", fn: "carol White" }));
+    await addItem(account, CONTACTS, "alice", vcard({ uid: "alice", fn: "Alice Smith" }));
+    await addItem(account, CONTACTS, "bob", vcard({ uid: "bob", fn: "Bob Jones" }));
+    await openAddressBook(page, account);
+
+    const list = contactList(page);
+    await expect(list.getByText(/^(Alice Smith|Bob Jones|carol White)$/)).toHaveText([
+      "Alice Smith",
+      "Bob Jones",
+      "carol White",
+    ]);
+  });
+
+  test("filters contacts by search term, case-insensitively", async ({ page, account }) => {
+    await seedContacts(account);
+    await openAddressBook(page, account);
+    const list = contactList(page);
+    const search = page.getByRole("textbox", { name: "Search" });
+
+    await search.fill("JON");
+    await expect(list.getByText("Bob Jones")).toBeVisible();
+    await expect(list.getByText("Alice Smith")).toBeHidden();
+    await expect(list.getByText("Carol White")).toBeHidden();
+
+    await search.fill("nobody-matches-this");
+    await expect(list.getByText(/Alice Smith|Bob Jones|Carol White/)).toHaveCount(0);
+
+    await search.fill("");
+    for (const name of ["Alice Smith", "Bob Jones", "Carol White"]) {
+      await expect(list.getByText(name)).toBeVisible();
+    }
+  });
+
+  // Bug: the search term is passed to `new RegExp()` unescaped, so typing a regex special character such as "+"
+  // throws during render and the address book crashes.
+  test.fixme("search treats special characters literally", async ({ page, account }) => {
+    await addItem(account, CONTACTS, "cpp", vcard({ uid: "cpp", fn: "C++ Meetup" }));
+    await addItem(account, CONTACTS, "alice", vcard({ uid: "alice", fn: "Alice Smith" }));
+    await openAddressBook(page, account);
+
+    await page.getByRole("textbox", { name: "Search" }).fill("C++");
+    await expect(contactList(page).getByText("C++ Meetup")).toBeVisible();
+    await expect(contactList(page).getByText("Alice Smith")).toBeHidden();
+  });
+
+  test("shows a not-found page for an unknown contact", async ({ page, account }) => {
+    await openAddressBook(page, account);
+    await page.goto("/pim/contacts/doesnotexist%7Cdoesnotexist");
+    await expect(page.getByRole("heading", { name: /not found/i })).toBeVisible();
+  });
+});
+
+test.describe("contact details", () => {
+  test("shows all of a contact's details", async ({ page, account }) => {
+    const card = [
+      "BEGIN:VCARD",
+      "VERSION:4.0",
+      "UID:jane",
+      "FN:Jane Q. Doe",
+      "N:Doe;Jane;Q.;;",
+      "EMAIL;TYPE=work:jane@work.example",
+      "EMAIL;TYPE=home:jane@home.example",
+      "TEL;TYPE=cell:+15551234567",
+      "TEL;TYPE=work:+15557654321",
+      "ADR;TYPE=home:;;1 Main St;Springfield;;12345;USA",
+      "BDAY:19900115",
+      "ORG:Acme Corp",
+      "TITLE:Chief Tester",
+      "NOTE:Met at the conference\\nLikes tea",
+      "END:VCARD",
+    ].join("\r\n");
+    await addItem(account, CONTACTS, "jane", card);
+    await openAddressBook(page, account);
+    await openContact(page, "Jane Q. Doe");
+
+    for (const text of [
+      "jane@work.example",
+      "jane@home.example",
+      "+15551234567",
+      "+15557654321",
+      "Acme Corp",
+      "Chief Tester",
+      "Springfield",
+      /January 15, 1990/,
+      /Met at the conference/,
+      /Likes tea/,
+    ]) {
+      await expect(page.getByText(text).first()).toBeVisible();
+    }
+  });
+});
+
+test.describe("creating contacts", () => {
+  test("creates a contact with multiple fields", async ({ page, account }) => {
+    await openAddressBook(page, account);
+    await page.getByRole("button", { name: "New contact" }).click();
+    await expect(page.getByRole("heading", { name: "New Contact" })).toBeVisible();
+
+    await field(page, "Prefix").fill("Dr.");
+    await field(page, "First name").fill("Grace");
+    await field(page, "Middle name").fill("Brewster");
+    await field(page, "Last name").fill("Hopper");
+    await field(page, "Phone").fill("+15550100");
+    await page.getByRole("button", { name: "Add phone number" }).click();
+    await field(page, "Phone").nth(1).fill("+15550200");
+    await field(page, "Email").fill("grace@navy.example");
+    await field(page, "Address").fill("1 Navy Way");
+    await field(page, "Organization").fill("US Navy");
+    await field(page, "Title").fill("Rear Admiral");
+    await field(page, "Note").fill("Invented the compiler");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    const fullName = "Dr. Grace Brewster Hopper";
+    await openContact(page, fullName);
+    for (const text of ["+15550100", "+15550200", "grace@navy.example", "1 Navy Way", "US Navy", "Rear Admiral"]) {
+      await expect(page.getByText(text).first()).toBeVisible();
+    }
+    await expect(page.getByText("Invented the compiler")).toBeVisible();
+
+    const saved = await serverCard(account, (c) => c.includes(`FN:${fullName}`));
+    expect(saved).toContain("N:Hopper;Grace;Brewster;Dr.;");
+    expect(saved).toMatch(/TEL[^:\r\n]*:\+15550100/);
+    expect(saved).toMatch(/TEL[^:\r\n]*:\+15550200/);
+    expect(saved).toMatch(/EMAIL[^:\r\n]*:grace@navy\.example/);
+    expect(saved).toMatch(/ADR[^:\r\n]*:1 Navy Way/);
+    expect(saved).toContain("ORG:US Navy");
+    expect(saved).toContain("TITLE:Rear Admiral");
+    expect(saved).toContain("NOTE:Invented the compiler");
+  });
+
+  // Bug: the full name is built as `${prefix} ${first} ${middle} ${last}`, so empty parts leave double spaces in FN
+  // (e.g. "Ada  Lovelace").
+  test.fixme("builds the full name without extra spaces", async ({ page, account }) => {
+    await openAddressBook(page, account);
+    await page.getByRole("button", { name: "New contact" }).click();
+    await field(page, "First name").fill("Ada");
+    await field(page, "Last name").fill("Lovelace");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(contactList(page).getByText("Ada Lovelace")).toBeVisible();
+    await serverCard(account, (c) => /^FN:Ada Lovelace\r?$/m.test(c));
+  });
+
+  test("cancelling a new contact discards it", async ({ page, account }) => {
+    await seedContacts(account);
+    await openAddressBook(page, account);
+    await page.getByRole("button", { name: "New contact" }).click();
+    await field(page, "First name").fill("Discarded");
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    await expect(page.getByRole("button", { name: "New contact" })).toBeVisible();
+    await expect(contactList(page).getByText("Alice Smith")).toBeVisible();
+    await expect(contactList(page).getByText("Discarded")).toHaveCount(0);
+    expect((await serverCards(account)).some((c) => c.includes("Discarded"))).toBe(false);
+  });
+
+  test("chooses which address book to save to", async ({ page, account }) => {
+    await createCollection(account, COL_TYPES.contacts, "Work Contacts");
+    await addItem(account, CONTACTS, "alice", vcard({ uid: "alice", fn: "Alice Smith" }));
+    await addItem(account, "Work Contacts", "wendy", vcard({ uid: "wendy", fn: "Wendy Work" }));
+    await openAddressBook(page, account);
+
+    await expect(contactList(page).getByText("Alice Smith")).toBeVisible();
+    await expect(contactList(page).getByText("Wendy Work")).toBeVisible();
+
+    await page.getByRole("button", { name: "New contact" }).click();
+    await savingTo(page).click();
+    await page.getByRole("option", { name: "Work Contacts" }).click();
+    await expect(savingTo(page)).toContainText("Work Contacts");
+    await field(page, "First name").fill("Walter");
+    await field(page, "Last name").fill("Office");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await openContact(page, "Walter Office");
+    await serverCard(account, (c) => /^FN:Walter\s+Office\r?$/m.test(c), "Work Contacts");
+    expect((await serverCards(account, CONTACTS)).some((c) => c.includes("Walter"))).toBe(false);
+
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(savingTo(page)).toBeDisabled();
+    await expect(savingTo(page)).toContainText("Work Contacts");
+  });
+});
+
+test.describe("editing contacts", () => {
+  test("edits an existing contact", async ({ page, account }) => {
+    await addItem(
+      account,
+      CONTACTS,
+      "alice",
+      vcard({ uid: "alice", fn: "Alice Smith", email: "alice@example.com", tel: "+15550001", org: "Acme" })
+    );
+    await openAddressBook(page, account);
+    await openContact(page, "Alice Smith");
+    await page.getByRole("button", { name: "Edit" }).click();
+
+    await expect(page.getByRole("heading", { name: "Edit Contact" })).toBeVisible();
+    await expect(field(page, "First name")).toHaveValue("Alice");
+    await expect(field(page, "Last name")).toHaveValue("Smith");
+    await expect(field(page, "Email")).toHaveValue("alice@example.com");
+    await expect(field(page, "Phone")).toHaveValue("+15550001");
+    await expect(field(page, "Organization")).toHaveValue("Acme");
+
+    await field(page, "Last name").fill("Johnson");
+    await page.getByRole("button", { name: "Add phone number" }).click();
+    await field(page, "Phone").nth(1).fill("+15550002");
+    await field(page, "Email").fill("");
+    await field(page, "Organization").fill("Globex");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page.getByRole("heading", { name: "Alice Johnson", exact: true })).toBeVisible();
+    await expect(page.getByText("+15550001")).toBeVisible();
+    await expect(page.getByText("+15550002")).toBeVisible();
+    await expect(page.getByText("Globex")).toBeVisible();
+    await expect(page.getByText("alice@example.com")).toHaveCount(0);
+
+    await expect.poll(async () => (await serverCards(account)).filter((c) => c.includes("UID:alice")).length).toBe(1);
+    const saved = await serverCard(account, (c) => /^FN:Alice\s+Johnson\r?$/m.test(c));
+    expect(saved).toContain("UID:alice");
+    expect(saved).toMatch(/TEL[^:\r\n]*:\+15550001/);
+    expect(saved).toMatch(/TEL[^:\r\n]*:\+15550002/);
+    expect(saved).toContain("ORG:Globex");
+    expect(saved).not.toContain("alice@example.com");
+  });
+
+  test("cancelling an edit keeps the contact unchanged", async ({ page, account }) => {
+    await addItem(account, CONTACTS, "alice", vcard({ uid: "alice", fn: "Alice Smith", org: "Acme" }));
+    await openAddressBook(page, account);
+    await openContact(page, "Alice Smith");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await field(page, "First name").fill("Changed");
+    await field(page, "Organization").fill("Changed Org");
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    await expect(page.getByRole("heading", { name: "Alice Smith", exact: true })).toBeVisible();
+    await expect(page.getByText("Acme")).toBeVisible();
+    await expect(page.getByText("Changed Org")).toHaveCount(0);
+    const cards = await serverCards(account);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toContain("FN:Alice Smith");
+    expect(cards[0]).not.toContain("Changed");
+  });
+});
+
+test.describe("deleting contacts", () => {
+  test("asks for confirmation and can be cancelled", async ({ page, account }) => {
+    await addItem(account, CONTACTS, "alice", vcard({ uid: "alice", fn: "Alice Smith" }));
+    await openAddressBook(page, account);
+    await openContact(page, "Alice Smith");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Delete" }).click();
+
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Are you sure you would like to delete this contact?");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Edit Contact" })).toBeVisible();
+    expect(await serverCards(account)).toHaveLength(1);
+  });
+
+  test("deletes a contact after confirmation", async ({ page, account }) => {
+    await seedContacts(account);
+    await openAddressBook(page, account);
+    await openContact(page, "Alice Smith");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+
+    await expect(page.getByRole("button", { name: "New contact" })).toBeVisible();
+    await expect(contactList(page).getByText("Bob Jones")).toBeVisible();
+    await expect(contactList(page).getByText("Alice Smith")).toHaveCount(0);
+    await expect.poll(async () => (await serverCards(account)).some((c) => c.includes("Alice Smith"))).toBe(false);
+    expect(await serverCards(account)).toHaveLength(2);
+  });
+});
+
+test.describe("change history", () => {
+  test("lists revisions and shows their raw content", async ({ page, account }) => {
+    await addItem(account, CONTACTS, "alice", vcard({ uid: "alice", fn: "Alice Smith" }));
+    await openAddressBook(page, account);
+    await openContact(page, "Alice Smith");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await field(page, "Last name").fill("Cooper");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: "Alice Cooper", exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Change History" }).click();
+    await expect(page.getByText("Alice Cooper")).toBeVisible();
+    await expect(page.getByText("Alice Smith")).toBeVisible();
+
+    await page.getByText("Alice Smith").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("FN:Alice Smith");
+    await expect(dialog).toContainText("UID:alice");
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
+  });
+});
+
+test.describe("groups", () => {
+  test("creates a group", async ({ page, account }) => {
+    await openAddressBook(page, account);
+    await page.getByRole("button", { name: "New group" }).click();
+    await expect(page.getByRole("heading", { name: "New Group" })).toBeVisible();
+
+    const save = page.getByRole("button", { name: "Save" });
+    await expect(save).toBeDisabled();
+    await field(page, "Name").fill("Friends");
+    await expect(save).toBeEnabled();
+    await save.click();
+
+    await expect(groupList(page).getByText("Friends", { exact: true })).toBeVisible();
+    const saved = await serverCard(account, (c) => c.includes("FN:Friends"));
+    expect(saved).toMatch(/KIND:group/i);
+  });
+
+  test("rejects a duplicate group name", async ({ page, account }) => {
+    await addItem(account, CONTACTS, "friends", groupCard({ uid: "friends", fn: "Friends" }));
+    await openAddressBook(page, account);
+    await expect(groupList(page).getByText("Friends", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "New group" }).click();
+    await field(page, "Name").fill("Friends");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page.getByText("Group names must be unique")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "New Group" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("button", { name: "New contact" })).toBeVisible();
+    expect((await serverCards(account)).filter((c) => c.includes("FN:Friends"))).toHaveLength(1);
+  });
+
+  test("filters the address book by group", async ({ page, account }) => {
+    await seedContacts(account);
+    await addItem(account, CONTACTS, "work", groupCard({ uid: "work", fn: "Colleagues", members: ["alice", "carol"] }));
+    await openAddressBook(page, account);
+    const list = contactList(page);
+
+    await groupList(page).getByText("Colleagues", { exact: true }).click();
+    await expect(list.getByText("Alice Smith")).toBeVisible();
+    await expect(list.getByText("Carol White")).toBeVisible();
+    await expect(list.getByText("Bob Jones")).toBeHidden();
+
+    await page.getByRole("textbox", { name: "Search" }).fill("carol");
+    await expect(list.getByText("Carol White")).toBeVisible();
+    await expect(list.getByText("Alice Smith")).toBeHidden();
+    await page.getByRole("textbox", { name: "Search" }).fill("");
+
+    await groupList(page).getByText("All", { exact: true }).click();
+    for (const name of ["Alice Smith", "Bob Jones", "Carol White"]) {
+      await expect(list.getByText(name)).toBeVisible();
+    }
+  });
+
+  test("adds a contact to an existing group", async ({ page, account }) => {
+    await seedContacts(account);
+    await addItem(account, CONTACTS, "friends", groupCard({ uid: "friends", fn: "Friends", members: ["alice"] }));
+    await openAddressBook(page, account);
+    await openContact(page, "Bob Jones");
+    await page.getByRole("button", { name: "Edit" }).click();
+
+    await page.getByLabel("Groups").click();
+    await page.getByRole("option", { name: "Friends" }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: "Bob Jones", exact: true })).toBeVisible();
+
+    const group = await serverCard(account, (c) => c.includes("FN:Friends") && c.includes("urn:uuid:bob"));
+    expect(group).toContain("MEMBER:urn:uuid:alice");
+
+    await page.getByRole("tab", { name: "Address Book" }).click();
+    await groupList(page).getByText("Friends", { exact: true }).click();
+    await expect(contactList(page).getByText("Bob Jones")).toBeVisible();
+    await expect(contactList(page).getByText("Alice Smith")).toBeVisible();
+    await expect(contactList(page).getByText("Carol White")).toBeHidden();
+  });
+
+  test("creates a new group from the contact form", async ({ page, account }) => {
+    await openAddressBook(page, account);
+    await page.getByRole("button", { name: "New contact" }).click();
+    await field(page, "First name").fill("Gina");
+    await field(page, "Last name").fill("Grouped");
+    const groups = page.getByLabel("Groups");
+    await groups.click();
+    await page.keyboard.type("Climbing");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(groupList(page).getByText("Climbing", { exact: true })).toBeVisible();
+    const contact = await serverCard(account, (c) => /^FN:Gina\s+Grouped\r?$/m.test(c));
+    const uid = contact.match(/UID:(.+)/)![1].trim();
+    const group = await serverCard(account, (c) => c.includes("FN:Climbing"));
+    expect(group).toMatch(/KIND:group/i);
+    expect(group).toContain(`MEMBER:urn:uuid:${uid}`);
+
+    await groupList(page).getByText("Climbing", { exact: true }).click();
+    await expect(contactList(page).getByText("Gina Grouped")).toBeVisible();
+  });
+
+  test("removes a contact from a group", async ({ page, account }) => {
+    await seedContacts(account);
+    await addItem(
+      account,
+      CONTACTS,
+      "friends",
+      groupCard({ uid: "friends", fn: "Friends", members: ["alice", "bob"] })
+    );
+    await openAddressBook(page, account);
+    await openContact(page, "Alice Smith");
+    await page.getByRole("button", { name: "Edit" }).click();
+
+    await page.getByLabel("Groups").click();
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: "Alice Smith", exact: true })).toBeVisible();
+
+    const group = await serverCard(account, (c) => c.includes("FN:Friends") && !c.includes("urn:uuid:alice"));
+    expect(group).toContain("MEMBER:urn:uuid:bob");
+  });
+
+  test("renames and deletes a group", async ({ page, account }) => {
+    await seedContacts(account);
+    await addItem(account, CONTACTS, "friends", groupCard({ uid: "friends", fn: "Friends", members: ["alice"] }));
+    await openAddressBook(page, account);
+
+    await groupList(page).getByText("Friends", { exact: true }).click();
+    await page.getByRole("button", { name: "Edit group" }).click();
+    await expect(page.getByRole("heading", { name: "Friends", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByRole("heading", { name: "Edit Group" })).toBeVisible();
+    await expect(field(page, "Name")).toHaveValue("Friends");
+    await field(page, "Name").fill("Best Friends");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: "Best Friends", exact: true })).toBeVisible();
+    const renamed = await serverCard(account, (c) => c.includes("FN:Best Friends"));
+    expect(renamed).toContain("MEMBER:urn:uuid:alice");
+
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Delete" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Are you sure you would like to delete this group?");
+    await dialog.getByRole("button", { name: "Delete" }).click();
+
+    await expect(page.getByRole("button", { name: "New contact" })).toBeVisible();
+    await expect(groupList(page).getByText("Best Friends")).toHaveCount(0);
+    await expect(contactList(page).getByText("Alice Smith")).toBeVisible();
+    await expect.poll(async () => (await serverCards(account)).some((c) => c.includes("Friends"))).toBe(false);
+    expect(await serverCards(account)).toHaveLength(3);
+  });
+});

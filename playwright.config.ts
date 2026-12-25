@@ -23,7 +23,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `npx vite build --outDir build-e2e/${port} && npx vite preview --outDir build-e2e/${port} --host 127.0.0.1 --port ${port} --strictPort`,
+    command: `npx vite build --outDir build-e2e/${port} && npx vite preview --bypass-lock --outDir build-e2e/${port} --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

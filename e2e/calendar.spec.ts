@@ -1,0 +1,578 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect, loginAndWait, test } from "./fixtures";
+import {
+  addItem,
+  COL_TYPES,
+  createCollection,
+  DEFAULT_COLLECTIONS,
+  listItemContents,
+  type TestAccount,
+  vevent,
+} from "./server";
+
+const CALENDAR = DEFAULT_COLLECTIONS.calendar;
+// Wednesday, March 11 2026, Europe/Berlin (UTC+1)
+const NOW = new Date("2026-03-11T10:00:00+01:00");
+
+function berlinEvent(opts: {
+  uid: string;
+  summary: string;
+  start: string;
+  end: string;
+  location?: string;
+  description?: string;
+  attendees?: string[];
+  rrule?: string;
+}) {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//etesync-web e2e//EN",
+    "BEGIN:VEVENT",
+    `UID:${opts.uid}`,
+    "DTSTAMP:20260301T000000Z",
+    `SUMMARY:${opts.summary}`,
+    `DTSTART;TZID=Europe/Berlin:${opts.start}`,
+    `DTEND;TZID=Europe/Berlin:${opts.end}`,
+  ];
+  if (opts.location) {
+    lines.push(`LOCATION:${opts.location}`);
+  }
+  if (opts.description) {
+    lines.push(`DESCRIPTION:${opts.description}`);
+  }
+  for (const attendee of opts.attendees ?? []) {
+    lines.push(`ATTENDEE:mailto:${attendee}`);
+  }
+  if (opts.rrule) {
+    lines.push(`RRULE:${opts.rrule}`);
+  }
+  lines.push("END:VEVENT", "END:VCALENDAR");
+  return lines.join("\r\n");
+}
+
+async function seed(account: TestAccount, ics: string, collection: string = CALENDAR) {
+  const uid = /^UID:(.*)$/m.exec(ics)![1];
+  await addItem(account, collection, uid, ics);
+}
+
+async function openCalendar(page: Page, account: TestAccount) {
+  await page.clock.setFixedTime(NOW);
+  await loginAndWait(page, account);
+  await page.getByRole("tab", { name: "Calendar" }).click();
+  await expect(page.getByText("March 2026")).toBeVisible();
+}
+
+async function eventsOnServer(account: TestAccount, collection: string = CALENDAR) {
+  return (await listItemContents(account, collection)).map(unfold);
+}
+
+function unfold(ics: string) {
+  return ics.replace(/\r?\n[ \t]/g, "");
+}
+
+function eventWithSummary(contents: string[], summary: string) {
+  const ret = contents.find((x) => x.includes(`SUMMARY:${summary}\r\n`) || x.includes(`SUMMARY:${summary}\n`));
+  expect(ret, `event "${summary}" on the server`).toBeDefined();
+  return ret!;
+}
+
+type PickerField = "Start" | "End";
+
+/*
+ * Date/time picker interaction, isolated so it is the only thing to adapt for a new picker.
+ * Typing into the current picker is broken (see the fixme test), so this drives its popup.
+ * The popup is expected to open on March 2026.
+ */
+async function pickDateTime(page: Page, field: PickerField, d: { day: number; hour?: number; minute?: number }) {
+  await page.getByRole("button", { name: `change date (${field})` }).click();
+  const picker = page
+    .getByRole("dialog")
+    .filter({ has: page.getByRole("button", { name: "OK" }) })
+    .last();
+  await expect(picker.getByText("March 2026")).toBeVisible();
+  await picker.getByRole("button", { name: String(d.day), exact: true }).click();
+  if (d.hour !== undefined) {
+    await clickClockNumber(page, picker, d.hour === 0 ? "00" : String(d.hour));
+    await clickClockNumber(page, picker, String(d.minute ?? 0).padStart(2, "0"));
+  }
+  await picker.getByRole("button", { name: "OK" }).click();
+  await expect(picker).toBeHidden();
+}
+
+async function clickClockNumber(page: Page, picker: Locator, label: string) {
+  // The clock face reacts to pointer coordinates on an overlay, so click where the number is drawn.
+  const number = picker.getByText(label, { exact: true }).last();
+  await expect(number).toBeVisible();
+  const box = (await number.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+async function expectDateTime(page: Page, field: PickerField, value: string) {
+  await expect(page.getByLabel(field, { exact: true })).toHaveValue(value);
+}
+
+async function startNewEvent(page: Page) {
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
+}
+
+async function save(page: Page) {
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Save" })).toBeHidden();
+}
+
+async function openEvent(page: Page, summary: string) {
+  await page.getByText(summary).first().click();
+  await expect(page.getByRole("heading", { name: summary })).toBeVisible();
+}
+
+/** Clicks an empty spot in the day/week time grid, just right of the given time label. */
+async function clickEmptySlot(page: Page, timeLabel: string) {
+  const box = (await page.getByText(timeLabel, { exact: true }).boundingBox())!;
+  await page.mouse.click(box.x + box.width + 200, box.y + box.height / 2 + 5);
+}
+
+test.describe("calendar", () => {
+  test("seeded events show up in month, week, day and agenda views", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Team Sync", start: "20260312T100000", end: "20260312T110000" })
+    );
+    await seed(
+      account,
+      berlinEvent({ uid: "e2", summary: "Dentist", start: "20260320T150000", end: "20260320T160000" })
+    );
+    await openCalendar(page, account);
+
+    await expect(page.getByText("Team Sync")).toBeVisible();
+    await expect(page.getByText("Dentist")).toBeVisible();
+
+    await page.getByRole("button", { name: "Week" }).click();
+    await expect(page.getByText("Team Sync")).toBeVisible();
+    await expect(page.getByText("10:00 AM – 11:00 AM")).toBeVisible();
+    await expect(page.getByText("Dentist")).toBeHidden();
+
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+    await expect(page.getByText("Team Sync")).toBeHidden();
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText("Team Sync")).toBeVisible();
+
+    await page.getByRole("button", { name: "Agenda" }).click();
+    await expect(page.getByRole("row", { name: /Team Sync/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Mar 20 .*Dentist/ })).toBeVisible();
+  });
+
+  test("navigates between periods", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "April Fools", start: "20260415T090000", end: "20260415T100000" })
+    );
+    await openCalendar(page, account);
+
+    await expect(page.getByText("April Fools")).toBeHidden();
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText("April 2026")).toBeVisible();
+    await expect(page.getByText("April Fools")).toBeVisible();
+
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByText("February 2026")).toBeVisible();
+
+    await page.getByRole("button", { name: "Today" }).click();
+    await expect(page.getByText("March 2026")).toBeVisible();
+  });
+
+  test("shows event details", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({
+        uid: "e1",
+        summary: "Planning",
+        start: "20260312T100000",
+        end: "20260312T113000",
+        location: "Room 42",
+        description: "Quarterly planning session",
+        attendees: ["alice@example.com", "bob@example.com"],
+      })
+    );
+    await openCalendar(page, account);
+    await openEvent(page, "Planning");
+
+    await expect(page.getByText("Thursday, March 12, 2026 10:00 AM - 11:30 AM")).toBeVisible();
+    await expect(page.getByText("GMT+01:00")).toBeVisible();
+    await expect(page.getByText("Room 42")).toBeVisible();
+    await expect(page.getByText("Quarterly planning session")).toBeVisible();
+    await expect(page.getByText(/alice@example\.com/)).toBeVisible();
+    await expect(page.getByText(/bob@example\.com/)).toBeVisible();
+  });
+
+  test("events without a COLOR property show up and open (ical.js 1.5 regression)", async ({ page, account }) => {
+    await seed(
+      account,
+      vevent({
+        uid: "utc-1",
+        summary: "UTC Event",
+        start: new Date("2026-03-12T09:00:00Z"),
+        end: new Date("2026-03-12T10:00:00Z"),
+      })
+    );
+    await openCalendar(page, account);
+    await openEvent(page, "UTC Event");
+    await expect(page.getByText("Thursday, March 12, 2026 10:00 AM - 11:00 AM")).toBeVisible();
+  });
+
+  test("creates a timed event", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+
+    await page.getByPlaceholder("Enter title").fill("Lunch with Bob");
+    await pickDateTime(page, "Start", { day: 12, hour: 12, minute: 30 });
+    await expectDateTime(page, "End", "03/12/2026 1:00 PM");
+    await pickDateTime(page, "End", { day: 12, hour: 14, minute: 0 });
+    await page.getByPlaceholder("Add location").fill("Cafe");
+    await page.getByPlaceholder("Add description").fill("Bring the notes");
+    await save(page);
+
+    await expect(page.getByText("Lunch with Bob")).toBeVisible();
+    await openEvent(page, "Lunch with Bob");
+    await expect(page.getByText("Thursday, March 12, 2026 12:30 PM - 2:00 PM")).toBeVisible();
+    await expect(page.getByText("Cafe")).toBeVisible();
+    await expect(page.getByText("Bring the notes")).toBeVisible();
+
+    const ics = eventWithSummary(await eventsOnServer(account), "Lunch with Bob");
+    expect(ics).toContain("DTSTART;TZID=Europe/Berlin:20260312T123000");
+    expect(ics).toContain("DTEND;TZID=Europe/Berlin:20260312T140000");
+    expect(ics).toContain("LOCATION:Cafe");
+    expect(ics).toContain("DESCRIPTION:Bring the notes");
+    expect(ics).not.toMatch(/^COLOR[:;]/m);
+  });
+
+  // Bug: DateTimePicker passes format "L LT" to @material-ui/pickers, which derives its input mask from the
+  // literal format string ("_ __"), so typed dates are mangled (e.g. "0 31").
+  test.fixme("accepts a date and time typed into the start field", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+
+    await page.getByPlaceholder("Enter title").fill("Typed");
+    const start = page.getByLabel("Start", { exact: true });
+    await start.fill("03/12/2026 12:30 PM");
+    await expect(start).toHaveValue("03/12/2026 12:30 PM");
+    await save(page);
+
+    const ics = eventWithSummary(await eventsOnServer(account), "Typed");
+    expect(ics).toContain("DTSTART;TZID=Europe/Berlin:20260312T123000");
+    expect(ics).toContain("DTEND;TZID=Europe/Berlin:20260312T130000");
+  });
+
+  test("creates an all-day event", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+
+    await page.getByPlaceholder("Enter title").fill("Conference");
+    await page.getByRole("checkbox", { name: "All Day" }).check();
+    await pickDateTime(page, "Start", { day: 16 });
+    await pickDateTime(page, "End", { day: 17 });
+    await save(page);
+
+    await openEvent(page, "Conference");
+    await expect(page.getByText(/Monday, March 16, 2026 - Tuesday, March 17, 2026/)).toBeVisible();
+
+    const ics = eventWithSummary(await eventsOnServer(account), "Conference");
+    expect(ics).toMatch(/^DTSTART[^:]*;VALUE=DATE:20260316$/m);
+    expect(ics).toMatch(/^DTEND[^:]*;VALUE=DATE:20260318$/m);
+  });
+
+  // Bug: all-day events are saved as "DTSTART;TZID=Europe/Berlin;VALUE=DATE:...", but RFC 5545 forbids TZID on DATE values.
+  test.fixme("stores all-day events as plain dates without a timezone", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+
+    await page.getByPlaceholder("Enter title").fill("Holiday");
+    await page.getByRole("checkbox", { name: "All Day" }).check();
+    await pickDateTime(page, "Start", { day: 16 });
+    await pickDateTime(page, "End", { day: 16 });
+    await save(page);
+
+    const ics = eventWithSummary(await eventsOnServer(account), "Holiday");
+    expect(ics).toContain("DTSTART;VALUE=DATE:20260316");
+    expect(ics).toContain("DTEND;VALUE=DATE:20260317");
+  });
+
+  test("clicking an empty slot starts a new event at that time", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+    await expect(page.getByText("2:00 PM", { exact: true })).toBeVisible();
+
+    await clickEmptySlot(page, "2:00 PM");
+    await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
+    await expectDateTime(page, "Start", "03/11/2026 2:00 PM");
+    await expectDateTime(page, "End", "03/11/2026 2:30 PM");
+
+    await page.getByPlaceholder("Enter title").fill("Slot Event");
+    await save(page);
+    await expect(page.getByText("Slot Event")).toBeVisible();
+
+    const ics = eventWithSummary(await eventsOnServer(account), "Slot Event");
+    expect(ics).toContain("DTSTART;TZID=Europe/Berlin:20260311T140000");
+    expect(ics).toContain("DTEND;TZID=Europe/Berlin:20260311T143000");
+  });
+
+  test("edits an event's title and time", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Review", start: "20260312T100000", end: "20260312T110000" })
+    );
+    await openCalendar(page, account);
+    await openEvent(page, "Review");
+
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByRole("heading", { name: "Edit Event" })).toBeVisible();
+    await expect(page.getByPlaceholder("Enter title")).toHaveValue("Review");
+    await expectDateTime(page, "Start", "03/12/2026 10:00 AM");
+
+    await page.getByPlaceholder("Enter title").fill("Code Review");
+    await pickDateTime(page, "Start", { day: 13, hour: 15, minute: 0 });
+    await pickDateTime(page, "End", { day: 13, hour: 16, minute: 15 });
+    await save(page);
+
+    await expect(page.getByRole("heading", { name: "Code Review" })).toBeVisible();
+    await expect(page.getByText("Friday, March 13, 2026 3:00 PM - 4:15 PM")).toBeVisible();
+
+    const contents = await eventsOnServer(account);
+    expect(contents).toHaveLength(1);
+    expect(contents[0]).toContain("UID:e1");
+    expect(contents[0]).toContain("SUMMARY:Code Review");
+    expect(contents[0]).toContain("DTSTART;TZID=Europe/Berlin:20260313T150000");
+    expect(contents[0]).toContain("DTEND;TZID=Europe/Berlin:20260313T161500");
+  });
+
+  test("cancelling an edit discards the changes", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Keep Me", start: "20260312T100000", end: "20260312T110000" })
+    );
+    await openCalendar(page, account);
+    await openEvent(page, "Keep Me");
+
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByPlaceholder("Enter title").fill("Changed");
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    await expect(page.getByRole("heading", { name: "Keep Me" })).toBeVisible();
+    const contents = await eventsOnServer(account);
+    expect(contents).toHaveLength(1);
+    expect(contents[0]).toContain("SUMMARY:Keep Me");
+  });
+
+  test("cancelling a new event does not create it", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+    await page.getByPlaceholder("Enter title").fill("Never Saved");
+    await pickDateTime(page, "Start", { day: 12, hour: 9, minute: 0 });
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    await expect(page.getByText("March 2026")).toBeVisible();
+    await expect(page.getByText("Never Saved")).toBeHidden();
+    expect(await eventsOnServer(account)).toHaveLength(0);
+  });
+
+  test("rejects an end time before the start time", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+
+    await page.getByPlaceholder("Enter title").fill("Backwards");
+    await pickDateTime(page, "Start", { day: 12, hour: 15, minute: 0 });
+    await pickDateTime(page, "End", { day: 12, hour: 14, minute: 0 });
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page.getByText(/End time must be later than start time/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
+    expect(await eventsOnServer(account)).toHaveLength(0);
+  });
+
+  test("requires a start time", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+
+    await page.getByPlaceholder("Enter title").fill("No Time");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page.getByText(/start and end time must be set/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
+    expect(await eventsOnServer(account)).toHaveLength(0);
+  });
+
+  test("duplicates an event", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({
+        uid: "e1",
+        summary: "Weekly 1:1",
+        start: "20260312T100000",
+        end: "20260312T110000",
+        location: "Office",
+      })
+    );
+    await openCalendar(page, account);
+    await openEvent(page, "Weekly 1:1");
+
+    await page.getByRole("button", { name: "Duplicate" }).click();
+    await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
+    await expect(page.getByPlaceholder("Enter title")).toHaveValue("Copy of Weekly 1:1");
+    await expect(page.getByPlaceholder("Add location")).toHaveValue("Office");
+    await pickDateTime(page, "Start", { day: 19, hour: 10, minute: 0 });
+    await pickDateTime(page, "End", { day: 19, hour: 11, minute: 0 });
+    await save(page);
+
+    await page.getByRole("tab", { name: "Calendar" }).click();
+    await expect(page.getByText("Weekly 1:1", { exact: true })).toBeVisible();
+    await expect(page.getByText("Copy of Weekly 1:1")).toBeVisible();
+
+    const contents = await eventsOnServer(account);
+    expect(contents).toHaveLength(2);
+    const copy = eventWithSummary(contents, "Copy of Weekly 1:1");
+    expect(copy).not.toContain("UID:e1");
+    expect(copy).toContain("LOCATION:Office");
+    expect(copy).toContain("DTSTART;TZID=Europe/Berlin:20260319T100000");
+    const original = eventWithSummary(contents, "Weekly 1:1");
+    expect(original).toContain("UID:e1");
+    expect(original).toContain("DTSTART;TZID=Europe/Berlin:20260312T100000");
+  });
+
+  test("deletes an event after confirmation", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Obsolete", start: "20260312T100000", end: "20260312T110000" })
+    );
+    await openCalendar(page, account);
+    await openEvent(page, "Obsolete");
+    await page.getByRole("button", { name: "Edit" }).click();
+
+    await page.getByRole("button", { name: "Delete" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Are you sure you would like to delete this event?")).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Edit Event" })).toBeVisible();
+    expect(await eventsOnServer(account)).toHaveLength(1);
+
+    await page.getByRole("button", { name: "Delete" }).click();
+    await dialog.getByRole("button", { name: "Delete" }).click();
+
+    await expect(page.getByText("March 2026")).toBeVisible();
+    await expect(page.getByText("Obsolete")).toBeHidden();
+    await expect.poll(() => eventsOnServer(account)).toHaveLength(0);
+  });
+
+  test("seeded recurring events show on every occurrence", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({
+        uid: "e1",
+        summary: "Standup",
+        start: "20260309T091500",
+        end: "20260309T093000",
+        rrule: "FREQ=DAILY;COUNT=3",
+      })
+    );
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Week" }).click();
+    await expect(page.getByText("Standup")).toHaveCount(3);
+
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText("Standup")).toHaveCount(0);
+  });
+
+  test("creates a recurring event", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+
+    await page.getByPlaceholder("Enter title").fill("Gym");
+    await pickDateTime(page, "Start", { day: 9, hour: 7, minute: 0 });
+    await pickDateTime(page, "End", { day: 9, hour: 8, minute: 0 });
+    await page.getByRole("checkbox", { name: "Recurring" }).check();
+
+    await page.getByLabel("Repeat frequency").click();
+    await page.getByRole("option", { name: "daily" }).click();
+    await page.getByLabel("Repeat interval").fill("2");
+    await page.getByLabel("Repeat ends").click();
+    await page.getByRole("option", { name: "For", exact: true }).click();
+    await page.getByLabel("Number of events").fill("3");
+    await save(page);
+
+    await page.getByRole("button", { name: "Week" }).click();
+    await expect(page.getByText("Gym")).toHaveCount(3);
+
+    const ics = eventWithSummary(await eventsOnServer(account), "Gym");
+    expect(ics).toMatch(/^RRULE:.*FREQ=DAILY/m);
+    expect(ics).toMatch(/^RRULE:.*INTERVAL=2/m);
+    expect(ics).toMatch(/^RRULE:.*COUNT=3/m);
+    expect(ics).toContain("DTSTART;TZID=Europe/Berlin:20260309T070000");
+  });
+
+  test("saves to the chosen calendar", async ({ page, account }) => {
+    await createCollection(account, COL_TYPES.calendar, "Work");
+    await openCalendar(page, account);
+    await startNewEvent(page);
+
+    await page.getByPlaceholder("Enter title").fill("Board Meeting");
+    await pickDateTime(page, "Start", { day: 12, hour: 16, minute: 0 });
+    await page.getByLabel("Saving to").click();
+    await page.getByRole("option", { name: "Work" }).click();
+    await expect(page.getByRole("listbox")).toBeHidden();
+    await save(page);
+
+    await expect(page.getByText("Board Meeting")).toBeVisible();
+    await expect.poll(async () => (await eventsOnServer(account, "Work")).length).toBe(1);
+    expect(eventWithSummary(await eventsOnServer(account, "Work"), "Board Meeting")).toContain(
+      "DTSTART;TZID=Europe/Berlin:20260312T160000"
+    );
+    expect(await eventsOnServer(account)).toHaveLength(0);
+  });
+
+  test("saves an event in another timezone, interpreting the entered times in that timezone", async ({
+    page,
+    account,
+  }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+
+    await page.getByPlaceholder("Enter title").fill("NY Call");
+    await pickDateTime(page, "Start", { day: 12, hour: 17, minute: 0 });
+    await pickDateTime(page, "End", { day: 12, hour: 18, minute: 0 });
+    await page.getByLabel("Timezone").fill("America/New York");
+    await page.getByRole("option", { name: "America/New York" }).click();
+    await save(page);
+
+    await openEvent(page, "NY Call");
+    await expect(page.getByText("Thursday, March 12, 2026 10:00 PM - 11:00 PM")).toBeVisible();
+
+    const ics = eventWithSummary(await eventsOnServer(account), "NY Call");
+    expect(ics).toContain("DTSTART;TZID=America/New_York:20260312T170000");
+    expect(ics).toContain("DTEND;TZID=America/New_York:20260312T180000");
+
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByLabel("Timezone")).toHaveValue("America/New York");
+    await expectDateTime(page, "Start", "03/12/2026 5:00 PM");
+  });
+
+  test("shows the change history of an event", async ({ page, account }) => {
+    await seed(account, berlinEvent({ uid: "e1", summary: "Draft", start: "20260312T100000", end: "20260312T110000" }));
+    await openCalendar(page, account);
+    await openEvent(page, "Draft");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByPlaceholder("Enter title").fill("Final");
+    await save(page);
+
+    await page.getByRole("button", { name: "Change History" }).click();
+    await expect(page.getByText("Final")).toBeVisible();
+    await expect(page.getByText("Draft")).toBeVisible();
+
+    await page.getByText("Draft").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(/SUMMARY:Draft/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
+  });
+});

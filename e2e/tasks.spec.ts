@@ -1,0 +1,562 @@
+import type { Locator, Page } from "@playwright/test";
+import { test, expect, loginAndWait } from "./fixtures";
+import { addItem, COL_TYPES, createCollection, listItemContents, type TestAccount, vtodo } from "./server";
+
+const TASKS = "My Tasks";
+
+function icalStamp(d: Date) {
+  return d
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+}
+
+function rawTodo(uid: string, summary: string, extra: string[]) {
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//etesync-web e2e//EN",
+    "BEGIN:VTODO",
+    `UID:${uid}`,
+    `DTSTAMP:${icalStamp(new Date())}`,
+    `SUMMARY:${summary}`,
+    ...extra,
+    "END:VTODO",
+    "END:VCALENDAR",
+  ].join("\r\n");
+}
+
+function daysFromNow(days: number) {
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+}
+
+async function openTasks(page: Page) {
+  await page.getByRole("tab", { name: "Tasks" }).click();
+  await expect(page.getByLabel("Add a new task")).toBeVisible();
+}
+
+async function seedAndOpen(page: Page, account: TestAccount, items: [string, string][]) {
+  for (const [uid, content] of items) {
+    await addItem(account, TASKS, uid, content);
+  }
+  await loginAndWait(page, account);
+  await openTasks(page);
+}
+
+function serverTasks(account: TestAccount, collection = TASKS) {
+  return listItemContents(account, collection);
+}
+
+async function serverTask(account: TestAccount, summary: string, collection = TASKS) {
+  const items = await serverTasks(account, collection);
+  return items.find((x) => x.includes(`SUMMARY:${summary}\r\n`));
+}
+
+function unfold(ical: string) {
+  return ical.replace(/\r\n[ \t]/g, "");
+}
+
+/** The task row in the list, located by its title. */
+function taskInList(page: Page, title: string) {
+  return page.getByText(title, { exact: true });
+}
+
+function taskCheckbox(page: Page, title: string) {
+  return page.getByRole("checkbox", { name: `Completed: ${title}` });
+}
+
+function filters(page: Page) {
+  return page.getByRole("list", { name: "Task filters" });
+}
+
+async function expectOrder(page: Page, titles: string[]) {
+  await expect
+    .poll(async () => {
+      const ys: number[] = [];
+      for (const title of titles) {
+        const box = await taskInList(page, title).boundingBox();
+        ys.push(box ? box.y : Number.NaN);
+      }
+      return ys.every((y, i) => i === 0 || y > ys[i - 1]);
+    })
+    .toBe(true);
+}
+
+async function setOption(page: Page, label: string, enabled: boolean) {
+  await page.getByRole("button", { name: "Options" }).click();
+  const toggle = page.getByLabel(label);
+  if ((await toggle.isChecked()) !== enabled) {
+    await toggle.click();
+  }
+  await expect(toggle).toBeChecked({ checked: enabled });
+  await page.keyboard.press("Escape");
+}
+
+async function sortBy(page: Page, name: string) {
+  await page.getByRole("button", { name: "Sort" }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
+async function selectOption(page: Page, label: string, option: string) {
+  await page.getByLabel(label).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+  await expect(page.getByLabel(label).first()).toContainText(option);
+}
+
+/** "Today" for tests that pick dates: the popup picker opens on the current month. */
+const PICKER_TODAY = new Date("2030-01-10T10:00:00+01:00");
+
+async function loginWithPickerToday(page: Page, account: TestAccount) {
+  await page.clock.setFixedTime(PICKER_TODAY);
+  await loginAndWait(page, account);
+  await openTasks(page);
+}
+
+async function clickClockValue(page: Page, picker: Locator, value: string) {
+  const box = await picker.getByText(value, { exact: true }).boundingBox();
+  if (!box) {
+    throw new Error(`Clock value ${value} not found`);
+  }
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/** Picks a day of the PICKER_TODAY month (and optionally a 24h time) using the date picker popup. */
+async function pickDate(page: Page, label: string, day: number, time?: { hour: number; minute: number }) {
+  await page.getByRole("button", { name: `change date (${label})` }).click();
+  const picker = page.getByRole("dialog").last();
+  await expect(picker).toContainText("January 2030");
+  await picker.getByRole("button", { name: String(day), exact: true }).click();
+  if (time) {
+    await clickClockValue(page, picker, time.hour === 0 ? "00" : String(time.hour));
+    await clickClockValue(page, picker, String(time.minute).padStart(2, "0"));
+  }
+  await picker.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+/** Types a date into a date picker input. */
+async function typeDate(page: Page, label: string, text: string) {
+  const input = page.getByRole("textbox", { name: label, exact: true });
+  await input.fill(text);
+  await expect(input).toHaveValue(text);
+}
+
+async function addTag(page: Page, tag: string) {
+  const input = page.getByLabel("Tags");
+  await input.fill(tag);
+  await input.press("Enter");
+  await expect(page.getByRole("button", { name: tag, exact: true })).toBeVisible();
+}
+
+async function removeTag(page: Page, tag: string) {
+  const chip = page.getByRole("button", { name: tag, exact: true });
+  await chip.focus();
+  await chip.press("Backspace");
+  await expect(chip).toHaveCount(0);
+}
+
+async function openNewTaskForm(page: Page) {
+  await page.getByRole("button", { name: "New task" }).click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toBeVisible();
+}
+
+async function openEditForm(page: Page, title: string) {
+  await taskInList(page, title).click();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(title);
+}
+
+test("shows seeded tasks with their due dates and tags, hiding completed ones", async ({ page, account }) => {
+  await seedAndOpen(page, account, [
+    ["t1", vtodo({ uid: "t1", summary: "Buy milk", categories: ["home"] })],
+    ["t2", rawTodo("t2", "Pay rent", ["DUE;VALUE=DATE:20300115"])],
+    ["t3", vtodo({ uid: "t3", summary: "Old chore", status: "COMPLETED" })],
+  ]);
+
+  await expect(taskInList(page, "Buy milk")).toBeVisible();
+  await expect(taskInList(page, "Pay rent")).toBeVisible();
+  await expect(page.getByText(/Due .*January 15, 2030/)).toBeVisible();
+  await expect(page.getByText("home", { exact: true }).first()).toBeVisible();
+  await expect(taskCheckbox(page, "Buy milk")).not.toBeChecked();
+  await expect(taskInList(page, "Old chore")).toHaveCount(0);
+});
+
+test("quick add creates a task", async ({ page, loggedIn }) => {
+  await openTasks(page);
+  const input = page.getByLabel("Add a new task");
+  await input.fill("Water the plants");
+  await input.press("Enter");
+
+  await expect(taskInList(page, "Water the plants")).toBeVisible();
+  await expect(input).toHaveValue("");
+  await expect.poll(() => serverTask(loggedIn, "Water the plants")).toContain("STATUS:NEEDS-ACTION");
+});
+
+test("creates a task with full details in a chosen list", async ({ page, account }) => {
+  await createCollection(account, COL_TYPES.tasks, "Work Tasks");
+  await loginWithPickerToday(page, account);
+  await openNewTaskForm(page);
+
+  await page.getByRole("textbox", { name: "Title" }).fill("Write report");
+  await selectOption(page, "Saving to", "Work Tasks");
+  await selectOption(page, "Status", "In progress");
+  await page.getByRole("radio", { name: "High" }).check();
+  await pickDate(page, "Due", 15);
+  await page.getByRole("textbox", { name: "Location" }).fill("Office");
+  await page.getByRole("textbox", { name: "Description" }).fill("Quarterly numbers");
+  await addTag(page, "work");
+  await addTag(page, "urgent");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(taskInList(page, "Write report")).toBeVisible();
+  await expect(page.getByText(/Due .*January 15, 2030/)).toBeVisible();
+
+  await expect.poll(() => serverTask(account, "Write report", "Work Tasks")).toBeTruthy();
+  const ical = unfold((await serverTask(account, "Write report", "Work Tasks"))!);
+  expect(ical).toContain("STATUS:IN-PROCESS");
+  expect(ical).toContain("PRIORITY:1\r\n");
+  expect(ical).toContain("DUE;VALUE=DATE:20300115");
+  expect(ical).toContain("LOCATION:Office");
+  expect(ical).toContain("DESCRIPTION:Quarterly numbers");
+  expect(ical).toContain("CATEGORIES:work,urgent");
+  expect(await serverTasks(account)).toHaveLength(0);
+
+  await taskInList(page, "Write report").click();
+  await expect(page.getByRole("heading", { name: "Write report" })).toBeVisible();
+  await expect(page.getByText(/Due: .*January 15, 2030/)).toBeVisible();
+  await expect(page.getByText("Office")).toBeVisible();
+  await expect(page.getByText("Quarterly numbers")).toBeVisible();
+});
+
+test("creates a task with a due time in the local timezone", async ({ page, account }) => {
+  await loginWithPickerToday(page, account);
+  await openNewTaskForm(page);
+  await page.getByRole("textbox", { name: "Title" }).fill("Dentist");
+  await page.getByLabel("Include time").click();
+  await pickDate(page, "Due", 15, { hour: 14, minute: 30 });
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(taskInList(page, "Dentist")).toBeVisible();
+  await expect(page.getByText(/Due .*January 15, 2030 2:30 PM/)).toBeVisible();
+  await expect.poll(() => serverTask(account, "Dentist")).toMatch(/DUE(;TZID=Europe\/Berlin)?:20300115T143000\r\n/);
+});
+
+// BUG: TaskType.dueDate is set without a TZID parameter, so timed due dates are saved as floating times
+// and lose their timezone.
+test.fixme("saves a timed due date with its timezone", async ({ page, account }) => {
+  await loginWithPickerToday(page, account);
+  await openNewTaskForm(page);
+  await page.getByRole("textbox", { name: "Title" }).fill("Dentist");
+  await page.getByLabel("Include time").click();
+  await pickDate(page, "Due", 15, { hour: 14, minute: 30 });
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect.poll(() => serverTask(account, "Dentist")).toContain("DUE;TZID=Europe/Berlin:20300115T143000");
+});
+
+// BUG: the picker builds its input mask from the moment format ("L" / "L LT"), which yields a mask of
+// one or a few characters, so typed dates get mangled. Only the popup works.
+test.fixme("creates a task by typing a due date", async ({ page, loggedIn }) => {
+  await openTasks(page);
+  await openNewTaskForm(page);
+  await page.getByRole("textbox", { name: "Title" }).fill("Dentist");
+  await typeDate(page, "Due", "03/04/2030");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(taskInList(page, "Dentist")).toBeVisible();
+  await expect(page.getByText(/Due .*March 4, 2030/)).toBeVisible();
+  await expect.poll(() => serverTask(loggedIn, "Dentist")).toContain("DUE;VALUE=DATE:20300304");
+});
+
+test("edits an existing task", async ({ page, account }) => {
+  await seedAndOpen(page, account, [
+    [
+      "t1",
+      vtodo({ uid: "t1", summary: "Call mom", priority: 9, categories: ["home", "family"], description: "Sunday" }),
+    ],
+  ]);
+  await openEditForm(page, "Call mom");
+
+  await expect(page.getByRole("heading", { name: "Edit Task" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Low" })).toBeChecked();
+  await expect(page.getByRole("textbox", { name: "Description" })).toHaveValue("Sunday");
+  await expect(page.getByLabel("Saving to")).toHaveAttribute("aria-disabled", "true");
+
+  await page.getByRole("textbox", { name: "Title" }).fill("Call mom and dad");
+  await page.getByRole("radio", { name: "Medium" }).check();
+  await removeTag(page, "family");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(taskInList(page, "Call mom and dad")).toBeVisible();
+  await expect(taskInList(page, "Call mom")).toHaveCount(0);
+  await expect.poll(() => serverTask(account, "Call mom and dad")).toBeTruthy();
+  const items = await serverTasks(account);
+  expect(items).toHaveLength(1);
+  const ical = unfold(items[0]);
+  expect(ical).toContain("UID:t1");
+  expect(ical).toContain("PRIORITY:5\r\n");
+  expect(ical).toContain("CATEGORIES:home\r\n");
+  expect(ical).toContain("DESCRIPTION:Sunday");
+});
+
+test("cancel discards a new task and edits", async ({ page, account }) => {
+  await seedAndOpen(page, account, [["t1", vtodo({ uid: "t1", summary: "Keep me" })]]);
+
+  await openNewTaskForm(page);
+  await page.getByRole("textbox", { name: "Title" }).fill("Never saved");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(taskInList(page, "Keep me")).toBeVisible();
+  await expect(taskInList(page, "Never saved")).toHaveCount(0);
+
+  await openEditForm(page, "Keep me");
+  await page.getByRole("textbox", { name: "Title" }).fill("Changed");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("heading", { name: "Keep me" })).toBeVisible();
+
+  const items = await serverTasks(account);
+  expect(items).toHaveLength(1);
+  expect(items[0]).toContain("SUMMARY:Keep me");
+});
+
+test("rejects invalid dates and recurring tasks without dates", async ({ page, account }) => {
+  await loginWithPickerToday(page, account);
+  await openNewTaskForm(page);
+  await page.getByRole("textbox", { name: "Title" }).fill("Invalid task");
+
+  await page.getByLabel("Recurring").click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(/recurring task must have either Hide Until or Due Date/i)).toBeVisible();
+  await page.getByLabel("Recurring").click();
+
+  await pickDate(page, "Hide until", 20);
+  await pickDate(page, "Due", 12);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(/End time must be later than start time/i)).toBeVisible();
+
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Invalid task");
+  expect(await serverTasks(account)).toHaveLength(0);
+});
+
+test("completes and uncompletes a task from the list", async ({ page, account }) => {
+  await seedAndOpen(page, account, [["t1", vtodo({ uid: "t1", summary: "Take out trash" })]]);
+
+  await taskCheckbox(page, "Take out trash").click();
+  await expect(taskInList(page, "Take out trash")).toHaveCount(0);
+  await expect.poll(() => serverTask(account, "Take out trash")).toContain("STATUS:COMPLETED");
+
+  await setOption(page, "Show completed", true);
+  await expect(taskCheckbox(page, "Take out trash")).toBeChecked();
+
+  await taskCheckbox(page, "Take out trash").click();
+  await expect(taskCheckbox(page, "Take out trash")).not.toBeChecked();
+  await expect.poll(() => serverTask(account, "Take out trash")).toContain("STATUS:NEEDS-ACTION");
+
+  await setOption(page, "Show completed", false);
+  await expect(taskInList(page, "Take out trash")).toBeVisible();
+});
+
+const recurringTodo = rawTodo("r1", "Weekly review", ["DUE;VALUE=DATE:20200106", "RRULE:FREQ=WEEKLY"]);
+
+async function expectNextOccurrence(account: TestAccount) {
+  await expect
+    .poll(async () => {
+      const items = (await serverTasks(account)).filter((x) => x.includes("SUMMARY:Weekly review"));
+      return items.map((x) => x.match(/STATUS:([A-Z-]+)/)?.[1]).sort();
+    })
+    .toEqual(["COMPLETED", "NEEDS-ACTION"]);
+  const next = (await serverTasks(account)).find((x) => x.includes("STATUS:NEEDS-ACTION"))!;
+  const due = next.match(/DUE;VALUE=DATE:(\d{8})/)![1];
+  expect(Number(due)).toBeGreaterThan(Number(icalStamp(new Date()).slice(0, 8)) - 1);
+  expect(next).toContain("RRULE:FREQ=WEEKLY");
+  expect(next).not.toContain("UID:r1\r\n");
+}
+
+test("completing a recurring task via edit creates the next occurrence", async ({ page, account }) => {
+  await seedAndOpen(page, account, [["r1", recurringTodo]]);
+  await expect(page.getByText(/repeats weekly/)).toBeVisible();
+
+  await openEditForm(page, "Weekly review");
+  await expect(page.getByText(/This is a recurring task/)).toBeVisible();
+  await selectOption(page, "Status", "Completed");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expectNextOccurrence(account);
+  await openTasks(page);
+  await expect(taskInList(page, "Weekly review")).toHaveCount(1);
+  await expect(taskCheckbox(page, "Weekly review")).not.toBeChecked();
+});
+
+// BUG: the list checkbox shows a "rescheduled" message but never saves the next occurrence
+// (regressed in the etebase migration; TaskEdit still saves it).
+test.fixme("completing a recurring task from the list creates the next occurrence", async ({ page, account }) => {
+  await seedAndOpen(page, account, [["r1", recurringTodo]]);
+
+  await taskCheckbox(page, "Weekly review").click();
+  await expect(page.getByText(/Weekly review rescheduled for/)).toBeVisible();
+
+  await expectNextOccurrence(account);
+  await expect(taskCheckbox(page, "Weekly review")).not.toBeChecked();
+});
+
+test("deletes a task after confirmation", async ({ page, account }) => {
+  await seedAndOpen(page, account, [
+    ["t1", vtodo({ uid: "t1", summary: "Delete me" })],
+    ["t2", vtodo({ uid: "t2", summary: "Stay" })],
+  ]);
+
+  await openEditForm(page, "Delete me");
+  await page.getByRole("button", { name: "Delete" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Are you sure");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Delete me");
+
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+
+  await expect(page.getByLabel("Add a new task")).toBeVisible();
+  await expect(taskInList(page, "Stay")).toBeVisible();
+  await expect(taskInList(page, "Delete me")).toHaveCount(0);
+  await expect.poll(async () => (await serverTasks(account)).length).toBe(1);
+  expect((await serverTasks(account))[0]).toContain("SUMMARY:Stay");
+});
+
+test("shows subtasks nested under their parent", async ({ page, account }) => {
+  await seedAndOpen(page, account, [
+    ["p1", vtodo({ uid: "p1", summary: "Plan trip" })],
+    ["c1", vtodo({ uid: "c1", summary: "Book flights", relatedTo: "p1" })],
+    ["c2", vtodo({ uid: "c2", summary: "Pick seats", relatedTo: "c1" })],
+    ["o1", vtodo({ uid: "o1", summary: "Unrelated" })],
+  ]);
+
+  for (const title of ["Plan trip", "Book flights", "Pick seats", "Unrelated"]) {
+    await expect(taskInList(page, title)).toBeVisible();
+  }
+  const childList = page
+    .getByRole("list")
+    .filter({ has: taskInList(page, "Book flights") })
+    .filter({ hasNot: taskInList(page, "Plan trip") });
+  await expect(childList).toHaveCount(1);
+  await expect(childList).toContainText("Pick seats");
+  await expect(childList).not.toContainText("Unrelated");
+
+  const grandchildList = page
+    .getByRole("list")
+    .filter({ has: taskInList(page, "Pick seats") })
+    .filter({ hasNot: taskInList(page, "Book flights") });
+  await expect(grandchildList).toHaveCount(1);
+  await expectOrder(page, ["Plan trip", "Book flights", "Pick seats"]);
+
+  await taskInList(page, "Book flights").click();
+  await expect(page.getByRole("heading", { name: "Book flights" })).toBeVisible();
+});
+
+test("filters by tag and due date from the sidebar", async ({ page, account }) => {
+  await seedAndOpen(page, account, [
+    ["t1", vtodo({ uid: "t1", summary: "Fix bug", categories: ["work"] })],
+    ["t2", vtodo({ uid: "t2", summary: "Code review", categories: ["work", "urgent"], due: daysFromNow(10) })],
+    ["t3", vtodo({ uid: "t3", summary: "Groceries", categories: ["home"], due: new Date(Date.now() - 3600_000) })],
+  ]);
+
+  const sidebar = filters(page);
+  await expect(sidebar.getByRole("button", { name: /^All/ })).toContainText("3");
+  await expect(sidebar.getByRole("button", { name: /^work/ })).toContainText("2");
+  await expect(sidebar.getByRole("button", { name: /^Due today/ })).toContainText("1");
+
+  await sidebar.getByText("work", { exact: true }).click();
+  await expect(taskInList(page, "Fix bug")).toBeVisible();
+  await expect(taskInList(page, "Code review")).toBeVisible();
+  await expect(taskInList(page, "Groceries")).toHaveCount(0);
+
+  await sidebar.getByText("urgent", { exact: true }).click();
+  await expect(taskInList(page, "Code review")).toBeVisible();
+  await expect(taskInList(page, "Fix bug")).toHaveCount(0);
+
+  await sidebar.getByText("Due today", { exact: true }).click();
+  await expect(taskInList(page, "Groceries")).toBeVisible();
+  await expect(taskInList(page, "Code review")).toHaveCount(0);
+
+  await sidebar.getByText("All", { exact: true }).click();
+  for (const title of ["Fix bug", "Code review", "Groceries"]) {
+    await expect(taskInList(page, title)).toBeVisible();
+  }
+});
+
+test("hides tasks until their start date unless hidden tasks are shown", async ({ page, account }) => {
+  await seedAndOpen(page, account, [
+    ["t1", rawTodo("t1", "Future task", [`DTSTART:${icalStamp(daysFromNow(30))}`])],
+    ["t2", rawTodo("t2", "Started task", [`DTSTART:${icalStamp(daysFromNow(-1))}`])],
+  ]);
+
+  await expect(taskInList(page, "Started task")).toBeVisible();
+  await expect(taskInList(page, "Future task")).toHaveCount(0);
+
+  await setOption(page, "Show hidden", true);
+  await expect(taskInList(page, "Future task")).toBeVisible();
+
+  await setOption(page, "Show hidden", false);
+  await expect(taskInList(page, "Future task")).toHaveCount(0);
+});
+
+test("sorts tasks by the chosen order", async ({ page, account }) => {
+  await seedAndOpen(page, account, [
+    ["a", vtodo({ uid: "a", summary: "Alpha", priority: 9, due: daysFromNow(2) })],
+    ["b", vtodo({ uid: "b", summary: "Bravo", priority: 1, due: daysFromNow(3) })],
+    ["c", vtodo({ uid: "c", summary: "Charlie", priority: 5, due: daysFromNow(1) })],
+  ]);
+
+  await sortBy(page, "Title");
+  await expectOrder(page, ["Alpha", "Bravo", "Charlie"]);
+
+  await sortBy(page, "Priority");
+  await expectOrder(page, ["Bravo", "Charlie", "Alpha"]);
+
+  await sortBy(page, "Due Date");
+  await expectOrder(page, ["Charlie", "Alpha", "Bravo"]);
+
+  await sortBy(page, "Smart");
+  await expectOrder(page, ["Bravo", "Charlie", "Alpha"]);
+});
+
+test("searches tasks by title and description, including completed ones", async ({ page, account }) => {
+  await seedAndOpen(page, account, [
+    ["t1", vtodo({ uid: "t1", summary: "Renew passport", description: "Bring photos" })],
+    ["t2", vtodo({ uid: "t2", summary: "Clean kitchen" })],
+    ["t3", vtodo({ uid: "t3", summary: "Passport photos", status: "COMPLETED" })],
+  ]);
+
+  const search = page.getByPlaceholder("Search");
+  await search.fill("passport");
+  await expect(taskInList(page, "Renew passport")).toBeVisible();
+  await expect(taskInList(page, "Passport photos")).toBeVisible();
+  await expect(taskInList(page, "Clean kitchen")).toHaveCount(0);
+
+  await search.fill("Bring photos");
+  await expect(taskInList(page, "Renew passport")).toBeVisible();
+  await expect(taskInList(page, "Clean kitchen")).toHaveCount(0);
+
+  await search.fill("");
+  await expect(taskInList(page, "Clean kitchen")).toBeVisible();
+  await expect(taskInList(page, "Passport photos")).toHaveCount(0);
+});
+
+test("shows the change history of a task", async ({ page, account }) => {
+  await seedAndOpen(page, account, [["t1", vtodo({ uid: "t1", summary: "First title" })]]);
+
+  await openEditForm(page, "First title");
+  await page.getByRole("textbox", { name: "Title" }).fill("Second title");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "Second title" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Change History" }).click();
+  await expect(page.getByText("Second title", { exact: true })).toBeVisible();
+  await expect(page.getByText("First title", { exact: true })).toBeVisible();
+  await expectOrder(page, ["Second title", "First title"]);
+
+  await page.getByText("First title", { exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("SUMMARY:First title");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+});

@@ -21,6 +21,21 @@ export interface TestAccount {
   etebase: Etebase.Account;
 }
 
+// The SQLite test server intermittently fails writes with "database is locked" or a 500.
+async function withRetry<T>(fn: () => Promise<T>, attempts = 5): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      const transient = /database is locked|500|Internal Server Error/i.test(String(e));
+      if (!transient || i >= attempts) {
+        throw e;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200 * i));
+    }
+  }
+}
+
 let counter = 0;
 export function randomUsername(prefix = "e2e") {
   counter += 1;
@@ -30,7 +45,9 @@ export function randomUsername(prefix = "e2e") {
 export async function createAccount(opts: { withDefaultCollections?: boolean; prefix?: string } = {}) {
   await Etebase.ready;
   const username = randomUsername(opts.prefix);
-  const etebase = await Etebase.Account.signup({ username, email: `${username}@localhost` }, PASSWORD, serverUrl);
+  const etebase = await withRetry(() =>
+    Etebase.Account.signup({ username, email: `${username}@localhost` }, PASSWORD, serverUrl)
+  );
   const account: TestAccount = { username, password: PASSWORD, etebase };
   if (opts.withDefaultCollections ?? true) {
     for (const key of Object.keys(COL_TYPES) as (keyof typeof COL_TYPES)[]) {
@@ -43,7 +60,7 @@ export async function createAccount(opts: { withDefaultCollections?: boolean; pr
 export async function createCollection(account: TestAccount, type: string, name: string, color?: string) {
   const colMgr = account.etebase.getCollectionManager();
   const col = await colMgr.create(type, { name, mtime: Date.now(), color }, "");
-  await colMgr.upload(col);
+  await withRetry(() => colMgr.upload(col));
   return col;
 }
 
@@ -75,7 +92,7 @@ export async function addItem(account: TestAccount, collectionName: string, uid:
   const col = await findCollection(account, collectionName);
   const itemMgr = account.etebase.getCollectionManager().getItemManager(col);
   const item = await itemMgr.create({ name: uid, mtime: Date.now() }, content);
-  await itemMgr.batch([item]);
+  await withRetry(() => itemMgr.batch([item]));
   return item;
 }
 
