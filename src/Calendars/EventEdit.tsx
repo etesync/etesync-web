@@ -136,7 +136,11 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     this.handleRRuleChange = this.handleRRuleChange.bind(this);
     this.handleCloseToast = this.handleCloseToast.bind(this);
     this.handleStartChange = this.handleStartChange.bind(this);
+
+    this.lastValidStart = this.state.start;
   }
+
+  private lastValidStart?: Date;
 
   public handleChange(name: string, value: string) {
     this.setState({
@@ -151,8 +155,19 @@ export default class EventEdit extends React.PureComponent<PropsType> {
   }
 
   public handleStartChange(date?: Date) {
-    // If end is unset, set it to start + 30 minutes
-    const end = this.state.end ?? new Date(date!.getTime() + 30 * 60 * 1000);
+    if (!date) {
+      this.setState({ start: undefined });
+      return;
+    }
+
+    const previous = this.lastValidStart;
+    this.lastValidStart = date;
+    let end = this.state.end;
+    if (!end) {
+      end = new Date(date.getTime() + 30 * 60 * 1000);
+    } else if (previous) {
+      end = new Date(end.getTime() + date.getTime() - previous.getTime());
+    }
     this.setState({ start: date, end });
   }
 

@@ -254,6 +254,27 @@ test.describe("calendar", () => {
     expect(ics).toContain("DTEND;TZID=Europe/Berlin:20260312T130000");
   });
 
+  test("moving the start keeps the duration, also while typing", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Review", start: "20260312T100000", end: "20260312T113000" })
+    );
+    await openCalendar(page, account);
+    await openEvent(page, "Review");
+    await page.getByRole("button", { name: "Edit" }).click();
+
+    await pickDateTime(page, "Start", { day: 13, hour: 15, minute: 0 });
+    await expectDateTime(page, "End", "03/13/2026 4:30 PM");
+
+    const start = page.getByLabel("Start", { exact: true });
+    await start.clear();
+    await start.pressSequentially("03/16/2026 9:00 AM");
+    await expectDateTime(page, "End", "03/16/2026 10:30 AM");
+    await save(page);
+
+    await expect(page.getByText("Monday, March 16, 2026 9:00 AM - 10:30 AM")).toBeVisible();
+  });
+
   test("creates an all-day event", async ({ page, account }) => {
     await openCalendar(page, account);
     await startNewEvent(page);
