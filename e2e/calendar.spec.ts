@@ -570,6 +570,31 @@ test.describe("calendar", () => {
     expect(ics).toContain("DTSTART;TZID=Europe/Berlin:20260309T070000");
   });
 
+  test("duplicates an event into another calendar", async ({ page, account }) => {
+    await createCollection(account, COL_TYPES.calendar, "Work");
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Standup", start: "20260312T100000", end: "20260312T103000" })
+    );
+    await openCalendar(page, account);
+    await openEvent(page, "Standup");
+
+    await page.getByRole("button", { name: "Duplicate" }).click();
+    await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
+    await page.getByLabel("Saving to").click();
+    await page.getByRole("option", { name: "Work" }).click();
+    await expect(page.getByRole("listbox")).toBeHidden();
+    await save(page);
+
+    await expect.poll(async () => (await eventsOnServer(account, "Work")).length).toBe(1);
+    const copy = eventWithSummary(await eventsOnServer(account, "Work"), "Copy of Standup");
+    expect(copy).not.toContain("UID:e1");
+    expect(copy).toContain("DTSTART;TZID=Europe/Berlin:20260312T100000");
+    const original = await eventsOnServer(account);
+    expect(original).toHaveLength(1);
+    expect(original[0]).toContain("UID:e1");
+  });
+
   test("saves to the chosen calendar", async ({ page, account }) => {
     await createCollection(account, COL_TYPES.calendar, "Work");
     await openCalendar(page, account);

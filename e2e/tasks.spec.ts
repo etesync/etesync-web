@@ -342,7 +342,11 @@ test("completes and uncompletes a task from the list", async ({ page, account })
   await expect(taskInList(page, "Take out trash")).toBeVisible();
 });
 
-const recurringTodo = rawTodo("r1", "Weekly review", ["DUE;VALUE=DATE:20200106", "RRULE:FREQ=WEEKLY"]);
+const recurringTodo = rawTodo("r1", "Weekly review", [
+  "DUE;VALUE=DATE:20200106",
+  "RRULE:FREQ=WEEKLY",
+  "CATEGORIES:home,admin",
+]);
 
 async function expectNextOccurrence(account: TestAccount) {
   await expect
@@ -355,6 +359,7 @@ async function expectNextOccurrence(account: TestAccount) {
   const due = next.match(/DUE;VALUE=DATE:(\d{8})/)![1];
   expect(Number(due)).toBeGreaterThan(Number(icalStamp(new Date()).slice(0, 8)) - 1);
   expect(next).toContain("RRULE:FREQ=WEEKLY");
+  expect(next).toContain("CATEGORIES:home,admin");
   expect(next).not.toContain("UID:r1\r\n");
 }
 
