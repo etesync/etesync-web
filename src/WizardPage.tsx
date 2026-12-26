@@ -4,8 +4,10 @@
 import * as React from "react";
 import type * as Etebase from "etebase";
 import { Redirect, useLocation } from "react-router";
-import Button from "@material-ui/core/Button";
-import Alert from "@material-ui/lab/Alert";
+import { CircleAlertIcon, RefreshCwIcon } from "lucide-react";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 
 import { routeResolver } from "./App";
 
@@ -31,18 +33,27 @@ interface LocationState {
 const wizardPages = [
   (props: PagePropsType) => (
     <>
-      <div
-        style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", alignItems: "center" }}
+      <WizardStep
+        title="Welcome to EteSync!"
+        description="Please follow these few quick steps to help you get started."
       >
-        <h2 style={{ textAlign: "center" }}>Welcome to EteSync!</h2>
-        <p style={{ textAlign: "center" }}>Please follow these few quick steps to help you get started.</p>
-        <img src={wizardWelcome} style={{ maxWidth: "30em", marginTop: "2em" }} />
-      </div>
+        <img alt="" src={wizardWelcome} className="mt-4 w-full max-w-md" />
+      </WizardStep>
       <WizardNavigationBar {...props} />
     </>
   ),
   (props: PagePropsType) => <SetupCollectionsPage {...props} />,
 ];
+
+function WizardStep(props: { title: string; description: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center">
+      <h2 className="text-2xl font-semibold">{props.title}</h2>
+      <p className="max-w-2xl text-muted-foreground">{props.description}</p>
+      {props.children}
+    </div>
+  );
+}
 
 function SetupCollectionsPage(props: PagePropsType) {
   const etebase = useCredentials()!;
@@ -77,27 +88,31 @@ function SetupCollectionsPage(props: PagePropsType) {
   const next = loading ? undefined : onNext;
   return (
     <>
-      <div
-        style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", alignItems: "center" }}
-      >
-        <h2 style={{ textAlign: "center" }}>Setup Collections</h2>
-        <p style={{ textAlign: "center", maxWidth: "50em" }}>
-          In order to start using EteSync you need to create collections to store your data. Clicking <i>Finish</i>{" "}
-          below will create a default calendar, address book and a task list for you.
-        </p>
-        {loading ? (
-          <LoadingIndicator style={{ display: "block", margin: "40px auto" }} />
-        ) : error ? (
+      <WizardStep
+        title="Setup Collections"
+        description={
           <>
-            <Alert severity="error">{error.message}</Alert>
-            <Button variant="contained" color="primary" onClick={props.next}>
+            In order to start using EteSync you need to create collections to store your data. Clicking <i>Finish</i>{" "}
+            below will create a default calendar, address book and a task list for you.
+          </>
+        }
+      >
+        {loading ? (
+          <LoadingIndicator className="my-10" />
+        ) : error ? (
+          <div className="mt-4 flex w-full max-w-md flex-col items-center gap-3">
+            <Alert variant="destructive" className="text-left">
+              <CircleAlertIcon />
+              <AlertDescription>{error.message}</AlertDescription>
+            </Alert>
+            <Button variant="outline" onClick={props.next}>
               Skip
             </Button>
-          </>
+          </div>
         ) : (
-          <img src={wizardCreate} style={{ maxWidth: "30em", marginTop: "2em" }} />
+          <img alt="" src={wizardCreate} className="mt-4 w-full max-w-md" />
         )}
-      </div>
+      </WizardStep>
       <WizardNavigationBar {...props} next={next} />
     </>
   );
@@ -136,13 +151,13 @@ export default function WizardPage() {
 
   if (syncError) {
     return (
-      <Container>
-        <div
-          style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", alignItems: "center" }}
-        >
-          <h2 style={{ textAlign: "center" }}>Important</h2>
-          <p style={{ textAlign: "center" }}>{syncError?.message}</p>
-          <Button variant="contained" color="primary" onClick={() => setTryCount(tryCount + 1)}>
+      <Container className="max-w-xl">
+        <div className="flex flex-col items-center gap-4 py-6 text-center">
+          <CircleAlertIcon className="size-10 text-destructive" />
+          <h2 className="text-xl font-semibold">Important</h2>
+          <p className="text-muted-foreground">{syncError?.message}</p>
+          <Button onClick={() => setTryCount(tryCount + 1)}>
+            <RefreshCwIcon />
             Retry
           </Button>
         </div>
@@ -155,13 +170,7 @@ export default function WizardPage() {
   }
 
   if (!ranWizard) {
-    return (
-      <Wizard
-        pages={wizardPages}
-        onFinish={() => setRanWizard(true)}
-        style={{ display: "flex", flexDirection: "column", flex: 1 }}
-      />
-    );
+    return <Wizard pages={wizardPages} onFinish={() => setRanWizard(true)} />;
   }
 
   const { from } = (location.state as LocationState) || { from: { pathname: routeResolver.getRoute("home") } };

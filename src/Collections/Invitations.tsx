@@ -4,18 +4,17 @@
 import * as React from "react";
 import { Switch, Route, Redirect } from "react-router";
 
-import type * as Etebase from "etebase";
+import * as Etebase from "etebase";
+import { CheckIcon, XIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 import { useCredentials } from "../credentials";
 import { routeResolver } from "../App";
 import LoadingIndicator from "../widgets/LoadingIndicator";
 
 import AppBarOverride from "../widgets/AppBarOverride";
-import { List, ListItem } from "../widgets/List";
 import Container from "../widgets/Container";
-import { IconButton } from "@material-ui/core";
-import IconAccept from "@material-ui/icons/Done";
-import IconReject from "@material-ui/icons/Close";
 import ConfirmationDialog from "../widgets/ConfirmationDialog";
 import PrettyFingerprint from "../widgets/PrettyFingerprint";
 
@@ -78,49 +77,60 @@ function InvitationsIncoming() {
   return (
     <>
       <AppBarOverride title="Incoming Invitations" />
-      <Container style={{ maxWidth: "30rem" }}>
+      <Container className="max-w-xl">
+        <div>
+          <h2 className="text-base font-semibold">Incoming invitations</h2>
+          <p className="text-sm text-muted-foreground">Collections other users have shared with you.</p>
+        </div>
         {invitations ? (
-          <List>
-            {invitations.length > 0 ? (
-              invitations.map((invite) => (
-                <ListItem
-                  key={invite.uid}
-                  rightIcon={
-                    <>
-                      <IconButton title="Reject" onClick={() => reject(invite)}>
-                        <IconReject color="error" />
-                      </IconButton>
-                      <IconButton title="Accept" onClick={() => setChosenInvitation(invite)}>
-                        <IconAccept color="secondary" />
-                      </IconButton>
-                    </>
-                  }
-                >
-                  Invitation from {invite.fromUsername}
-                </ListItem>
-              ))
-            ) : (
-              <ListItem>No invitations</ListItem>
-            )}
-          </List>
+          invitations.length > 0 ? (
+            <ul className="divide-y overflow-hidden rounded-lg border">
+              {invitations.map((invite) => (
+                <li key={invite.uid} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate">Invitation from {invite.fromUsername}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {invite.accessLevel === Etebase.CollectionAccessLevel.ReadOnly
+                        ? "Read-only access"
+                        : invite.accessLevel === Etebase.CollectionAccessLevel.Admin
+                          ? "Admin access"
+                          : "Read-write access"}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => reject(invite)}>
+                      <XIcon />
+                      Reject
+                    </Button>
+                    <Button size="sm" onClick={() => setChosenInvitation(invite)}>
+                      <CheckIcon />
+                      Accept
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
+              No invitations
+            </p>
+          )
         ) : (
-          <LoadingIndicator />
+          <LoadingIndicator className="mx-auto" />
         )}
       </Container>
-      {chosenInvitation && (
-        <ConfirmationDialog
-          title="Accept invitation"
-          labelOk="OK"
-          open={!!chosenInvitation}
-          onOk={() => accept(chosenInvitation)}
-          onCancel={() => setChosenInvitation(undefined)}
-        >
-          Please verify the inviter's security fingerprint to ensure the invitation is secure:
-          <div style={{ textAlign: "center" }}>
-            <PrettyFingerprint publicKey={chosenInvitation.fromPubkey} />
-          </div>
-        </ConfirmationDialog>
-      )}
+      <ConfirmationDialog
+        title="Accept invitation"
+        labelOk="OK"
+        open={!!chosenInvitation}
+        onOk={() => accept(chosenInvitation!)}
+        onCancel={() => setChosenInvitation(undefined)}
+      >
+        <div className="grid gap-3">
+          <p>Please verify the inviter's security fingerprint to ensure the invitation is secure:</p>
+          {chosenInvitation && <PrettyFingerprint publicKey={chosenInvitation.fromPubkey} className="mx-auto" />}
+        </div>
+      </ConfirmationDialog>
     </>
   );
 }

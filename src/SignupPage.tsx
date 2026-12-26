@@ -3,20 +3,17 @@
 
 import * as React from "react";
 import * as Etebase from "etebase";
-import Button from "@material-ui/core/Button";
-import TextField from "@material-ui/core/TextField";
-import FormGroup from "@material-ui/core/FormGroup";
-import FormControlLabel from "@material-ui/core/FormControlLabel";
-import Switch from "@material-ui/core/Switch";
+import { InfoIcon, TriangleAlertIcon } from "lucide-react";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 
 import { routeResolver } from "./App";
 
-import Container from "./widgets/Container";
 import PasswordField from "./widgets/PasswordField";
+import { AdvancedSettings, DerivingIndicator, ErrorAlert, TextField } from "./components/LoginForm";
+import { AuthLayout, authLinkClass } from "./LoginPage";
 
-import LoadingIndicator from "./widgets/LoadingIndicator";
-import Alert from "@material-ui/lab/Alert";
-import { CircularProgress } from "@material-ui/core";
 import { Redirect } from "react-router";
 import { useCredentials } from "./credentials";
 import { useDispatch } from "react-redux";
@@ -53,7 +50,6 @@ export default function SignupPage() {
 
   async function signup(e: React.FormEvent<any>) {
     e.preventDefault();
-    setLoading(true);
     try {
       const errors: FormErrors = {};
       const fieldRequired = "This field is required!";
@@ -85,6 +81,7 @@ export default function SignupPage() {
         setErrors({});
       }
 
+      setLoading(true);
       const serverUrl = showAdvanced ? server : C.defaultServerUrl;
       const user: Etebase.User = {
         username,
@@ -95,6 +92,7 @@ export default function SignupPage() {
       });
       dispatch(login(etebase));
     } catch (e) {
+      const errors: FormErrors = {};
       if (e instanceof Etebase.HttpError && e.content) {
         let found = false;
         if (e.content.errors) {
@@ -124,131 +122,95 @@ export default function SignupPage() {
     }
   }
 
-  const styles = {
-    form: {},
-    infoAlert: {
-      marginTop: 20,
-    },
-    textField: {
-      marginTop: 20,
-      width: "18em",
-    },
-    submit: {
-      marginTop: 20,
-      textAlign: "right" as any,
-    },
-  };
-
-  function handleInputChange(func: (value: string) => void) {
-    return (event: React.ChangeEvent<any>) => {
-      func(event.target.value);
-    };
-  }
-
-  let advancedSettings = null;
-  if (showAdvanced) {
-    advancedSettings = (
-      <React.Fragment>
-        <TextField
-          id="signup-server"
-          type="url"
-          style={styles.textField}
-          error={!!errors.server}
-          helperText={errors.server}
-          label="Server"
-          value={server}
-          onChange={handleInputChange(setServer)}
-        />
-        <br />
-      </React.Fragment>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div style={{ textAlign: "center" }}>
-        <LoadingIndicator />
-        <p>Deriving encryption data...</p>
-      </div>
-    );
-  }
-
   return (
-    <Container style={{ maxWidth: "30rem" }}>
-      <h2 style={{ marginBottom: "0.1em" }}>Signup</h2>
-      <div style={{ fontSize: "90%" }}>
-        or <Link to={routeResolver.getRoute("home")}>log in to your account</Link>
-      </div>
-
-      <Alert style={styles.infoAlert} severity="info">
-        <a href={C.pricing} style={{ color: "inherit", textDecoration: "inherit", display: "block" }}>
-          You are signing up for a free trial. Click here for pricing information.
-        </a>
-      </Alert>
-
-      <form style={styles.form} onSubmit={signup}>
-        <TextField
-          id="signup-username"
-          type="text"
-          style={styles.textField}
-          error={!!errors.username}
-          helperText={errors.username}
-          label="Username"
-          value={username}
-          onChange={handleInputChange(setUsername)}
-        />
-        <br />
-        <TextField
-          id="signup-email"
-          type="email"
-          style={styles.textField}
-          error={!!errors.email}
-          helperText={errors.email}
-          label="Email"
-          value={email}
-          onChange={handleInputChange(setEmail)}
-        />
-        <br />
-        <PasswordField
-          style={styles.textField}
-          error={!!errors.password}
-          helperText={errors.password}
-          label="Password"
-          name="password"
-          inputProps={{
-            minLength: PASSWORD_MIN_LENGTH,
-          }}
-          value={password}
-          onChange={handleInputChange(setPassword)}
-        />
-
-        <FormGroup>
-          <FormControlLabel
-            control={<Switch color="primary" checked={showAdvanced} onChange={() => setShowAdvanced(!showAdvanced)} />}
-            label="Advanced settings"
-          />
-        </FormGroup>
-        {advancedSettings}
-        {errors.general && (
-          <Alert severity="error" style={styles.infoAlert}>
-            {errors.general}
+    <AuthLayout
+      title="Create your account"
+      subtitle={
+        <>
+          Already have an account?{" "}
+          <Link to={routeResolver.getRoute("home")} className={authLinkClass}>
+            Log in
+          </Link>
+        </>
+      }
+    >
+      {loading ? (
+        <DerivingIndicator />
+      ) : (
+        <form className="grid gap-4" onSubmit={signup} noValidate>
+          <Alert>
+            <InfoIcon />
+            <AlertDescription>
+              <a href={C.pricing} className="text-inherit hover:underline">
+                You are signing up for a free trial. Click here for pricing information.
+              </a>
+            </AlertDescription>
           </Alert>
-        )}
 
-        <Alert severity="warning" style={styles.infoAlert}>
-          Please make sure you remember your password, as it <em>can't</em> be recovered if lost!
-        </Alert>
+          <TextField
+            id="signup-username"
+            type="text"
+            label="Username"
+            autoComplete="username"
+            error={errors.username}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+          <TextField
+            id="signup-email"
+            type="email"
+            label="Email"
+            autoComplete="email"
+            error={errors.email}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <PasswordField
+            error={!!errors.password}
+            helperText={errors.password}
+            label="Password"
+            name="password"
+            autoComplete="new-password"
+            inputProps={{
+              minLength: PASSWORD_MIN_LENGTH,
+            }}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
 
-        <p style={styles.infoAlert}>
-          By signing up you agree to our <ExternalLink href={C.terms}>terms of service</ExternalLink>.
-        </p>
+          <AdvancedSettings
+            id="signup"
+            open={showAdvanced}
+            onOpenChange={setShowAdvanced}
+            server={server}
+            onServerChange={setServer}
+            error={errors.server}
+          />
 
-        <div style={styles.submit}>
-          <Button variant="contained" type="submit" color="secondary" disabled={loading}>
-            {loading ? <CircularProgress /> : "Sign Up"}
+          {errors.general && <ErrorAlert>{errors.general}</ErrorAlert>}
+
+          <Alert>
+            <TriangleAlertIcon />
+            <AlertDescription>
+              <p>
+                Please make sure you remember your password, as it <em>can't</em> be recovered if lost!
+              </p>
+            </AlertDescription>
+          </Alert>
+
+          <p className="text-sm text-muted-foreground">
+            By signing up you agree to our{" "}
+            <ExternalLink href={C.terms} className={authLinkClass}>
+              terms of service
+            </ExternalLink>
+            .
+          </p>
+
+          <Button type="submit" className="w-full" disabled={loading}>
+            Sign Up
           </Button>
-        </div>
-      </form>
-    </Container>
+        </form>
+      )}
+    </AuthLayout>
   );
 }

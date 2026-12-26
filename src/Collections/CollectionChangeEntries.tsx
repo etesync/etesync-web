@@ -83,15 +83,13 @@ export default function CollectionChangeEntries(props: PropsType) {
   }
 
   return (
-    <div style={{ height: "calc(100vh - 300px)" }}>
-      <GenericChangeHistory
-        items={entriesList}
-        onItemClick={(item) =>
-          history.push(
-            routeResolver.getRoute(changelogRoute, { itemUid: getRawItemNavigationUid(collection.uid, item.item.uid) })
-          )
-        }
-      />
-    </div>
+    <GenericChangeHistory
+      items={entriesList}
+      onItemClick={(item) =>
+        history.push(
+          routeResolver.getRoute(changelogRoute, { itemUid: getRawItemNavigationUid(collection.uid, item.item.uid) })
+        )
+      }
+    />
   );
 }

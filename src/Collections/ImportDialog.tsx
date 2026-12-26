@@ -3,14 +3,20 @@
 
 import * as React from "react";
 
-import Button from "@material-ui/core/Button";
-import Dialog from "@material-ui/core/Dialog";
-import DialogActions from "@material-ui/core/DialogActions";
-import DialogContent from "@material-ui/core/DialogContent";
-import DialogContentText from "@material-ui/core/DialogContentText";
-import DialogTitle from "@material-ui/core/DialogTitle";
+import { CircleCheckIcon, UploadIcon } from "lucide-react";
+import { useDropzone } from "react-dropzone";
 
-import Dropzone from "react-dropzone";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 
 import LoadingIndicator from "../widgets/LoadingIndicator";
 
@@ -38,24 +44,25 @@ export default function ImportDialog(props: PropsType) {
   const dispatch = useAsyncDispatch();
   const [loading, setLoading] = React.useState(false);
   const [itemsProcessed, setItemsProccessed] = React.useState<number>();
+  const [error, setError] = React.useState<string>();
 
   function onFileDropCommon(
     itemsCreator: (fileText: string) => PimType[],
     acceptedFiles: File[],
     rejectedFiles: File[]
   ) {
-    // XXX: implement handling of rejectedFiles
     const reader = new FileReader();
+    setError(undefined);
 
     reader.onabort = () => {
       setLoading(false);
       console.error("Import Aborted");
-      alert("file reading was aborted");
+      setError("File reading was aborted.");
     };
     reader.onerror = (e) => {
       setLoading(false);
       console.error(e);
-      alert("file reading has failed");
+      setError("File reading has failed.");
     };
     reader.onload = async () => {
       try {
@@ -87,12 +94,9 @@ export default function ImportDialog(props: PropsType) {
         setItemsProccessed(items.length);
       } catch (e) {
         console.error(e);
-        alert("An error has occurred, please contact developers.");
-        throw e;
+        setError(`An error has occurred, please contact developers: ${e.message ?? e}`);
       } finally {
-        if (props.onClose) {
-          setLoading(false);
-        }
+        setLoading(false);
       }
     };
 
@@ -102,7 +106,7 @@ export default function ImportDialog(props: PropsType) {
         reader.readAsText(file);
       });
     } else {
-      alert("Failed importing file. Is the file type supported?");
+      setError("Failed importing file. Is the file type supported?");
       console.log("Failed importing files. Rejected:", rejectedFiles);
     }
   }
@@ -163,9 +167,9 @@ export default function ImportDialog(props: PropsType) {
     }
   }
 
-  const { collectionType } = props.collection;
-  let acceptTypes;
-  let dropFunction;
+  const { collectionType, metadata } = props.collection;
+  let acceptTypes: string[] = [];
+  let dropFunction: ((acceptedFiles: File[], rejectedFiles: File[]) => void) | undefined;
 
   if (collectionType === "etebase.vcard") {
     acceptTypes = ["text/vcard", "text/directory", "text/x-vcard", ".vcf"];
@@ -178,34 +182,68 @@ export default function ImportDialog(props: PropsType) {
     dropFunction = onFileDropTask;
   }
 
-  return (
-    <Dialog open={props.open} onClose={onClose}>
-      <DialogTitle>Import entries from file?</DialogTitle>
-      <DialogContent>
-        {itemsProcessed !== undefined ? (
-          <p>Imported {itemsProcessed} items.</p>
-        ) : loading ? (
-          <LoadingIndicator style={{ display: "block", margin: "auto" }} />
-        ) : (
-          <Dropzone onDrop={dropFunction} multiple={false} accept={acceptTypes}>
-            {({ getRootProps, getInputProps }) => (
-              <section>
-                <div {...getRootProps()}>
-                  <input {...getInputProps()} />
-                  <DialogContentText id="alert-dialog-description">
-                    To import entries from a file, drag 'n' drop it here, or click to open the file selector.
-                  </DialogContentText>
-                </div>
-              </section>
-            )}
-          </Dropzone>
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop: dropFunction,
+    multiple: false,
+    accept: acceptTypes,
+    disabled: loading,
+  });
+
+  let content: React.ReactNode;
+  if (itemsProcessed !== undefined) {
+    content = (
+      <div className="flex flex-col items-center gap-3 py-6 text-center">
+        <CircleCheckIcon className="size-10 text-emerald-600" />
+        <p>Imported {itemsProcessed} items.</p>
+      </div>
+    );
+  } else if (loading) {
+    content = (
+      <div className="flex flex-col items-center gap-3 py-6 text-center">
+        <LoadingIndicator />
+        <p className="text-sm text-muted-foreground">Importing…</p>
+      </div>
+    );
+  } else {
+    content = (
+      <div
+        {...getRootProps()}
+        className={cn(
+          "flex cursor-pointer flex-col items-center gap-3 rounded-lg border-2 border-dashed px-6 py-10 text-center outline-none transition-colors hover:border-primary hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          isDragActive && "border-primary bg-accent"
         )}
+      >
+        <input {...getInputProps()} />
+        <UploadIcon className="size-8 text-muted-foreground" />
+        <p className="text-sm">
+          To import entries from a file, drag 'n' drop it here, or click to open the file selector.
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Supported files: {acceptTypes.filter((x) => x.startsWith(".")).join(", ")}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <Dialog open={props.open} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>Import entries</DialogTitle>
+          <DialogDescription>Import entries from a file into {metadata.name}.</DialogDescription>
+        </DialogHeader>
+        {content}
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+        <DialogFooter>
+          <Button variant="outline" disabled={loading} onClick={onClose}>
+            Close
+          </Button>
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        <Button disabled={loading} onClick={onClose} color="primary">
-          Close
-        </Button>
-      </DialogActions>
     </Dialog>
   );
 }

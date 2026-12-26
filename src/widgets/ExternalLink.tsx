@@ -3,7 +3,7 @@
 
 import * as React from "react";
 
-export const ExternalLink = React.memo(({ children, ...props }: any) => (
+export const ExternalLink = React.memo(({ children, ...props }: React.ComponentProps<"a">) => (
   <a target="_blank" rel="noopener noreferrer" {...props}>
     {children}
   </a>

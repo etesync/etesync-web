@@ -39,7 +39,7 @@ export default function CollectionsMain() {
   }, [collections]);
 
   if (!cachedCollections) {
-    return <LoadingIndicator />;
+    return <LoadingIndicator className="mx-auto mt-10" />;
   }
 
   async function onSave(collection: Etebase.Collection): Promise<void> {
@@ -70,7 +70,7 @@ export default function CollectionsMain() {
     <Switch>
       <Route path={routeResolver.getRoute("collections")} exact>
         <CollectionList collections={cachedCollections} />
-        <PimFab onClick={() => history.push(routeResolver.getRoute("collections.new"))} />
+        <PimFab label="New collection" onClick={() => history.push(routeResolver.getRoute("collections.new"))} />
       </Route>
       <Route path={routeResolver.getRoute("collections.import")} exact>
         <CollectionImport collections={cachedCollections} />

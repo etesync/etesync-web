@@ -2,91 +2,75 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import IconButton from "@material-ui/core/IconButton";
-import IconEdit from "@material-ui/icons/Edit";
-import IconMembers from "@material-ui/icons/People";
-import IconImport from "@material-ui/icons/ImportExport";
+import { FileInputIcon, PencilIcon, UsersIcon } from "lucide-react";
 
 import * as Etebase from "etebase";
 
+import { Badge } from "@/components/ui/badge";
 import AppBarOverride from "../widgets/AppBarOverride";
 import Container from "../widgets/Container";
+import ColorBox from "../widgets/ColorBox";
 
 import CollectionChangeEntries from "./CollectionChangeEntries";
 import ImportDialog from "./ImportDialog";
-
-import { Link } from "react-router-dom";
+import AppBarLink, { AppBarButton } from "./AppBarLink";
+import { collectionSupportsColor, collectionTypeNames } from "./CollectionList";
 
 import { routeResolver } from "../App";
 
-import type { CachedCollection } from "../Pim/helpers";
+import { type CachedCollection, defaultColor } from "../Pim/helpers";
+
+const accessLevelNames: Record<number, string> = {
+  [Etebase.CollectionAccessLevel.Admin]: "Admin",
+  [Etebase.CollectionAccessLevel.ReadWrite]: "Read-write",
+  [Etebase.CollectionAccessLevel.ReadOnly]: "Read only",
+};
 
 interface PropsType {
   collection: CachedCollection;
 }
 
-class Collection extends React.Component<PropsType> {
-  public state: {
-    tab: number;
-    importDialogOpen: boolean;
-  };
+export default function Collection(props: PropsType) {
+  const [importDialogOpen, setImportDialogOpen] = React.useState(false);
+  const { collection, metadata, collectionType } = props.collection;
+  const isAdmin = collection.accessLevel === Etebase.CollectionAccessLevel.Admin;
 
-  constructor(props: PropsType) {
-    super(props);
+  return (
+    <>
+      <AppBarOverride title={metadata.name!}>
+        {isAdmin && (
+          <>
+            <AppBarLink to={routeResolver.getRoute("collections._id.edit", { colUid: collection.uid })} label="Edit">
+              <PencilIcon />
+            </AppBarLink>
+            <AppBarLink
+              to={routeResolver.getRoute("collections._id.members", { colUid: collection.uid })}
+              label="Members"
+            >
+              <UsersIcon />
+            </AppBarLink>
+          </>
+        )}
+        <AppBarButton label="Import" onClick={() => setImportDialogOpen(true)}>
+          <FileInputIcon />
+        </AppBarButton>
+      </AppBarOverride>
+      <Container>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {collectionSupportsColor(collectionType) && <ColorBox size={12} color={metadata.color || defaultColor} />}
+            <span>{collectionTypeNames[collectionType] ?? collectionType}</span>
+            <Badge variant="secondary">{accessLevelNames[collection.accessLevel]}</Badge>
+          </div>
+          {metadata.description && <p className="text-sm">{metadata.description}</p>}
+        </div>
+        <h2 className="text-base font-semibold">Change history</h2>
+        <CollectionChangeEntries collection={props.collection} />
+      </Container>
 
-    this.importDialogToggle = this.importDialogToggle.bind(this);
-    this.state = {
-      tab: 0,
-      importDialogOpen: false,
-    };
-  }
-
-  public render() {
-    const { collection, metadata } = this.props.collection;
-    const isAdmin = collection.accessLevel === Etebase.CollectionAccessLevel.Admin;
-
-    return (
-      <React.Fragment>
-        <AppBarOverride title={metadata.name!}>
-          {isAdmin && (
-            <>
-              <IconButton
-                component={Link}
-                title="Edit"
-                {...{ to: routeResolver.getRoute("collections._id.edit", { colUid: collection.uid }) }}
-              >
-                <IconEdit />
-              </IconButton>
-              <IconButton
-                component={Link}
-                title="Members"
-                {...{ to: routeResolver.getRoute("collections._id.members", { colUid: collection.uid }) }}
-              >
-                <IconMembers />
-              </IconButton>
-            </>
-          )}
-          <IconButton title="Import" onClick={this.importDialogToggle}>
-            <IconImport />
-          </IconButton>
-        </AppBarOverride>
-        <Container>
-          <CollectionChangeEntries collection={this.props.collection} />
-        </Container>
-
-        <ImportDialog
-          key={this.state.importDialogOpen.toString()}
-          collection={this.props.collection}
-          open={this.state.importDialogOpen}
-          onClose={this.importDialogToggle}
-        />
-      </React.Fragment>
-    );
-  }
-
-  private importDialogToggle() {
-    this.setState((state: any) => ({ importDialogOpen: !state.importDialogOpen }));
-  }
+      {importDialogOpen && (
+        <ImportDialog collection={props.collection} open onClose={() => setImportDialogOpen(false)} />
+      )}
+    </>
+  );
 }
-
-export default Collection;

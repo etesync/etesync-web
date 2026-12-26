@@ -3,9 +3,13 @@
 
 import * as React from "react";
 import * as Etebase from "etebase";
-import Button from "@material-ui/core/Button";
-import TextField from "@material-ui/core/TextField";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+import AppBarOverride from "./widgets/AppBarOverride";
 import Container from "./widgets/Container";
 import { useSelector } from "react-redux";
 import type { StoreState } from "./store";
@@ -27,29 +31,29 @@ export default function Debug() {
   }
 
   return (
-    <Container>
-      <div>
-        <TextField
-          style={{ width: "100%" }}
-          type="text"
-          label="Collection UID"
+    <Container className="max-w-3xl">
+      <AppBarOverride title="Debug" />
+      <div className="grid gap-2">
+        <Label htmlFor="debug-collection-uid">Collection UID</Label>
+        <Input
+          id="debug-collection-uid"
+          className="font-mono"
           value={stateCollectionUid}
           onChange={handleInputChange(setCollectionUid)}
         />
       </div>
-      <div>
-        <TextField
-          style={{ width: "100%" }}
-          type="text"
-          multiline
-          label="Item UIDs"
+      <div className="grid gap-2">
+        <Label htmlFor="debug-item-uids">Item UIDs</Label>
+        <Textarea
+          id="debug-item-uids"
+          className="font-mono"
           value={itemsUids}
           onChange={handleInputChange(setEntriesUids)}
         />
+        <p className="text-sm text-muted-foreground">One UID per line, or "all" for every item.</p>
       </div>
       <Button
-        variant="contained"
-        color="secondary"
+        className="w-fit"
         onClick={async () => {
           const colUid = stateCollectionUid.trim();
           const cachedCollection = cacheCollections.get(colUid);
@@ -83,9 +87,11 @@ export default function Debug() {
       >
         Decrypt
       </Button>
-      <div>
-        <p>Result:</p>
-        <pre>{result}</pre>
+      <div className="grid gap-2">
+        <h2 className="text-sm font-medium">Result</h2>
+        <pre className="max-h-[60dvh] min-h-24 overflow-auto rounded-lg border bg-muted p-3 font-mono text-xs">
+          {result}
+        </pre>
       </div>
     </Container>
   );

@@ -5,11 +5,12 @@ import * as React from "react";
 
 import * as Etebase from "etebase";
 
-import { List, ListItem } from "../widgets/List";
+import { UserPlusIcon } from "lucide-react";
 
-import IconMemberAdd from "@material-ui/icons/PersonAdd";
-import VisibilityIcon from "@material-ui/icons/Visibility";
-import AdminIcon from "@material-ui/icons/SupervisedUserCircle";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { List, ListItem } from "../widgets/List";
 
 import AppBarOverride from "../widgets/AppBarOverride";
 import Container from "../widgets/Container";
@@ -21,7 +22,6 @@ import { getCollectionManager } from "../etebase-helpers";
 import type { CachedCollection } from "../Pim/helpers";
 
 import CollectionMemberAddDialog from "./CollectionMemberAddDialog";
-import Alert from "@material-ui/lab/Alert";
 import { pushMessage } from "../store/actions";
 import { useDispatch } from "react-redux";
 
@@ -84,44 +84,54 @@ export default function CollectionMembers(props: PropsType) {
     dispatch(pushMessage({ message: "Invitation sent", severity: "success" }));
   }
 
+  function accessLevelBadge(member: Etebase.CollectionMember) {
+    switch (member.accessLevel) {
+      case Etebase.CollectionAccessLevel.Admin:
+        return <Badge>Admin</Badge>;
+      case Etebase.CollectionAccessLevel.ReadOnly:
+        return <Badge variant="secondary">Read only</Badge>;
+      default:
+        return <Badge variant="outline">Read-write</Badge>;
+    }
+  }
+
   return (
     <>
       <AppBarOverride title={`${metadata.name} - Members`} />
-      <Container style={{ maxWidth: "30rem" }}>
-        {error && <Alert color="error">{error.toString()}</Alert>}
+      <Container className="max-w-xl">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">Members</h2>
+            <p className="text-sm text-muted-foreground">People who have access to this collection.</p>
+          </div>
+          <Button onClick={() => setAddMemberOpen(true)}>
+            <UserPlusIcon />
+            Invite user
+          </Button>
+        </div>
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error.toString()}</AlertDescription>
+          </Alert>
+        )}
         {members ? (
-          <List>
-            <ListItem rightIcon={<IconMemberAdd />} onClick={() => setAddMemberOpen(true)}>
-              Invite user
-            </ListItem>
+          <List className="divide-y overflow-hidden rounded-lg border py-0">
             {members.length > 0 ? (
-              members.map((member) => {
-                let rightIcon: React.ReactElement | undefined;
-                if (member.accessLevel === Etebase.CollectionAccessLevel.ReadOnly) {
-                  rightIcon = (
-                    <div title="Read Only">
-                      <VisibilityIcon />
-                    </div>
-                  );
-                } else if (member.accessLevel === Etebase.CollectionAccessLevel.Admin) {
-                  rightIcon = (
-                    <div title="Admin">
-                      <AdminIcon />
-                    </div>
-                  );
-                }
-                return (
-                  <ListItem key={member.username} onClick={() => setRevokeUser(member)} rightIcon={rightIcon}>
-                    {member.username}
-                  </ListItem>
-                );
-              })
+              members.map((member) => (
+                <ListItem
+                  key={member.username}
+                  onClick={() => setRevokeUser(member)}
+                  secondaryAction={<span className="pointer-events-none">{accessLevelBadge(member)}</span>}
+                >
+                  {member.username}
+                </ListItem>
+              ))
             ) : (
               <ListItem>No members</ListItem>
             )}
           </List>
         ) : (
-          <LoadingIndicator />
+          <LoadingIndicator className="mx-auto" />
         )}
       </Container>
       <ConfirmationDialog
@@ -134,12 +144,13 @@ export default function CollectionMembers(props: PropsType) {
         {revokeUserIsAdmin ? (
           <p>Revoking admin access is not allowed.</p>
         ) : (
-          <p>
-            Would you like to revoke {revokeUser?.username}'s access?
-            <br />
-            Please be advised that a malicious user would potentially be able to retain access to encryption keys.
-            Please refer to the FAQ for more information.
-          </p>
+          <div className="grid gap-2">
+            <p>Would you like to revoke {revokeUser?.username}'s access?</p>
+            <p className="text-muted-foreground">
+              Please be advised that a malicious user would potentially be able to retain access to encryption keys.
+              Please refer to the FAQ for more information.
+            </p>
+          </div>
         )}
       </ConfirmationDialog>
 

@@ -2,16 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import Button from "@material-ui/core/Button";
-import TextField from "@material-ui/core/TextField";
-import Select from "@material-ui/core/Select";
-import MenuItem from "@material-ui/core/MenuItem";
-import FormControl from "@material-ui/core/FormControl";
-import InputLabel from "@material-ui/core/InputLabel";
-import IconDelete from "@material-ui/icons/Delete";
-import IconCancel from "@material-ui/icons/Clear";
-import IconSave from "@material-ui/icons/Save";
-import * as colors from "@material-ui/core/colors";
+import { SaveIcon, Trash2Icon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import AppBarOverride from "../widgets/AppBarOverride";
 import Container from "../widgets/Container";
@@ -24,6 +20,7 @@ import { defaultColor } from "../Pim/helpers";
 import type { CachedCollection } from "../Pim/helpers";
 import { useCredentials } from "../credentials";
 import { getCollectionManager } from "../etebase-helpers";
+import { collectionSupportsColor, collectionTypeNames } from "./CollectionList";
 
 interface PropsType {
   collection?: CachedCollection;
@@ -62,7 +59,7 @@ export default function CollectionEdit(props: PropsType) {
   }, [props.collection]);
 
   if (info === undefined) {
-    return <React.Fragment />;
+    return null;
   }
 
   async function onSubmit(e: React.FormEvent<any>) {
@@ -106,121 +103,95 @@ export default function CollectionEdit(props: PropsType) {
     onSave(collection);
   }
 
-  function onDeleteRequest() {
-    setShowDeleteDialog(true);
-  }
-
   const { collection, onDelete, onCancel } = props;
-  const item = collection?.metadata;
-
-  const pageTitle = item !== undefined ? item.name! : "New Collection";
-
-  const styles = {
-    fullWidth: {
-      width: "100%",
-    },
-    submit: {
-      marginTop: 40,
-      marginBottom: 20,
-      textAlign: "right" as any,
-    },
-  };
-
-  const colTypes: Record<string, string> = {
-    "etebase.vcard": "Address Book",
-    "etebase.vevent": "Calendar",
-    "etebase.vtodo": "Task List",
-  };
-  let collectionColorBox: React.ReactNode;
-  switch (colType) {
-    case "etebase.vevent":
-    case "etebase.vtodo":
-      collectionColorBox = (
-        <ColorPicker
-          defaultColor={defaultColor}
-          color={selectedColor}
-          onChange={(color: string) => setSelectedColor(color)}
-          error={errors.color}
-        />
-      );
-      break;
-  }
+  const pageTitle = collection !== undefined ? collection.metadata.name! : "New Collection";
 
   return (
     <>
       <AppBarOverride title={pageTitle} />
-      <Container style={{ maxWidth: "30rem" }}>
-        <form onSubmit={onSubmit}>
-          <FormControl disabled={props.collection !== undefined} style={styles.fullWidth}>
-            <InputLabel id="collection-type-label">Collection type</InputLabel>
-            <Select
-              labelId="collection-type-label"
-              name="type"
-              required
-              value={colType}
-              onChange={(event: React.ChangeEvent<{ value: string }>) => setColType(event.target.value)}
-            >
-              {Object.keys(colTypes).map((x) => (
-                <MenuItem key={x} value={x}>
-                  {colTypes[x]}
-                </MenuItem>
-              ))}
+      <Container className="max-w-xl">
+        <form className="flex flex-col gap-5" onSubmit={onSubmit} noValidate>
+          <div className="grid gap-2">
+            <Label htmlFor="collection-type">Collection type</Label>
+            <Select value={colType} onValueChange={setColType} disabled={collection !== undefined}>
+              <SelectTrigger id="collection-type" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.keys(collectionTypeNames).map((x) => (
+                  <SelectItem key={x} value={x}>
+                    {collectionTypeNames[x]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
-          </FormControl>
-          <TextField
-            id="collection-name"
-            name="name"
-            required
-            label="Name of this collection"
-            value={info.name}
-            onChange={(event: React.ChangeEvent<{ value: string }>) => setInfo({ ...info, name: event.target.value })}
-            style={styles.fullWidth}
-            margin="normal"
-            error={!!errors.name}
-            helperText={errors.name}
-          />
-          <TextField
-            id="collection-description"
-            name="description"
-            label="Description (optional)"
-            value={info.description}
-            onChange={(event: React.ChangeEvent<{ value: string }>) =>
-              setInfo({ ...info, description: event.target.value })
-            }
-            style={styles.fullWidth}
-            margin="normal"
-          />
-          {collectionColorBox}
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="collection-name">Name of this collection</Label>
+            <Input
+              id="collection-name"
+              name="name"
+              value={info.name}
+              aria-invalid={!!errors.name || undefined}
+              aria-describedby={errors.name ? "collection-name-error" : undefined}
+              onChange={(event) => setInfo({ ...info, name: event.target.value })}
+            />
+            {errors.name && (
+              <p id="collection-name-error" className="text-sm text-destructive">
+                {errors.name}
+              </p>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="collection-description">Description (optional)</Label>
+            <Input
+              id="collection-description"
+              name="description"
+              value={info.description}
+              onChange={(event) => setInfo({ ...info, description: event.target.value })}
+            />
+          </div>
+          {collectionSupportsColor(colType) && (
+            <ColorPicker
+              defaultColor={defaultColor}
+              color={selectedColor}
+              onChange={(color: string) => setSelectedColor(color)}
+              error={errors.color}
+            />
+          )}
 
-          <div style={styles.submit}>
-            <Button variant="contained" onClick={onCancel}>
-              <IconCancel style={{ marginRight: 8 }} />
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={onCancel}>
               Cancel
             </Button>
-
-            {props.collection && (
-              <Button
-                variant="contained"
-                style={{ marginLeft: 15, backgroundColor: colors.red[500], color: "white" }}
-                onClick={onDeleteRequest}
-              >
-                <IconDelete style={{ marginRight: 8 }} />
-                Delete
-              </Button>
-            )}
-
-            <Button type="submit" variant="contained" color="secondary" style={{ marginLeft: 15 }}>
-              <IconSave style={{ marginRight: 8 }} />
+            <Button type="submit">
+              <SaveIcon />
               Save
             </Button>
           </div>
         </form>
+
+        {collection && (
+          <section className="mt-4 flex flex-col gap-3 rounded-lg border border-destructive/40 p-4 sm:flex-row sm:items-center">
+            <div className="flex-1">
+              <h2 className="font-semibold text-destructive">Danger zone</h2>
+              <p className="text-sm text-muted-foreground">
+                Deleting this collection permanently removes it and all of its entries.
+              </p>
+            </div>
+            <Button type="button" variant="destructive" onClick={() => setShowDeleteDialog(true)}>
+              <Trash2Icon />
+              Delete collection
+            </Button>
+          </section>
+        )}
       </Container>
       <ConfirmationDialog
-        title="Delete Confirmation"
+        title="Delete collection"
         labelOk="Delete"
+        destructive
         open={showDeleteDialog}
-        onOk={() => onDelete(props.collection?.collection!)}
+        onOk={() => onDelete(collection!.collection)}
         onCancel={() => setShowDeleteDialog(false)}
       >
         Are you sure you would like to delete this collection?

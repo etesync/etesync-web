@@ -4,6 +4,9 @@
 import * as React from "react";
 
 import { IntegrityError } from "etebase";
+import { CircleAlertIcon } from "lucide-react";
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import PrettyError from "../widgets/PrettyError";
 
 interface PropsType {
@@ -26,30 +29,30 @@ class ErrorBoundary extends React.Component<PropsType> {
 
   public render() {
     const { error } = this.state;
-    if (error) {
-      if (error instanceof IntegrityError) {
-        return (
-          <div>
-            <h2>Integrity Error</h2>
-            <p>
-              Please log out from the menu, refresh the page and try again, and if the problem persists, contact
-              support.
-            </p>
-            <pre>{error.message}</pre>
-          </div>
-        );
-      }
+    if (!error) {
+      return this.props.children;
     }
 
-    if (error) {
-      return (
-        <div>
-          <h2>Something went wrong!</h2>
-          <PrettyError error={this.state.error} />
-        </div>
-      );
-    }
-    return this.props.children;
+    const integrityError = error instanceof IntegrityError;
+    return (
+      <div className="mx-auto grid w-full max-w-3xl gap-4 p-4 sm:py-8">
+        <Alert variant="destructive">
+          <CircleAlertIcon />
+          <AlertTitle>{integrityError ? "Integrity Error" : "Something went wrong!"}</AlertTitle>
+          {integrityError && (
+            <AlertDescription>
+              Please log out from the menu, refresh the page and try again, and if the problem persists, contact
+              support.
+            </AlertDescription>
+          )}
+        </Alert>
+        {integrityError ? (
+          <pre className="overflow-auto rounded-lg bg-muted p-3 font-mono text-xs">{error.message}</pre>
+        ) : (
+          <PrettyError error={error} />
+        )}
+      </div>
+    );
   }
 }
 

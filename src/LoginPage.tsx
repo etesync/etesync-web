@@ -5,7 +5,6 @@ import * as React from "react";
 
 import { useDispatch } from "react-redux";
 
-import Container from "./widgets/Container";
 import ExternalLink from "./widgets/ExternalLink";
 import LoginForm from "./components/LoginForm";
 
@@ -15,6 +14,7 @@ import * as Etebase from "etebase";
 
 import * as C from "./constants";
 
+import logo from "./images/logo.svg";
 import SignedPagesBadge from "./images/signed-pages-badge.svg";
 import { useCredentials } from "./credentials";
 import LoadingIndicator from "./widgets/LoadingIndicator";
@@ -22,6 +22,33 @@ import { startTask } from "./helpers";
 import { Redirect, useLocation } from "react-router";
 import { routeResolver } from "./App";
 import { Link } from "react-router-dom";
+
+export function AuthLayout(props: {
+  title: string;
+  subtitle: React.ReactNode;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center px-4 py-8 sm:py-12">
+      <div className="flex w-full max-w-md flex-col gap-6">
+        <div className="flex flex-col gap-6 rounded-xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <img alt="EteSync logo" src={logo} className="size-14" />
+            <div className="grid gap-1">
+              <h1 className="text-2xl font-semibold">{props.title}</h1>
+              <p className="text-sm text-muted-foreground">{props.subtitle}</p>
+            </div>
+          </div>
+          {props.children}
+        </div>
+        {props.footer}
+      </div>
+    </div>
+  );
+}
+
+export const authLinkClass = "font-medium text-link hover:underline";
 
 export default function LoginPage() {
   const credentials = useCredentials();
@@ -55,48 +82,42 @@ export default function LoginPage() {
   }
 
   if (credentials === undefined) {
-    return <LoadingIndicator />;
-  } else {
-    const style = {
-      isSafe: {
-        textDecoration: "none",
-        display: "block",
-      },
-      divider: {
-        margin: "30px 0",
-        color: "#00000025",
-      },
-    };
+    return <LoadingIndicator className="mx-auto mt-10" />;
+  }
 
-    return (
-      <Container style={{ maxWidth: "30rem" }}>
-        <h2 style={{ marginBottom: "0.1em" }}>Log In</h2>
-        <div style={{ fontSize: "90%" }}>
-          or <Link to={routeResolver.getRoute("signup")}>create an account</Link>
-        </div>
-        <LoginForm onSubmit={onFormSubmit} loading={loading} error={fetchError} />
-        <hr style={style.divider} />
-        <ExternalLink style={style.isSafe} href="https://www.etesync.com/faq/#signed-pages">
-          <img alt="SignedPgaes badge" src={SignedPagesBadge} />
-        </ExternalLink>
-        <ul>
-          <li>
-            <ExternalLink style={style.isSafe} href={C.homePage}>
+  const footerLinkClass = "text-muted-foreground hover:text-foreground hover:underline";
+
+  return (
+    <AuthLayout
+      title="Log in to EteSync"
+      subtitle={
+        <>
+          Don't have an account?{" "}
+          <Link to={routeResolver.getRoute("signup")} className={authLinkClass}>
+            Create an account
+          </Link>
+        </>
+      }
+      footer={
+        <div className="flex flex-col items-center gap-4 text-sm">
+          <ExternalLink href="https://www.etesync.com/faq/#signed-pages">
+            <img alt="SignedPages badge" src={SignedPagesBadge} />
+          </ExternalLink>
+          <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+            <ExternalLink className={footerLinkClass} href={C.homePage}>
               The EteSync Website
             </ExternalLink>
-          </li>
-          <li>
-            <ExternalLink style={style.isSafe} href={`${C.faq}#web-client`}>
+            <ExternalLink className={footerLinkClass} href={`${C.faq}#web-client`}>
               Is the web client safe to use?
             </ExternalLink>
-          </li>
-          <li>
-            <ExternalLink style={style.isSafe} href={C.sourceCode}>
+            <ExternalLink className={footerLinkClass} href={C.sourceCode}>
               Source code
             </ExternalLink>
-          </li>
-        </ul>
-      </Container>
-    );
-  }
+          </nav>
+        </div>
+      }
+    >
+      <LoginForm onSubmit={onFormSubmit} loading={loading} error={fetchError} />
+    </AuthLayout>
+  );
 }

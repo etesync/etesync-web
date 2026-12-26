@@ -2,18 +2,87 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import Button from "@material-ui/core/Button";
-import TextField from "@material-ui/core/TextField";
-import FormGroup from "@material-ui/core/FormGroup";
-import FormControlLabel from "@material-ui/core/FormControlLabel";
-import Switch from "@material-ui/core/Switch";
+import { CircleAlertIcon } from "lucide-react";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 
 import ExternalLink from "../widgets/ExternalLink";
 import PasswordField from "../widgets/PasswordField";
 
 import * as C from "../constants";
 import LoadingIndicator from "../widgets/LoadingIndicator";
-import Alert from "@material-ui/lab/Alert";
+
+type TextFieldProps = React.ComponentProps<"input"> & {
+  id: string;
+  label: string;
+  error?: string;
+};
+
+export function TextField({ id, label, error, ...props }: TextFieldProps) {
+  const errorId = `${id}-error`;
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} aria-invalid={!!error || undefined} aria-describedby={error ? errorId : undefined} {...props} />
+      {error && (
+        <p id={errorId} className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function AdvancedSettings(props: {
+  id: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  server: string;
+  onServerChange: (server: string) => void;
+  error?: string;
+}) {
+  return (
+    <div className="grid gap-3 rounded-lg border p-3">
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor={`${props.id}-advanced`}>Advanced settings</Label>
+        <Switch id={`${props.id}-advanced`} checked={props.open} onCheckedChange={props.onOpenChange} />
+      </div>
+      {props.open && (
+        <TextField
+          id={`${props.id}-server`}
+          type="url"
+          label="Server URL"
+          placeholder="https://"
+          error={props.error}
+          value={props.server}
+          onChange={(e) => props.onServerChange(e.target.value)}
+        />
+      )}
+    </div>
+  );
+}
+
+export function DerivingIndicator() {
+  return (
+    <div className="flex flex-col items-center gap-3 py-8 text-center">
+      <LoadingIndicator />
+      <p className="text-sm text-muted-foreground">Deriving encryption data...</p>
+    </div>
+  );
+}
+
+export function ErrorAlert(props: { children: React.ReactNode }) {
+  return (
+    <Alert variant="destructive">
+      <CircleAlertIcon />
+      <AlertDescription>{props.children}</AlertDescription>
+    </Alert>
+  );
+}
 
 interface FormErrors {
   errorEmail?: string;
@@ -64,101 +133,49 @@ export default function LoginForm(props: PropsType) {
     props.onSubmit(username, password, showAdvanced ? server : undefined);
   }
 
-  const styles = {
-    form: {},
-    forgotPassword: {
-      paddingTop: 20,
-    },
-    infoAlert: {
-      marginTop: 20,
-    },
-    textField: {
-      marginTop: 20,
-      width: "18em",
-    },
-    submit: {
-      marginTop: 40,
-      textAlign: "right" as any,
-    },
-  };
-
-  function handleInputChange(func: (value: string) => void) {
-    return (event: React.ChangeEvent<any>) => {
-      func(event.target.value);
-    };
-  }
-
-  let advancedSettings = null;
-  if (showAdvanced) {
-    advancedSettings = (
-      <React.Fragment>
-        <TextField
-          type="url"
-          style={styles.textField}
-          error={!!errors.errorServer}
-          helperText={errors.errorServer}
-          label="Server"
-          value={server}
-          onChange={handleInputChange(setServer)}
-        />
-        <br />
-      </React.Fragment>
-    );
-  }
-
   if (props.loading) {
-    return (
-      <div style={{ textAlign: "center" }}>
-        <LoadingIndicator />
-        <p>Deriving encryption data...</p>
-      </div>
-    );
+    return <DerivingIndicator />;
   }
 
   return (
-    <form style={styles.form} onSubmit={generateEncryption}>
+    <form className="grid gap-4" onSubmit={generateEncryption} noValidate>
       <TextField
         id="username"
         type="text"
-        style={styles.textField}
-        error={!!errors.errorEmail}
-        helperText={errors.errorEmail}
         label="Username"
+        autoComplete="username"
+        error={errors.errorEmail}
         value={username}
-        onChange={handleInputChange(setUsername)}
+        onChange={(e) => setUsername(e.target.value)}
       />
-      <br />
-      <PasswordField
-        style={styles.textField}
-        error={!!errors.errorPassword}
-        helperText={errors.errorPassword}
-        label="Password"
-        name="password"
-        value={password}
-        onChange={handleInputChange(setPassword)}
-      />
-      <div style={styles.forgotPassword}>
-        <ExternalLink href={C.forgotPassword}>Forgot password?</ExternalLink>
-      </div>
-      <FormGroup>
-        <FormControlLabel
-          control={<Switch color="primary" checked={showAdvanced} onChange={() => setShowAdvanced(!showAdvanced)} />}
-          label="Advanced settings"
+      <div className="grid gap-2">
+        <PasswordField
+          error={!!errors.errorPassword}
+          helperText={errors.errorPassword}
+          label="Password"
+          name="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
         />
-      </FormGroup>
-      {advancedSettings}
-
-      {props.error && (
-        <Alert severity="error" style={styles.infoAlert}>
-          {props.error.message}
-        </Alert>
-      )}
-
-      <div style={styles.submit}>
-        <Button variant="contained" type="submit" color="secondary" disabled={props.loading}>
-          {props.loading ? "Loading…" : "Log In"}
-        </Button>
+        <ExternalLink href={C.forgotPassword} className="w-fit text-sm text-link hover:underline">
+          Forgot password?
+        </ExternalLink>
       </div>
+      <AdvancedSettings
+        id="login"
+        open={showAdvanced}
+        onOpenChange={setShowAdvanced}
+        server={server}
+        onServerChange={setServer}
+        error={errors.errorServer}
+      />
+
+      {props.error && <ErrorAlert>{props.error.message}</ErrorAlert>}
+
+      <Button type="submit" className="w-full" disabled={props.loading}>
+        Log In
+      </Button>
     </form>
   );
 }

@@ -5,11 +5,8 @@ import * as React from "react";
 
 import * as Etebase from "etebase";
 
-import Dialog from "@material-ui/core/Dialog";
-import DialogTitle from "@material-ui/core/DialogTitle";
-import DialogContent from "@material-ui/core/DialogContent";
-import DialogActions from "@material-ui/core/DialogActions";
-import Button from "@material-ui/core/Button";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 import { useCredentials } from "../credentials";
 import LoadingIndicator from "../widgets/LoadingIndicator";
@@ -73,29 +70,36 @@ export default function ItemChangeHistory(props: PropsType) {
   }
 
   if (!entries) {
-    return <LoadingIndicator />;
+    return <LoadingIndicator className="mx-auto" />;
   }
 
   return (
-    <div style={{ height: "calc(100vh - 300px)" }}>
-      <Dialog open={dialog !== undefined} onClose={() => setDialog(undefined)}>
-        <DialogTitle>Raw Content</DialogTitle>
-        <DialogContent>
-          <div>
-            Revision UID: <pre className="d-inline-block">{dialog?.item.etag}</pre>
+    <>
+      <Dialog open={dialog !== undefined} onOpenChange={(open) => !open && setDialog(undefined)}>
+        <DialogContent showCloseButton={false} aria-describedby={undefined} className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Raw Content</DialogTitle>
+          </DialogHeader>
+          <div className="grid min-w-0 gap-3 text-sm">
+            <div className="grid gap-1">
+              <span className="font-medium">Revision UID</span>
+              <code className="rounded bg-muted px-2 py-1 font-mono text-xs break-all">{dialog?.item.etag}</code>
+            </div>
+            <div className="grid min-w-0 gap-1">
+              <span className="font-medium">Content</span>
+              <pre className="max-h-[50dvh] overflow-auto rounded bg-muted p-3 font-mono text-xs">
+                {dialog?.content}
+              </pre>
+            </div>
           </div>
-          <div>
-            Content:
-            <pre>{dialog?.content}</pre>
-          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog(undefined)}>
+              Close
+            </Button>
+          </DialogFooter>
         </DialogContent>
-        <DialogActions>
-          <Button color="primary" onClick={() => setDialog(undefined)}>
-            Close
-          </Button>
-        </DialogActions>
       </Dialog>
       <GenericChangeHistory items={entries} onItemClick={setDialog} />
-    </div>
+    </>
   );
 }

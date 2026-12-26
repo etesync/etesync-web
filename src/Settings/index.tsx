@@ -5,10 +5,11 @@ import * as React from "react";
 import * as Etebase from "etebase";
 import { useSelector, useDispatch } from "react-redux";
 
-import Select from "@material-ui/core/Select";
-import MenuItem from "@material-ui/core/MenuItem";
-import FormControl from "@material-ui/core/FormControl";
-import InputLabel from "@material-ui/core/InputLabel";
+import { ExternalLinkIcon, KeyRoundIcon, TriangleAlertIcon } from "lucide-react";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import type { StoreState } from "../store";
 import { setSettings, login, pushMessage } from "../store/actions";
@@ -17,10 +18,8 @@ import Container from "../widgets/Container";
 import AppBarOverride from "../widgets/AppBarOverride";
 import PrettyFingerprint from "../widgets/PrettyFingerprint";
 import { useCredentials } from "../credentials";
-import { Button } from "@material-ui/core";
 import ConfirmationDialog from "../widgets/ConfirmationDialog";
 import PasswordField from "../widgets/PasswordField";
-import Alert from "@material-ui/lab/Alert";
 import { PASSWORD_MIN_LENGTH, startTask, enforcePasswordRules } from "../helpers";
 
 function SecurityFingerprint() {
@@ -28,12 +27,7 @@ function SecurityFingerprint() {
   const inviteMgr = etebase.getInvitationManager();
   const publicKey = inviteMgr.pubkey;
 
-  return (
-    <>
-      <p>Your security fingerprint is:</p>
-      <PrettyFingerprint publicKey={publicKey} />
-    </>
-  );
+  return <PrettyFingerprint publicKey={publicKey} />;
 }
 
 interface ChangePasswordFormErrors {
@@ -50,16 +44,6 @@ function ChangePassword() {
   const [oldPassword, setOldPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
   const [errors, setErrors] = React.useState<ChangePasswordFormErrors>({});
-
-  const styles = {
-    infoAlert: {
-      marginTop: 20,
-    },
-    textField: {
-      marginTop: 20,
-      width: "18em",
-    },
-  };
 
   function handleInputChange(func: (value: string) => void) {
     return (event: React.ChangeEvent<any>) => {
@@ -119,8 +103,8 @@ function ChangePassword() {
 
   return (
     <>
-      <p>Change your password by clicking here;</p>
-      <Button color="secondary" variant="contained" onClick={() => setShowDialog(true)}>
+      <Button variant="outline" onClick={() => setShowDialog(true)}>
+        <KeyRoundIcon />
         Change Password
       </Button>
       <ConfirmationDialog
@@ -130,36 +114,66 @@ function ChangePassword() {
         onOk={onChangePassword}
         onCancel={() => setShowDialog(false)}
       >
-        <PasswordField
-          style={styles.textField}
-          error={!!errors.oldPassword}
-          helperText={errors.oldPassword}
-          label="Current Password"
-          value={oldPassword}
-          onChange={handleInputChange(setOldPassword)}
-        />
-        <PasswordField
-          style={styles.textField}
-          error={!!errors.newPassword}
-          helperText={errors.newPassword}
-          label="New Password"
-          inputProps={{
-            minLength: PASSWORD_MIN_LENGTH,
-          }}
-          value={newPassword}
-          onChange={handleInputChange(setNewPassword)}
-        />
-        {errors.general && (
-          <Alert severity="error" style={styles.infoAlert}>
-            {errors.general}
-          </Alert>
-        )}
+        <div className="grid gap-4">
+          <PasswordField
+            error={!!errors.oldPassword}
+            helperText={errors.oldPassword}
+            label="Current Password"
+            autoComplete="current-password"
+            value={oldPassword}
+            onChange={handleInputChange(setOldPassword)}
+          />
+          <PasswordField
+            error={!!errors.newPassword}
+            helperText={errors.newPassword}
+            label="New Password"
+            autoComplete="new-password"
+            inputProps={{
+              minLength: PASSWORD_MIN_LENGTH,
+            }}
+            value={newPassword}
+            onChange={handleInputChange(setNewPassword)}
+          />
+          {errors.general && (
+            <Alert variant="destructive">
+              <AlertDescription>{errors.general}</AlertDescription>
+            </Alert>
+          )}
 
-        <Alert severity="warning" style={styles.infoAlert}>
-          Please make sure you remember your password, as it <em>can't</em> be recovered if lost!
-        </Alert>
+          <Alert>
+            <TriangleAlertIcon />
+            <AlertDescription>
+              <p>
+                Please make sure you remember your password, as it <em>can't</em> be recovered if lost!
+              </p>
+            </AlertDescription>
+          </Alert>
+        </div>
       </ConfirmationDialog>
     </>
+  );
+}
+
+function SettingsSection(props: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4">
+      <h2 className="text-lg font-semibold">{props.title}</h2>
+      <div className="flex flex-col divide-y rounded-lg border">{props.children}</div>
+    </section>
+  );
+}
+
+function SettingsRow(props: { title: string; titleId?: string; description?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="grid gap-1">
+        <h3 id={props.titleId} className="text-sm font-medium">
+          {props.title}
+        </h3>
+        {props.description && <p className="text-sm text-muted-foreground">{props.description}</p>}
+      </div>
+      <div className="shrink-0">{props.children}</div>
+    </div>
   );
 }
 
@@ -168,67 +182,88 @@ export default React.memo(function Settings() {
   const dispatch = useDispatch();
   const settings = useSelector((state: StoreState) => state.settings);
 
-  function handleChange(event: React.ChangeEvent<any>) {
-    const name = event.target.name;
-    const value = event.target.value;
-
+  function handleChange(name: string, value: string) {
     dispatch(setSettings({ ...settings, [name]: value }));
   }
 
   return (
     <>
       <AppBarOverride title="Settings" />
-      <Container>
-        {etebase && (
-          <>
-            <h1>Account</h1>
-            <h2>Security Fingerprint</h2>
-            <SecurityFingerprint />
+      <Container className="max-w-3xl">
+        <div className="flex flex-col gap-8">
+          {etebase && (
+            <SettingsSection title="Account">
+              <div className="grid gap-3 p-4">
+                <div className="grid gap-1">
+                  <h3 className="text-sm font-medium">Security Fingerprint</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Others can compare this with what they see when sharing with you.
+                  </p>
+                </div>
+                <SecurityFingerprint />
+              </div>
+              <SettingsRow
+                title="Account Dashboard"
+                description="Change your payment info, plan and other account settings"
+              >
+                <Button
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      const url = await etebase!.getDashboardUrl();
+                      window.open(url, "_blank", "noopener,noreferrer");
+                    } catch (e) {
+                      dispatch(pushMessage({ message: e.message, severity: "error" }));
+                    }
+                  }}
+                >
+                  <ExternalLinkIcon />
+                  Open Dashboard
+                </Button>
+              </SettingsRow>
+              <SettingsRow title="Password" description="Change the password you use to log in and encrypt your data">
+                <ChangePassword />
+              </SettingsRow>
+            </SettingsSection>
+          )}
 
-            <h2>Account Dashboard</h2>
-            <p>Change your payment info, plan and other account settings</p>
-            <Button
-              color="secondary"
-              variant="contained"
-              onClick={async () => {
-                try {
-                  const url = await etebase!.getDashboardUrl();
-                  window.open(url, "_blank", "noopener,noreferrer");
-                } catch (e) {
-                  dispatch(pushMessage({ message: e.message, severity: "error" }));
-                }
-              }}
+          <SettingsSection title="Look & Feel">
+            <SettingsRow
+              title="Locale"
+              titleId="settings-locale-label"
+              description="Controls how dates and times are formatted"
             >
-              Open Dashboard
-            </Button>
-
-            <h2>Password</h2>
-            <ChangePassword />
-          </>
-        )}
-
-        <h1>Look & Feel</h1>
-        <h2>Date & Time</h2>
-        <FormControl style={{ width: "15em" }}>
-          <InputLabel id="settings-locale-label">Locale</InputLabel>
-          <Select labelId="settings-locale-label" name="locale" value={settings.locale} onChange={handleChange}>
-            <MenuItem value="en-gb">English (United Kingdom)</MenuItem>
-            <MenuItem value="en-us">English (United States)</MenuItem>
-          </Select>
-        </FormControl>
-        <h2 id="settings-dark-mode-label">Dark mode</h2>
-        <FormControl style={{ width: "15em" }}>
-          <Select
-            labelId="settings-dark-mode-label"
-            name="darkModeUserSelection"
-            value={settings.darkModeUserSelection}
-            onChange={handleChange}
-          >
-            <MenuItem value="auto">Auto</MenuItem>
-            <MenuItem value="dark">Dark</MenuItem>
-            <MenuItem value="light">Light</MenuItem>
-          </Select>
-        </FormControl>
+              <Select value={settings.locale} onValueChange={(value) => handleChange("locale", value)}>
+                <SelectTrigger aria-labelledby="settings-locale-label" className="w-full sm:w-60">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="en-gb">English (United Kingdom)</SelectItem>
+                  <SelectItem value="en-us">English (United States)</SelectItem>
+                </SelectContent>
+              </Select>
+            </SettingsRow>
+            <SettingsRow
+              title="Dark mode"
+              titleId="settings-dark-mode-label"
+              description="Follow the system or pick a theme"
+            >
+              <Select
+                value={settings.darkModeUserSelection}
+                onValueChange={(value) => handleChange("darkModeUserSelection", value)}
+              >
+                <SelectTrigger aria-labelledby="settings-dark-mode-label" className="w-full sm:w-60">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Auto</SelectItem>
+                  <SelectItem value="dark">Dark</SelectItem>
+                  <SelectItem value="light">Light</SelectItem>
+                </SelectContent>
+              </Select>
+            </SettingsRow>
+          </SettingsSection>
+        </div>
       </Container>
     </>
   );
