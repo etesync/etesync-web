@@ -1,7 +1,7 @@
 import * as React from "react";
 import { CalendarClockIcon, InboxIcon, TagIcon } from "lucide-react";
 
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector } from "react-redux";
 
 import { cn } from "@/lib/utils";
 
@@ -9,6 +9,7 @@ import { setSettings } from "../store/actions";
 import type { StoreState } from "../store";
 
 import { type TaskType, setTaskTags } from "../pim-types";
+import { useAppDispatch } from "../store";
 
 interface ListItemPropsType {
   name: string | null;
@@ -19,7 +20,7 @@ interface ListItemPropsType {
 
 function SidebarListItem(props: ListItemPropsType) {
   const { name, icon, primaryText, amount } = props;
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
   const taskSettings = useSelector((state: StoreState) => state.settings.taskSettings);
   const selected = name === taskSettings.filterBy;
 

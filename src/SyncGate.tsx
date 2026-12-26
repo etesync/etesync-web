@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector } from "react-redux";
 import { Route, Switch, Redirect, useHistory } from "react-router";
 
 import moment from "moment";
@@ -28,11 +28,12 @@ import { performSync } from "./store/actions";
 import { useCredentials } from "./credentials";
 import PimNavigationTabs from "./Pim/NavigationTabs";
 import { PageNotFoundRoute } from "./PageNotFound";
+import { useAppDispatch } from "./store";
 
 export default function SyncGate() {
   const etebase = useCredentials();
   const settings = useSelector((state: StoreState) => state.settings);
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
   const [loading, setLoading] = React.useState(true);
   const [progress, setProgress] = React.useState<string>();
 

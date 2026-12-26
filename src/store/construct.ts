@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import localforage from "localforage";
-import { combineReducers } from "redux";
+import { combineReducers, type Reducer } from "redux";
 import { createMigrate, persistReducer, createTransform } from "redux-persist";
 import session from "redux-persist/lib/storage/session";
 
@@ -135,25 +135,23 @@ const cachePersistConfig = {
   transforms: [createTransform(cacheSerialize, cacheDeserialize)] as any,
 };
 
+const syncReducer = combineReducers({
+  collections: syncCollections,
+  general: syncGeneral,
+});
+
+const cacheReducer = combineReducers({
+  collections,
+  items,
+});
+
 const reducers = combineReducers({
   fetchCount,
   settings: persistReducer(settingsPersistConfig, settingsReducer),
   credentials: persistReducer(credentialsPersistConfig, credentials),
   encryptionKey: persistReducer(encryptionKeyPersistConfig, encryptionKeyReducer),
-  sync: persistReducer(
-    syncPersistConfig,
-    combineReducers({
-      collections: syncCollections,
-      general: syncGeneral,
-    })
-  ),
-  cache: persistReducer(
-    cachePersistConfig,
-    combineReducers({
-      collections,
-      items,
-    })
-  ),
+  sync: persistReducer(syncPersistConfig, syncReducer as unknown as Reducer<ReturnType<typeof syncReducer>>),
+  cache: persistReducer(cachePersistConfig, cacheReducer as unknown as Reducer<ReturnType<typeof cacheReducer>>),
   errors: errorsReducer,
   messages: messagesReducer,
 });

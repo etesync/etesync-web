@@ -3,8 +3,6 @@
 
 import * as React from "react";
 
-import { useDispatch } from "react-redux";
-
 import ExternalLink from "./widgets/ExternalLink";
 import LoginForm from "./components/LoginForm";
 
@@ -22,6 +20,7 @@ import { startTask } from "./helpers";
 import { Redirect, useLocation } from "react-router";
 import { routeResolver } from "./App";
 import { Link } from "react-router-dom";
+import { useAppDispatch } from "./store";
 
 export function AuthLayout(props: {
   title: string;
@@ -52,7 +51,7 @@ export const authLinkClass = "font-medium text-link hover:underline";
 
 export default function LoginPage() {
   const credentials = useCredentials();
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
   const location = useLocation();
   const [loading, setLoading] = React.useState(false);
   const [fetchError, setFetchError] = React.useState<Error>();

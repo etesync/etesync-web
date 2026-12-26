@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import { BrowserRouter } from "react-router-dom";
 import { CircleAlertIcon, MenuIcon, RefreshCwIcon } from "lucide-react";
 
@@ -22,6 +22,7 @@ import * as actions from "./store/actions";
 import { useCredentials } from "./credentials";
 import { SyncManager } from "./sync/SyncManager";
 import MainRouter from "./MainRouter";
+import { useAppDispatch } from "./store";
 
 export const routeResolver = new RouteResolver({
   home: "",
@@ -91,7 +92,7 @@ export const routeResolver = new RouteResolver({
 export default function App() {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [errorsDialog, setErrorsDialog] = React.useState(false);
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
   const etebase = useCredentials();
   const darkModeUserSelection = useSelector((state: store.StoreState) => state.settings.darkModeUserSelection);
   const fetchCount = useSelector((state: store.StoreState) => state.fetchCount);

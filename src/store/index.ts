@@ -1,9 +1,15 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { createStore, applyMiddleware } from "redux";
+import {
+  legacy_createStore as createStore,
+  applyMiddleware,
+  type Middleware,
+  type Reducer,
+  type UnknownAction,
+} from "redux";
 import { persistStore } from "redux-persist";
-import thunkMiddleware from "redux-thunk";
+import { thunk as thunkMiddleware } from "redux-thunk";
 import { createLogger } from "redux-logger";
 import type { ActionMeta } from "redux-actions";
 import { useDispatch } from "react-redux";
@@ -16,7 +22,7 @@ import reducers from "./construct";
 export * from "./reducers";
 export * from "./construct";
 
-const middleware = [thunkMiddleware, promiseMiddleware];
+const middleware: Middleware[] = [thunkMiddleware, promiseMiddleware];
 
 if (import.meta.env.DEV) {
   middleware.push(createLogger());
@@ -27,11 +33,18 @@ export function asyncDispatch<T, V>(action: ActionMeta<Promise<T> | T, V>): Prom
   return store.dispatch(action) as any;
 }
 
+export const useAppDispatch: () => (action: any) => any = useDispatch;
+
 export function useAsyncDispatch() {
   const dispatch = useDispatch();
   return ((action: any): any => dispatch(action) as any) as typeof asyncDispatch;
 }
 
-export const store = createStore(reducers, applyMiddleware(...middleware));
+const rootReducer = reducers as unknown as Reducer<ReturnType<typeof reducers>, UnknownAction>;
 
-export const persistor = persistStore(store, { manualPersist: true } as any);
+const typedStore = createStore(rootReducer, applyMiddleware(...middleware));
+
+// redux-actions' ActionMeta has no index signature, so redux 5 doesn't accept it as an UnknownAction.
+export const store: Omit<typeof typedStore, "dispatch"> & { dispatch: (action: any) => any } = typedStore;
+
+export const persistor = persistStore(typedStore, { manualPersist: true } as any);

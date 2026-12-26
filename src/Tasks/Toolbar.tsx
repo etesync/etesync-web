@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { ArrowDownUpIcon, CheckIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react";
 
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector } from "react-redux";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 
 import { setSettings } from "../store/actions";
 import type { StoreState } from "../store";
+import { useAppDispatch } from "../store";
 
 const sortOptions = [
   { name: "smart", label: "Smart" },
@@ -53,7 +54,7 @@ function OptionSwitch(props: { label: string; checked: boolean; onCheckedChange:
 export default function Toolbar(props: PropsType) {
   const { showCompleted, setShowCompleted, searchTerm, setSearchTerm, showHidden, setShowHidden } = props;
 
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
   const taskSettings = useSelector((state: StoreState) => state.settings.taskSettings);
   const { sortBy } = taskSettings;
 

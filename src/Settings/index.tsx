@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import * as Etebase from "etebase";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector } from "react-redux";
 
 import { ExternalLinkIcon, KeyRoundIcon, TriangleAlertIcon } from "lucide-react";
 
@@ -21,6 +21,7 @@ import { useCredentials } from "../credentials";
 import ConfirmationDialog from "../widgets/ConfirmationDialog";
 import PasswordField from "../widgets/PasswordField";
 import { PASSWORD_MIN_LENGTH, startTask, enforcePasswordRules } from "../helpers";
+import { useAppDispatch } from "../store";
 
 function SecurityFingerprint() {
   const etebase = useCredentials()!;
@@ -39,7 +40,7 @@ interface ChangePasswordFormErrors {
 
 function ChangePassword() {
   const etebase = useCredentials()!;
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
   const [showDialog, setShowDialog] = React.useState(false);
   const [oldPassword, setOldPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
@@ -179,7 +180,7 @@ function SettingsRow(props: { title: string; titleId?: string; description?: str
 
 export default React.memo(function Settings() {
   const etebase = useCredentials();
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
   const settings = useSelector((state: StoreState) => state.settings);
 
   function handleChange(name: string, value: string) {

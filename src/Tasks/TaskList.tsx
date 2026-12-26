@@ -5,7 +5,7 @@ import * as React from "react";
 
 import { type TaskType, type PimType, TaskStatusType } from "../pim-types";
 
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector } from "react-redux";
 
 import Fuse from "fuse.js";
 
@@ -18,6 +18,7 @@ import type { StoreState } from "../store";
 import { formatDate } from "../helpers";
 import type { CachedCollection } from "../Pim/helpers";
 import { pushMessage } from "../store/actions";
+import { useAppDispatch } from "../store";
 
 function sortCompleted(a: TaskType, b: TaskType) {
   return !!a.finished === !!b.finished ? 0 : a.finished ? 1 : -1;
@@ -100,7 +101,7 @@ export default function TaskList(props: PropsType) {
   const [searchTerm, setSearchTerm] = React.useState("");
   const settings = useSelector((state: StoreState) => state.settings.taskSettings);
   const { filterBy, sortBy } = settings;
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
 
   const { onItemClick } = props;
 

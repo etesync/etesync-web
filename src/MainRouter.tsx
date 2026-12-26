@@ -12,9 +12,10 @@ import LoginPage from "./LoginPage";
 import WizardPage from "./WizardPage";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector } from "react-redux";
 import type { StoreState } from "./store";
 import { popMessage } from "./store/actions";
+import { useAppDispatch } from "./store";
 
 export default function MainRouter() {
   return (
@@ -39,7 +40,7 @@ export default function MainRouter() {
 }
 
 function GlobalMessages() {
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
   const message = useSelector((state: StoreState) => state.messages.first(undefined));
 
   React.useEffect(() => {
