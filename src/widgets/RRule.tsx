@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type * as React from "react";
-import { TextField, Select, MenuItem, InputLabel, FormControl } from "@material-ui/core";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import DateTimePicker from "../widgets/DateTimePicker";
 import ICAL from "ical.js";
 
@@ -49,47 +52,12 @@ const disableComplex = true;
 const weekdays: WeekDay[] = Array.from(Array(7)).map((_, i) => i + 1);
 const months: Months[] = Array.from(Array(12)).map((_, i) => i + 1);
 
-const menuItemsEnds = [Ends.Forever, Ends.Until, Ends.After].map((key) => {
-  let displayhName;
-  switch (key) {
-    case Ends.Forever:
-      displayhName = "Forever";
-      break;
-    case Ends.Until:
-      displayhName = "Until";
-      break;
-    case Ends.After:
-      displayhName = "For";
-      break;
-  }
-
-  return (
-    <MenuItem key={key} value={key}>
-      {displayhName}
-    </MenuItem>
-  );
-});
-const menuItemsFrequency = ["YEARLY", "MONTHLY", "WEEKLY", "DAILY"].map((value) => {
-  return (
-    <MenuItem key={value} value={value}>
-      {value.toLowerCase()}
-    </MenuItem>
-  );
-});
-const menuItemMonths = months.map((month) => {
-  return (
-    <MenuItem key={month} value={month}>
-      {Months[month]}
-    </MenuItem>
-  );
-});
-const menuItemsWeekDays = weekdays.map((day) => {
-  return (
-    <MenuItem key={day} value={WeekDay[day].toUpperCase()}>
-      {WeekDay[day]}
-    </MenuItem>
-  );
-});
+const endsOptions = [
+  { value: Ends.Forever, label: "Forever" },
+  { value: Ends.Until, label: "Until" },
+  { value: Ends.After, label: "For" },
+];
+const frequencies = ["YEARLY", "MONTHLY", "WEEKLY", "DAILY"];
 
 function makeArray<T>(item: T) {
   if (item === undefined) {
@@ -110,11 +78,6 @@ function sanitizeByDay(item: string | string[] | undefined) {
     return value;
   });
 }
-
-const styles = {
-  multiSelect: { minWidth: 120, maxWidth: "100%" },
-  width: { width: 120 },
-};
 
 interface PropsType {
   onChange: (rrule: RRuleOptions) => void;
@@ -149,29 +112,35 @@ export default function RRule(props: PropsType) {
     }
   }
   return (
-    <div style={{ paddingLeft: "2em" }}>
-      <div style={{ display: "flex", alignItems: "center" }}>
+    <div className="flex flex-col gap-4 rounded-lg border bg-muted/40 p-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>Repeat</span>
         <Select
           value={options.freq}
-          inputProps={{ "aria-label": "Repeat frequency" }}
-          style={{ marginLeft: "0.5em" }}
-          onChange={(event: React.FormEvent<{ value: unknown }>) => {
-            const freq = (event.target as HTMLSelectElement).value as RRuleOptions["freq"];
-            updateRule({ freq: freq }, true);
-          }}
+          onValueChange={(value) => updateRule({ freq: value as RRuleOptions["freq"] }, true)}
         >
-          {menuItemsFrequency}
+          <SelectTrigger aria-label="Repeat frequency" className="w-32 bg-background">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {frequencies.map((value) => (
+              <SelectItem key={value} value={value}>
+                {value.toLowerCase()}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
-        <span style={{ marginLeft: "0.5em" }}>every</span>
-        <TextField
-          style={{ marginLeft: "0.5em", width: "2.2em" }}
+        <span>every</span>
+        <Input
           type="number"
-          inputProps={{ min: 1, max: 99, "aria-label": "Repeat interval" }}
+          className="w-20 bg-background"
+          min={1}
+          max={99}
+          aria-label="Repeat interval"
           value={options.interval ?? 1}
-          onChange={(event: React.FormEvent<{ value: unknown }>) => {
+          onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
             event.preventDefault();
-            const inputNode = event.currentTarget as HTMLInputElement;
+            const inputNode = event.currentTarget;
             if (inputNode.value === "") {
               updateRule({ interval: 1 });
             } else if (inputNode.valueAsNumber) {
@@ -181,30 +150,35 @@ export default function RRule(props: PropsType) {
         />
       </div>
       {options.freq && options.freq !== "DAILY" && (
-        <div>
-          <FormControl>
-            <InputLabel>Weekdays</InputLabel>
-            <Select
-              value={sanitizeByDay(options.byday)}
-              multiple
-              style={styles.multiSelect}
-              onChange={(event: React.ChangeEvent<{ value: unknown }>) => {
-                const value = event.target.value as string[];
-                updateRule({ byday: value });
-              }}
-            >
-              {menuItemsWeekDays}
-            </Select>
-          </FormControl>
+        <div className="grid gap-2">
+          <span className="text-sm font-medium">Weekdays</span>
+          <ToggleGroup
+            type="multiple"
+            variant="outline"
+            aria-label="Weekdays"
+            className="flex-wrap bg-background"
+            value={sanitizeByDay(options.byday)}
+            onValueChange={(value: string[]) => updateRule({ byday: value })}
+          >
+            {weekdays.map((day) => (
+              <ToggleGroupItem
+                key={day}
+                value={WeekDay[day].toUpperCase()}
+                className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+              >
+                {WeekDay[day]}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </div>
       )}
       {!disableComplex && (
-        <div style={{ display: "flex" }}>
+        <div className="flex gap-2">
           {options.freq === "MONTHLY" && (
             <Select
-              value={options.bysetpos ? MonthRepeat.Bysetpos : MonthRepeat.Bymonthday}
-              onChange={(event: React.FormEvent<{ value: unknown }>) => {
-                const value = Number((event.target as HTMLInputElement).value);
+              value={String(options.bysetpos ? MonthRepeat.Bysetpos : MonthRepeat.Bymonthday)}
+              onValueChange={(selected) => {
+                const value = Number(selected);
                 if (value === MonthRepeat.Bymonthday) {
                   updateRule({ bymonthday: [1], bysetpos: undefined, bymonth: [Months.Jan] });
                 } else if (value === MonthRepeat.Bysetpos) {
@@ -212,38 +186,48 @@ export default function RRule(props: PropsType) {
                 }
               }}
             >
-              <MenuItem value={MonthRepeat.Bymonthday}>On</MenuItem>
-              <MenuItem value={MonthRepeat.Bysetpos}>On the</MenuItem>
+              <SelectTrigger className="bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={String(MonthRepeat.Bymonthday)}>On</SelectItem>
+                <SelectItem value={String(MonthRepeat.Bysetpos)}>On the</SelectItem>
+              </SelectContent>
             </Select>
           )}
           {options.bysetpos && (
             <Select
-              value={(options.bysetpos as number[])[0]}
-              onChange={(event: React.FormEvent<{ value: unknown }>) => {
-                updateRule({ bysetpos: [Number((event.target as HTMLInputElement).value)] });
-              }}
+              value={String((options.bysetpos as number[])[0])}
+              onValueChange={(value) => updateRule({ bysetpos: [Number(value)] })}
             >
-              <MenuItem value={1}>First</MenuItem>
-              <MenuItem value={2}>Second</MenuItem>
-              <MenuItem value={3}>Third</MenuItem>
-              <MenuItem value={4}>Fourth</MenuItem>
-              <MenuItem value={-1}>Last</MenuItem>
+              <SelectTrigger className="bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">First</SelectItem>
+                <SelectItem value="2">Second</SelectItem>
+                <SelectItem value="3">Third</SelectItem>
+                <SelectItem value="4">Fourth</SelectItem>
+                <SelectItem value="-1">Last</SelectItem>
+              </SelectContent>
             </Select>
           )}
         </div>
       )}
-
-      <div>
-        {options.freq === "MONTHLY" && (
-          <TextField
+      {options.freq === "MONTHLY" && (
+        <div className="grid gap-2">
+          <Label htmlFor="rrule-month-day">Month day</Label>
+          <Input
+            id="rrule-month-day"
             type="number"
-            value={options.bymonthday ? (options.bymonthday as number[])[0] : undefined}
-            label="Month day"
-            style={styles.width}
-            inputProps={{ min: 1, step: 1, max: 31 }}
-            onChange={(event: React.FormEvent<{ value: unknown }>) => {
+            className="w-24 bg-background"
+            min={1}
+            step={1}
+            max={31}
+            value={options.bymonthday ? (options.bymonthday as number[])[0] : ""}
+            onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
               event.preventDefault();
-              const value = (event.currentTarget as HTMLInputElement).value;
+              const value = event.currentTarget.value;
               const numberValue = Number(value);
               if (value === "") {
                 updateRule({ bymonthday: undefined });
@@ -252,33 +236,36 @@ export default function RRule(props: PropsType) {
               }
             }}
           />
-        )}
-        {options.freq === "YEARLY" && (
-          <div>
-            <FormControl>
-              <InputLabel>Months</InputLabel>
-              <Select
-                style={styles.multiSelect}
-                value={makeArray(options.bymonth) ?? []}
-                multiple
-                onChange={(event: React.ChangeEvent<{ value: unknown }>) => {
-                  const value = event.target.value as string[];
-                  updateRule({ bymonth: value.map((month) => Number(month)) });
-                }}
+        </div>
+      )}
+      {options.freq === "YEARLY" && (
+        <div className="grid gap-2">
+          <span className="text-sm font-medium">Months</span>
+          <ToggleGroup
+            type="multiple"
+            variant="outline"
+            aria-label="Months"
+            className="flex-wrap bg-background"
+            value={makeArray(options.bymonth).map(String)}
+            onValueChange={(value: string[]) => updateRule({ bymonth: value.map((month) => Number(month)) })}
+          >
+            {months.map((month) => (
+              <ToggleGroupItem
+                key={month}
+                value={String(month)}
+                className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
               >
-                {menuItemMonths}
-              </Select>
-            </FormControl>
-          </div>
-        )}
-      </div>
-      <div style={{ display: "inline-flex", alignItems: "center" }}>
+                {Months[month]}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <Select
-          value={getEnds()}
-          inputProps={{ "aria-label": "Repeat ends" }}
-          style={{ marginRight: "0.5em" }}
-          onChange={(event: React.FormEvent<{ value: unknown }>) => {
-            const value = Number((event.target as HTMLSelectElement).value);
+          value={String(getEnds())}
+          onValueChange={(selected) => {
+            const value = Number(selected);
             let updateOptions;
             if (value === Ends.Until) {
               updateOptions = { count: undefined, until: ICAL.Time.now() };
@@ -290,7 +277,16 @@ export default function RRule(props: PropsType) {
             updateRule(updateOptions);
           }}
         >
-          {menuItemsEnds}
+          <SelectTrigger aria-label="Repeat ends" className="w-32 bg-background">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {endsOptions.map((x) => (
+              <SelectItem key={x.value} value={String(x.value)}>
+                {x.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
         {options.until && (
           <DateTimePicker
@@ -298,21 +294,24 @@ export default function RRule(props: PropsType) {
             value={options.until?.toJSDate() || undefined}
             placeholder="Ends"
             onChange={(date?: Date) => {
-              const value = date ? date : null;
-              updateRule({ until: ICAL.Time.fromJSDate(value, true) });
+              if (date) {
+                updateRule({ until: ICAL.Time.fromJSDate(date, true) });
+              }
             }}
           />
         )}
         {options.count && (
           <>
-            <TextField
+            <Input
               type="number"
+              className="w-20 bg-background"
+              min={1}
+              step={1}
+              aria-label="Number of events"
               value={options.count}
-              style={{ width: "4em" }}
-              inputProps={{ min: 1, step: 1, "aria-label": "Number of events" }}
-              onChange={(event: React.FormEvent<{ value: unknown }>) => {
+              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
                 event.preventDefault();
-                const inputNode = event.currentTarget as HTMLInputElement;
+                const inputNode = event.currentTarget;
                 if (inputNode.value === "") {
                   updateRule({ count: 1 });
                 } else if (inputNode.valueAsNumber) {
@@ -320,7 +319,7 @@ export default function RRule(props: PropsType) {
                 }
               }}
             />
-            <span style={{ marginLeft: "0.5em" }}>events</span>
+            <span>events</span>
           </>
         )}
       </div>

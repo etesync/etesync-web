@@ -1,18 +1,197 @@
-/* Hack the layout on mobile. */
-@media (max-width: 767px) {
-  .rbc-toolbar {
-    flex-direction: column;
-  }
-  .rbc-toolbar-label {
-    margin: 10px 0;
-  }
+.etesync-calendar .rbc-calendar {
+  color: var(--foreground);
+  font-size: 0.875rem;
 }
 
-/* tweak some colors for dark theme */
-.theme-dark .rbc-toolbar button:not(:focus):not(:hover):not(.rbc-active) {
-  color: #fff;
+.etesync-calendar .rbc-month-view,
+.etesync-calendar .rbc-time-view,
+.etesync-calendar .rbc-agenda-view {
+  border-radius: var(--radius);
+  overflow: hidden;
 }
-.theme-dark .rbc-now a,
-.theme-dark .rbc-today a {
-  color: #000;
+
+.etesync-calendar .rbc-agenda-view {
+  border: 1px solid var(--border);
+}
+
+.etesync-calendar .rbc-time-header-cell {
+  flex-shrink: 0;
+}
+
+.etesync-calendar .rbc-header {
+  padding: 0.375rem 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  background-color: var(--muted);
+}
+
+.etesync-calendar .rbc-header .rbc-button-link {
+  color: inherit;
+}
+
+.etesync-calendar .rbc-time-header-gutter,
+.etesync-calendar .rbc-allday-cell,
+.etesync-calendar .rbc-time-header-content {
+  background-color: var(--muted);
+}
+
+.etesync-calendar .rbc-allday-cell .rbc-day-bg {
+  background-color: var(--card);
+}
+
+.etesync-calendar .rbc-off-range-bg {
+  background-color: color-mix(in oklch, var(--muted) 60%, transparent);
+}
+
+.etesync-calendar .rbc-off-range {
+  color: var(--muted-foreground);
+  opacity: 0.6;
+}
+
+.etesync-calendar .rbc-today {
+  background-color: color-mix(in oklch, var(--primary) 14%, transparent);
+}
+
+.dark .etesync-calendar .rbc-today {
+  background-color: color-mix(in oklch, var(--primary) 9%, transparent);
+}
+
+.etesync-calendar .rbc-date-cell {
+  padding: 0.25rem 0.375rem;
+}
+
+.etesync-calendar .rbc-date-cell .rbc-button-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.25rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+}
+
+.etesync-calendar .rbc-date-cell.rbc-now .rbc-button-link {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 700;
+}
+
+.etesync-calendar .rbc-event,
+.etesync-calendar .rbc-day-slot .rbc-background-event {
+  padding: 0.125rem 0.375rem;
+  border: none;
+  border-radius: calc(var(--radius) - 4px);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.etesync-calendar .rbc-day-slot .rbc-event {
+  border: 1px solid var(--card);
+}
+
+.etesync-calendar .rbc-event.rbc-selected {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.etesync-calendar .rbc-event:focus,
+.etesync-calendar .rbc-day-slot .rbc-background-event:focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.etesync-calendar .rbc-event-label {
+  opacity: 0.85;
+}
+
+.etesync-calendar .rbc-show-more {
+  background-color: transparent;
+  color: var(--link);
+  font-size: 0.75rem;
+}
+
+.etesync-calendar .rbc-selected-cell {
+  background-color: color-mix(in oklch, var(--foreground) 8%, transparent);
+}
+
+.etesync-calendar .rbc-slot-selection {
+  background-color: color-mix(in oklch, var(--primary) 70%, transparent);
+  color: var(--primary-foreground);
+}
+
+.etesync-calendar .rbc-time-content {
+  border-top-width: 1px;
+}
+
+.etesync-calendar .rbc-time-gutter .rbc-label,
+.etesync-calendar .rbc-time-header-gutter {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.etesync-calendar .rbc-current-time-indicator {
+  height: 2px;
+  background-color: var(--destructive);
+}
+
+.etesync-calendar .rbc-agenda-view table.rbc-agenda-table thead > tr > th {
+  padding: 0.5rem 0.75rem;
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.etesync-calendar .rbc-agenda-view table.rbc-agenda-table tbody > tr > td {
+  padding: 0.5rem 0.75rem;
+}
+
+.etesync-calendar .rbc-agenda-empty {
+  padding: 1rem;
+  color: var(--muted-foreground);
+}
+
+.rbc-overlay {
+  border-color: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+}
+
+.rbc-overlay-header {
+  border-color: var(--border);
+  font-weight: 600;
+}
+
+.etesync-calendar .rbc-month-view,
+.etesync-calendar .rbc-month-row + .rbc-month-row,
+.etesync-calendar .rbc-day-bg + .rbc-day-bg,
+.etesync-calendar .rbc-header,
+.etesync-calendar .rbc-header + .rbc-header,
+.etesync-calendar .rbc-agenda-view table.rbc-agenda-table tbody > tr > td + td,
+.etesync-calendar .rbc-agenda-view table.rbc-agenda-table tbody > tr + tr,
+.etesync-calendar .rbc-agenda-view table.rbc-agenda-table thead > tr > th,
+.etesync-calendar .rbc-timeslot-group,
+.etesync-calendar .rbc-time-view,
+.etesync-calendar .rbc-time-view .rbc-allday-cell + .rbc-allday-cell,
+.etesync-calendar .rbc-time-header.rbc-overflowing,
+.etesync-calendar .rbc-time-header > .rbc-row:first-child,
+.etesync-calendar .rbc-time-header-content,
+.etesync-calendar .rbc-time-content,
+.etesync-calendar .rbc-time-content > * + * > * {
+  border-color: var(--border);
+}
+
+.etesync-calendar .rbc-day-slot .rbc-time-slot {
+  border-color: color-mix(in oklch, var(--border) 45%, transparent);
+}
+
+.etesync-calendar .rbc-agenda-view table.rbc-agenda-table {
+  border: none;
 }

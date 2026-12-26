@@ -3,22 +3,15 @@
 
 import * as React from "react";
 
-import FormGroup from "@material-ui/core/FormGroup";
-import FormControlLabel from "@material-ui/core/FormControlLabel";
-import Switch from "@material-ui/core/Switch";
+import { SaveIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 
-import Button from "@material-ui/core/Button";
-import TextField from "@material-ui/core/TextField";
-import Select from "@material-ui/core/Select";
-import MenuItem from "@material-ui/core/MenuItem";
-import FormControl from "@material-ui/core/FormControl";
-import FormHelperText from "@material-ui/core/FormHelperText";
-import InputLabel from "@material-ui/core/InputLabel";
-import * as colors from "@material-ui/core/colors";
-
-import IconDelete from "@material-ui/icons/Delete";
-import IconCancel from "@material-ui/icons/Clear";
-import IconSave from "@material-ui/icons/Save";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 
 import DateTimePicker from "../widgets/DateTimePicker";
 
@@ -142,6 +135,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     this.toggleRecurring = this.toggleRecurring.bind(this);
     this.handleRRuleChange = this.handleRRuleChange.bind(this);
     this.handleCloseToast = this.handleCloseToast.bind(this);
+    this.handleStartChange = this.handleStartChange.bind(this);
   }
 
   public handleChange(name: string, value: string) {
@@ -154,6 +148,12 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     const name = event.target.name;
     const value = event.target.value;
     this.handleChange(name, value);
+  }
+
+  public handleStartChange(date?: Date) {
+    // If end is unset, set it to start + 30 minutes
+    const end = this.state.end ?? new Date(date!.getTime() + 30 * 60 * 1000);
+    this.setState({ start: date, end });
   }
 
   public toggleAllDay() {
@@ -240,159 +240,151 @@ export default class EventEdit extends React.PureComponent<PropsType> {
   }
 
   public render() {
-    const styles = {
-      form: {},
-      fullWidth: {
-        width: "100%",
-        boxSizing: "border-box" as any,
-        marginTop: 16,
-      },
-      submit: {
-        marginTop: 40,
-        marginBottom: 20,
-        textAlign: "right" as any,
-      },
-    };
-
     const recurring = this.props.item?.isRecurring();
     const differentTimezone =
-      this.state.timezone && this.state.timezone !== getCurrentTimezone() && timezoneLoadFromName(this.state.timezone);
+      this.state.timezone && this.state.timezone !== getCurrentTimezone()
+        ? timezoneLoadFromName(this.state.timezone)
+        : null;
+
+    function inTimezone(date: Date) {
+      return ICAL.Time.fromJSDate(date, false).convertToZone(differentTimezone!).toJSDate().toString();
+    }
 
     return (
       <>
-        <h2>{this.props.item && !this.props.duplicate ? "Edit Event" : "New Event"}</h2>
+        <h2 className="text-2xl font-semibold">
+          {this.props.item && !this.props.duplicate ? "Edit Event" : "New Event"}
+        </h2>
         {recurring && (
-          <div>
-            <span style={{ color: "red" }}>IMPORTANT: </span>
-            This is a recurring event, for now, only editing the whole series (by editing the first instance) is
-            supported.
-          </div>
+          <Alert>
+            <TriangleAlertIcon />
+            <AlertDescription>
+              This is a recurring event. For now, only editing the whole series (by editing the first instance) is
+              supported.
+            </AlertDescription>
+          </Alert>
         )}
-        <Toast open={!!this.state.error} onClose={this.handleCloseToast}>
+        <Toast open={!!this.state.error} severity="error" onClose={this.handleCloseToast}>
           ERROR! {this.state.error}
         </Toast>
-        <form style={styles.form} onSubmit={this.onSubmit}>
-          <TextField
-            name="title"
-            placeholder="Enter title"
-            style={styles.fullWidth}
-            value={this.state.title}
-            onChange={this.handleInputChange}
-          />
+        <form className="flex flex-col gap-5" onSubmit={this.onSubmit}>
+          <div className="grid gap-2">
+            <Label htmlFor="event-title">Title</Label>
+            <Input
+              id="event-title"
+              name="title"
+              placeholder="Enter title"
+              value={this.state.title}
+              onChange={this.handleInputChange}
+            />
+          </div>
 
-          <FormControl disabled={this.props.item !== undefined} style={styles.fullWidth}>
-            <InputLabel id="event-collection-label">Saving to</InputLabel>
+          <div className="grid gap-2">
+            <Label htmlFor="event-collection">Saving to</Label>
             <Select
-              labelId="event-collection-label"
               name="collectionUid"
               value={this.state.collectionUid}
               disabled={this.props.item !== undefined && !this.props.duplicate}
-              onChange={this.handleInputChange}
+              onValueChange={(value) => this.handleChange("collectionUid", value)}
             >
-              {this.props.collections.map((x) => (
-                <MenuItem key={x.collection.uid} value={x.collection.uid}>
-                  {x.metadata.name}
-                </MenuItem>
-              ))}
+              <SelectTrigger id="event-collection" className="w-full sm:w-72">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {this.props.collections.map((x) => (
+                  <SelectItem key={x.collection.uid} value={x.collection.uid}>
+                    {x.metadata.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
-          </FormControl>
+          </div>
 
-          <FormControl>
-            <FormHelperText>FROM</FormHelperText>
-            <DateTimePicker
-              dateOnly={this.state.allDay}
-              placeholder="Start"
-              value={this.state.start}
-              onChange={(date?: Date) => {
-                // If end is unset, set it to start + 30 minutes
-                const end = this.state.end ?? new Date(date!.getTime() + 30 * 60 * 1000);
-                this.setState({ start: date, end });
-              }}
-            />
-            {differentTimezone && this.state.start && (
-              <FormHelperText>
-                {ICAL.Time.fromJSDate(this.state.start, false).convertToZone(differentTimezone!).toJSDate().toString()}
-              </FormHelperText>
-            )}
-          </FormControl>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid content-start gap-2">
+              <span className="text-sm font-medium">Starts</span>
+              <DateTimePicker
+                dateOnly={this.state.allDay}
+                placeholder="Start"
+                value={this.state.start}
+                onChange={this.handleStartChange}
+              />
+              {differentTimezone && this.state.start && (
+                <p className="text-xs text-muted-foreground">{inTimezone(this.state.start)}</p>
+              )}
+            </div>
+            <div className="grid content-start gap-2">
+              <span className="text-sm font-medium">Ends</span>
+              <DateTimePicker
+                dateOnly={this.state.allDay}
+                placeholder="End"
+                value={this.state.end}
+                onChange={(date?: Date) => this.setState({ end: date })}
+              />
+              {differentTimezone && this.state.end && (
+                <p className="text-xs text-muted-foreground">{inTimezone(this.state.end)}</p>
+              )}
+            </div>
+          </div>
 
-          <FormControl>
-            <FormHelperText>TO</FormHelperText>
-            <DateTimePicker
-              dateOnly={this.state.allDay}
-              placeholder="End"
-              value={this.state.end}
-              onChange={(date?: Date) => this.setState({ end: date })}
-            />
-            {differentTimezone && this.state.end && (
-              <FormHelperText>
-                {ICAL.Time.fromJSDate(this.state.end, false).convertToZone(differentTimezone!).toJSDate().toString()}
-              </FormHelperText>
-            )}
-          </FormControl>
-
-          <FormGroup>
-            <FormControlLabel
-              control={
-                <Switch name="allDay" checked={this.state.allDay} onChange={this.toggleAllDay} color="primary" />
-              }
-              label="All Day"
-            />
-          </FormGroup>
+          <div className="flex items-center gap-2">
+            <Checkbox id="event-all-day" checked={this.state.allDay} onCheckedChange={this.toggleAllDay} />
+            <Label htmlFor="event-all-day">All Day</Label>
+          </div>
 
           {!this.state.allDay && (
-            <TimezonePicker value={this.state.timezone} onChange={(zone) => this.setState({ timezone: zone })} />
-          )}
-
-          <TextField
-            name="location"
-            placeholder="Add location"
-            style={styles.fullWidth}
-            value={this.state.location}
-            onChange={this.handleInputChange}
-          />
-
-          <TextField
-            name="description"
-            placeholder="Add description"
-            multiline
-            style={styles.fullWidth}
-            value={this.state.description}
-            onChange={this.handleInputChange}
-          />
-          <FormGroup>
-            <FormControlLabel
-              control={
-                <Switch name="recurring" checked={!!this.state.rrule} onChange={this.toggleRecurring} color="primary" />
-              }
-              label="Recurring"
-            />
-          </FormGroup>
-          {this.state.rrule && (
-            <RRule
-              onChange={this.handleRRuleChange}
-              rrule={this.state.rrule ? this.state.rrule : { freq: "DAILY", interval: 1 }}
+            <TimezonePicker
+              className="sm:w-72"
+              value={this.state.timezone}
+              onChange={(zone) => this.setState({ timezone: zone })}
             />
           )}
-          <div style={styles.submit}>
-            <Button variant="contained" onClick={this.props.onCancel}>
-              <IconCancel style={{ marginRight: 8 }} />
+
+          <div className="grid gap-2">
+            <Label htmlFor="event-location">Location</Label>
+            <Input
+              id="event-location"
+              name="location"
+              placeholder="Add location"
+              value={this.state.location}
+              onChange={this.handleInputChange}
+            />
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="event-description">Description</Label>
+            <Textarea
+              id="event-description"
+              name="description"
+              placeholder="Add description"
+              value={this.state.description}
+              onChange={this.handleInputChange}
+            />
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <Checkbox id="event-recurring" checked={!!this.state.rrule} onCheckedChange={this.toggleRecurring} />
+              <Label htmlFor="event-recurring">Recurring</Label>
+            </div>
+            {this.state.rrule && <RRule onChange={this.handleRRuleChange} rrule={this.state.rrule} />}
+          </div>
+
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" onClick={this.props.onCancel}>
+              <XIcon />
               Cancel
             </Button>
 
             {this.props.item && (
-              <Button
-                variant="contained"
-                style={{ marginLeft: 15, backgroundColor: colors.red[500], color: "white" }}
-                onClick={this.onDeleteRequest}
-              >
-                <IconDelete style={{ marginRight: 8 }} />
+              <Button type="button" variant="destructive" onClick={this.onDeleteRequest}>
+                <Trash2Icon />
                 Delete
               </Button>
             )}
 
-            <Button type="submit" variant="contained" color="secondary" style={{ marginLeft: 15 }}>
-              <IconSave style={{ marginRight: 8 }} />
+            <Button type="submit">
+              <SaveIcon />
               Save
             </Button>
           </div>
@@ -401,6 +393,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
         <ConfirmationDialog
           title="Delete Confirmation"
           labelOk="Delete"
+          destructive
           open={this.state.showDeleteDialog}
           onOk={() => this.props.onDelete(this.props.item!, this.props.initialCollection!)}
           onCancel={() => this.setState({ showDeleteDialog: false })}

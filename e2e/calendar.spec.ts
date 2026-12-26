@@ -96,6 +96,13 @@ async function expectDateTime(page: Page, field: PickerField, value: string) {
   await expect(page.getByLabel(field, { exact: true })).toHaveValue(value);
 }
 
+async function pickTimezone(page: Page, zone: string) {
+  await page.getByRole("combobox", { name: "Timezone" }).click();
+  await page.getByPlaceholder("Search timezones").fill(zone);
+  await page.getByRole("option", { name: zone, exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Timezone" })).toHaveText(zone);
+}
+
 async function startNewEvent(page: Page) {
   await page.getByRole("button", { name: "Add" }).click();
   await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
@@ -522,8 +529,7 @@ test.describe("calendar", () => {
     await page.getByPlaceholder("Enter title").fill("NY Call");
     await pickDateTime(page, "Start", { day: 12, hour: 17, minute: 0 });
     await pickDateTime(page, "End", { day: 12, hour: 18, minute: 0 });
-    await page.getByLabel("Timezone").fill("America/New York");
-    await page.getByRole("option", { name: "America/New York" }).click();
+    await pickTimezone(page, "America/New York");
     await save(page);
 
     await openEvent(page, "NY Call");
@@ -534,7 +540,7 @@ test.describe("calendar", () => {
     expect(ics).toContain("DTEND;TZID=America/New_York:20260312T180000");
 
     await page.getByRole("button", { name: "Edit" }).click();
-    await expect(page.getByLabel("Timezone")).toHaveValue("America/New York");
+    await expect(page.getByRole("combobox", { name: "Timezone" })).toHaveText("America/New York");
     await expectDateTime(page, "Start", "03/12/2026 5:00 PM");
   });
 

@@ -2,10 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { Calendar as BigCalendar, momentLocalizer, type View } from "react-big-calendar";
+import { Calendar as BigCalendar, momentLocalizer, type ToolbarProps, type View } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import moment from "moment";
 import ICAL from "ical.js";
+import Color from "color";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { store } from "../store";
 import { appendError } from "../store/actions";
 
@@ -18,18 +23,106 @@ const calendarLocalizer = momentLocalizer(moment);
 const MAX_RECURRENCE_DATE = ICAL.Time.now();
 MAX_RECURRENCE_DATE.adjust(800, 0, 0, 0);
 
+function textColorFor(background: string) {
+  try {
+    return Color(background).isLight() ? "#1c1917" : "#ffffff";
+  } catch {
+    return undefined;
+  }
+}
+
 function eventPropGetter(event: EventType) {
+  const backgroundColor = event.collectionColor;
   return {
-    style: {
-      backgroundColor: event.collectionColor,
-    },
+    style: backgroundColor ? { backgroundColor, color: textColorFor(backgroundColor) } : undefined,
   };
+}
+
+// The agenda applies the event props to the whole table row, AgendaEvent shows the color there instead.
+function agendaEventPropGetter() {
+  return {};
 }
 
 function agendaHeaderFormat(date: { start: Date; end: Date }, _culture: string, localizer: any) {
   const format = "ll";
   return `${localizer.format(date.start, format)} - ${localizer.format(date.end, format)}`;
 }
+
+const viewNames: { view: View; label: string }[] = [
+  { view: "month", label: "Month" },
+  { view: "week", label: "Week" },
+  { view: "day", label: "Day" },
+  { view: "agenda", label: "Agenda" },
+];
+
+function CalendarToolbar(props: ToolbarProps<EventType>) {
+  const { label, view, onNavigate, onView } = props;
+
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="outline" onClick={() => onNavigate("TODAY")}>
+          Today
+        </Button>
+        <div className="flex items-center">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Back"
+            title="Back"
+            onClick={() => onNavigate("PREV")}
+          >
+            <ChevronLeftIcon />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Next"
+            title="Next"
+            onClick={() => onNavigate("NEXT")}
+          >
+            <ChevronRightIcon />
+          </Button>
+        </div>
+        <h2 className="px-1 text-lg font-semibold">{label}</h2>
+      </div>
+      <div className="inline-flex rounded-md border bg-muted p-0.5">
+        {viewNames.map((x) => (
+          <button
+            key={x.view}
+            type="button"
+            aria-pressed={view === x.view}
+            className={cn(
+              "rounded-[calc(var(--radius)-4px)] px-3 py-1 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              view === x.view && "bg-background text-foreground shadow-xs"
+            )}
+            onClick={() => onView(x.view)}
+          >
+            {x.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AgendaEvent(props: { event: EventType; title: string }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span
+        className="size-2.5 shrink-0 rounded-full bg-primary"
+        style={{ backgroundColor: props.event.collectionColor }}
+      />
+      {props.title}
+    </span>
+  );
+}
+
+const components = { toolbar: CalendarToolbar, agenda: { event: AgendaEvent } };
+const formats = { agendaHeaderFormat: agendaHeaderFormat as any };
+const scrollToTime = new Date(1970, 1, 1, 8);
 
 interface PropsType {
   entries: EventType[];
@@ -80,17 +173,18 @@ class Calendar extends React.PureComponent<PropsType> {
     });
 
     return (
-      <div style={{ width: "100%", height: "calc(100vh - 230px)", minHeight: 500 }}>
+      <div className="etesync-calendar h-[calc(100vh-230px)] min-h-[500px] w-full">
         <BigCalendar
           defaultDate={new Date()}
-          scrollToTime={new Date(1970, 1, 1, 8)}
+          scrollToTime={scrollToTime}
           localizer={calendarLocalizer}
           events={entries}
           selectable
           onSelectEvent={this.props.onItemClick as any}
           onSelectSlot={this.slotClicked as any}
-          formats={{ agendaHeaderFormat: agendaHeaderFormat as any }}
-          eventPropGetter={eventPropGetter}
+          formats={formats}
+          components={components}
+          eventPropGetter={this.state.view === "agenda" ? agendaEventPropGetter : eventPropGetter}
           date={this.state.currentDate}
           onNavigate={this.onNavigate}
           view={this.state.view}
@@ -104,7 +198,7 @@ class Calendar extends React.PureComponent<PropsType> {
     this.setState({ currentDate });
   }
 
-  private onView(view: string) {
+  private onView(view: View) {
     this.setState({ view });
   }
 
