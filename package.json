@@ -27,7 +27,7 @@
     "moment": "^2.27.0",
     "radix-ui": "^1.10.0",
     "react": "^18.3.1",
-    "react-big-calendar": "^0.26.0",
+    "react-big-calendar": "^1.20.0",
     "react-day-picker": "^10.0.3",
     "react-dom": "^18.3.1",
     "react-dropzone": "^10.0.4",
@@ -65,7 +65,7 @@
     "@types/memoizee": "^0.4.4",
     "@types/node": "^24.0.0",
     "@types/react": "^18.3.0",
-    "@types/react-big-calendar": "^0.22.3",
+    "@types/react-big-calendar": "^1.16.3",
     "@types/react-dom": "^18.3.0",
     "@types/react-redux": "^7.1.9",
     "@types/react-router": "^5.1.8",
@@ -114,10 +114,6 @@
       "react-dom": "$react-dom"
     },
     "@material-ui/pickers": {
-      "react": "$react",
-      "react-dom": "$react-dom"
-    },
-    "react-big-calendar": {
       "react": "$react",
       "react-dom": "$react-dom"
     }
