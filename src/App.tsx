@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 import ConfirmationDialog from "./widgets/ConfirmationDialog";
+import { startActivity, useActivity } from "./activity";
 import { List, ListItem } from "./widgets/List";
 import ErrorBoundary from "./components/ErrorBoundary";
 import SideMenu from "./SideMenu";
@@ -131,9 +132,14 @@ export default function App() {
 
   async function refresh() {
     const syncManager = SyncManager.getManager(etebase!);
-    const sync = syncManager.sync();
+    const activity = startActivity("Syncing");
+    const sync = syncManager.sync(false, activity.update);
     dispatch(actions.performSync(sync));
-    await sync;
+    try {
+      await sync;
+    } finally {
+      activity.done();
+    }
   }
 
   function autoRefresh() {
@@ -159,6 +165,7 @@ export default function App() {
   const credentials = etebase ?? null;
 
   const fetching = fetchCount > 0;
+  const activity = useActivity();
 
   React.useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
@@ -179,6 +186,24 @@ export default function App() {
             <MenuIcon className="size-5" />
           </Button>
           <div className="min-w-0 flex-1 truncate text-lg font-medium" id="appbar-title" />
+          <div
+            role="status"
+            aria-label="Activity"
+            className={cn(
+              "hidden max-w-64 items-center gap-2 truncate rounded-full bg-black/10 px-3 py-1 text-xs font-medium sm:flex dark:bg-white/10",
+              !activity && "sm:hidden"
+            )}
+          >
+            {activity && (
+              <>
+                <span className="relative flex size-2 shrink-0">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60" />
+                  <span className="relative inline-flex size-2 rounded-full bg-current" />
+                </span>
+                <span className="truncate">{activity}</span>
+              </>
+            )}
+          </div>
           <div
             className="flex items-center [&_button:hover]:bg-black/10 dark:[&_button:hover]:bg-white/10"
             id="appbar-buttons"
@@ -204,10 +229,10 @@ export default function App() {
               className="hover:text-inherit"
               disabled={!credentials || fetching}
               onClick={refresh}
-              title="Refresh"
+              title={activity ?? "Refresh"}
               aria-label="Refresh"
             >
-              <RefreshCwIcon className={cn("size-5", fetching && "animate-spin")} />
+              <RefreshCwIcon className={cn("size-5", (fetching || activity) && "animate-spin")} />
             </Button>
           </div>
         </header>

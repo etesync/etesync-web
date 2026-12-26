@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 
 import memoize from "memoizee";
 
+import { startActivity } from "../activity";
+
 import * as Etebase from "etebase";
 
 import type { PimType } from "../pim-types";
@@ -55,28 +57,52 @@ export function getDecryptCollectionsFunction(_colType?: string) {
   );
 }
 
-export function getDecryptItemsFunction<T extends PimType>(_colType: string, parseFunc: (str: string) => T) {
+const itemTypeNames: Record<string, string> = {
+  "etebase.vcard": "contacts",
+  "etebase.vevent": "events",
+  "etebase.vtodo": "tasks",
+};
+
+export function getDecryptItemsFunction<T extends PimType>(colType: string, parseFunc: (str: string) => T) {
+  const typeName = itemTypeNames[colType] ?? "items";
   return memoize(
     async (items: Map<string, Map<string, Etebase.Item>>) => {
       const entries: Map<string, Map<string, T>> = new Map();
-      if (items) {
+      if (!items) {
+        return entries;
+      }
+
+      let total = 0;
+      for (const col of items.values()) {
+        total += col.size;
+      }
+      const activity = startActivity(`Decrypting ${typeName}`);
+      let done = 0;
+      try {
         for (const [colUid, col] of items.entries()) {
           const cur = new Map();
           entries.set(colUid, cur);
           for (const item of col.values()) {
+            if (++done % 25 === 0) {
+              activity.update(`Decrypting ${typeName} ${done.toLocaleString()}/${total.toLocaleString()}`);
+              // Yield so the UI stays responsive and the progress can render.
+              await new Promise((resolve) => setTimeout(resolve, 0));
+            }
             if (item.isDeleted) {
               continue;
             }
             try {
-              const contact = parseFunc(await item.getContent(Etebase.OutputFormat.String));
-              contact.collectionUid = colUid;
-              contact.itemUid = item.uid;
-              cur.set(item.uid, contact);
+              const parsed = parseFunc(await item.getContent(Etebase.OutputFormat.String));
+              parsed.collectionUid = colUid;
+              parsed.itemUid = item.uid;
+              cur.set(item.uid, parsed);
             } catch (e) {
               store.dispatch(appendError(e));
             }
           }
         }
+      } finally {
+        activity.done();
       }
 
       return entries;
