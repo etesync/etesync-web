@@ -9,8 +9,13 @@ test("the first sync reports which collection it is fetching, with its type and 
 
   await page.addInitScript(() => {
     const seen: string[] = [];
-    (window as unknown as { syncProgress: string[] }).syncProgress = seen;
+    const w = window as unknown as { syncProgress: string[]; firstSyncNote: boolean };
+    w.syncProgress = seen;
+    w.firstSyncNote = false;
     new MutationObserver(() => {
+      if (document.body?.textContent?.includes("The first sync downloads")) {
+        w.firstSyncNote = true;
+      }
       for (const el of document.querySelectorAll('[role="status"]')) {
         const text = el.textContent ?? "";
         if (text && seen[seen.length - 1] !== text) {
@@ -20,6 +25,8 @@ test("the first sync reports which collection it is fetching, with its type and 
     }).observe(document, { subtree: true, childList: true, characterData: true });
   });
   await loginAndWait(page, account);
+  expect(await page.evaluate(() => (window as unknown as { firstSyncNote: boolean }).firstSyncNote)).toBe(true);
+  await expect(page.getByText(/The first sync downloads/)).toBeHidden();
 
   const seen = await page.evaluate(() => (window as unknown as { syncProgress: string[] }).syncProgress);
   expect(seen).toContain("Fetching collections");
@@ -27,6 +34,13 @@ test("the first sync reports which collection it is fetching, with its type and 
   expect(seen).toContain(`Fetching ${DEFAULT_COLLECTIONS.contacts} (Address Book): 40 items`);
   expect(seen).toContain(`Fetching ${DEFAULT_COLLECTIONS.calendar} (Calendar)`);
   expect(seen).toContain(`Fetching ${DEFAULT_COLLECTIONS.tasks} (Task List)`);
+
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Calendar" })).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => (window as unknown as { syncProgress: string[] }).syncProgress)).toContain(
+    "Fetching collections"
+  );
+  expect(await page.evaluate(() => (window as unknown as { firstSyncNote: boolean }).firstSyncNote)).toBe(false);
 });
 
 test("the header shows background activity without blocking the app", async ({ page }) => {
