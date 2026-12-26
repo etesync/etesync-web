@@ -176,33 +176,6 @@ export function usePromiseMemo<T>(
   return val;
 }
 
-export function parseDate(prop: ICAL.Property) {
-  const value = prop.getFirstValue() as ICAL.VCardTime;
-  if (value.day !== null && value.day !== undefined) {
-    return {
-      day: value.day,
-      month: value.month - 1,
-      year: value.year ?? undefined,
-    };
-  } else {
-    const time = prop.toJSON()[3];
-    if (time.length === 6 && time.startsWith("--")) {
-      return {
-        day: parseInt(time.slice(4, 6), 10),
-        month: parseInt(time.slice(2, 4), 10) - 1,
-      };
-    } else if (time.length === 8) {
-      return {
-        day: parseInt(time.slice(6, 8), 10),
-        month: parseInt(time.slice(4, 6), 10) - 1,
-        year: parseInt(time.slice(0, 4), 10),
-      };
-    }
-  }
-
-  return {};
-}
-
 export const PASSWORD_MIN_LENGTH = 8;
 
 export function enforcePasswordRules(password: string): string | undefined {

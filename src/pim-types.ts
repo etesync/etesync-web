@@ -63,7 +63,18 @@ function setTimeProperty(component: ICAL.Component, name: string, time: ICAL.Tim
 }
 
 export function parseString(content: string) {
-  content = content.replace(/^[a-zA-Z0-9]*\./gm, ""); // FIXME: ugly hack to ignore item groups.
+  // ical.js keeps vCard property groups (pairing e.g. item1.X-ABDATE with item1.X-ABLabel), but iCalendar has no
+  // groups, so strip them there rather than fail to parse.
+  if (/^\s*BEGIN:VCARD/i.test(content)) {
+    // ical.js parses a vCard as version 3 unless VERSION:4.0 is the first property, and older versions of this app
+    // saved PRODID first.
+    const version = /^VERSION:4\.0\r?\n/im.exec(content);
+    if (version) {
+      content = content.replace(version[0], "").replace(/^(\s*BEGIN:VCARD\r?\n)/i, `$1${version[0]}`);
+    }
+  } else {
+    content = content.replace(/^[a-zA-Z0-9]*\./gm, "");
+  }
   return new ICAL.Component(ICAL.parse(content) as unknown[]);
 }
 

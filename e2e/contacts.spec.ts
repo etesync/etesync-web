@@ -568,3 +568,102 @@ test.describe("groups", () => {
     expect(await serverCards(account)).toHaveLength(3);
   });
 });
+
+function rawCard(uid: string, fn: string, version: string, ...lines: string[]) {
+  return ["BEGIN:VCARD", `VERSION:${version}`, `UID:${uid}`, `FN:${fn}`, ...lines, "END:VCARD"].join("\r\n");
+}
+
+function datesSection(page: Page) {
+  return page.locator("section", { has: page.getByRole("heading", { name: "Dates", exact: true }) });
+}
+
+function dateRow(page: Page, label: string) {
+  return datesSection(page).getByRole("listitem").filter({ hasText: label });
+}
+
+function cardLines(card: string) {
+  return card.split(/\r?\n/);
+}
+
+test.describe("contact dates", () => {
+  test("shows Apple custom dates with their labels and keeps them on save", async ({ page, account }) => {
+    await addItem(
+      account,
+      CONTACTS,
+      "ios",
+      rawCard(
+        "ios",
+        "Ivy Phone",
+        "3.0",
+        "item1.X-ABDATE;type=pref:2010-06-01",
+        "item1.X-ABLabel:_$!<Anniversary>!$_",
+        "item2.X-ABDATE;X-APPLE-OMIT-YEAR=1604:1604-03-04",
+        "item2.X-ABLabel:Wedding",
+        "item3.URL;type=pref:https://ivy.example",
+        "item3.X-ABLabel:_$!<HomePage>!$_"
+      )
+    );
+    await openAddressBook(page, account);
+    await openContact(page, "Ivy Phone");
+
+    await expect(dateRow(page, "Anniversary")).toHaveText(/^June 1, 2010\s*Anniversary$/);
+    await expect(dateRow(page, "Wedding")).toHaveText(/^March 4\s*Wedding$/);
+    await expect(page.getByText("x-abdate")).toHaveCount(0);
+    await expect(page.getByText("Wedding")).toHaveCount(1);
+    await expect(page.getByText("https://ivy.example")).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit" }).click();
+    await field(page, "Last name").fill("Phoneson");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: "Ivy Phoneson", exact: true })).toBeVisible();
+    await expect(dateRow(page, "Wedding")).toHaveText(/^March 4\s*Wedding$/);
+
+    const saved = cardLines(await serverCard(account, (c) => /^FN:Ivy Phoneson\r?$/m.test(c))).map((x) =>
+      x.toLowerCase()
+    );
+    for (const line of [
+      "item1.x-abdate;type=pref:2010-06-01",
+      "item1.x-ablabel:_$!<anniversary>!$_",
+      "item2.x-abdate;x-apple-omit-year=1604:1604-03-04",
+      "item2.x-ablabel:wedding",
+      "item3.url;type=pref:https://ivy.example",
+      "item3.x-ablabel:_$!<homepage>!$_",
+    ]) {
+      expect(saved).toContain(line);
+    }
+  });
+
+  // https://github.com/etesync/etesync-web/issues/231
+  test("shows anniversaries synced from iOS and Android", async ({ page, account }) => {
+    const cards: [string, string, string, RegExp][] = [
+      ["4.0", "ANNIVERSARY:16090125", "Issue Card", /^January 25, 1609\s*Anniversary$/],
+      ["4.0", "ANNIVERSARY:--0125", "Year Less", /^January 25\s*Anniversary$/],
+      ["4.0", "ANNIVERSARY;VALUE=text:Summer of 2010", "Text Value", /^Summer of 2010\s*Anniversary$/],
+      ["3.0", "ANNIVERSARY:2010-05-06", "Three Date", /^May 6, 2010\s*Anniversary$/],
+      ["3.0", "ANNIVERSARY:--0506", "Three Yearless", /^May 6\s*Anniversary$/],
+      ["3.0", "X-ANNIVERSARY:2010-05-06", "Three X", /^May 6, 2010\s*Anniversary$/],
+      ["3.0", "X-ANNIVERSARY;VALUE=text:circa 2010", "Three Text", /^circa 2010\s*Anniversary$/],
+      ["4.0", "X-ANNIVERSARY:20100506", "Four X", /^May 6, 2010\s*Anniversary$/],
+    ];
+    for (const [idx, [version, line, name]] of cards.entries()) {
+      await addItem(
+        account,
+        CONTACTS,
+        `c${idx}`,
+        rawCard(`c${idx}`, name, version, "PRODID;VALUE=TEXT:-//iCal.js EteSync iOS", line, "BDAY:20211109")
+      );
+    }
+    await openAddressBook(page, account);
+
+    for (const [, , name, expected] of cards) {
+      await openContact(page, name);
+      await expect(dateRow(page, "Anniversary")).toHaveText(expected);
+      await expect(dateRow(page, "Birthday")).toContainText("November 9, 2021");
+      await page.getByRole("button", { name: "Edit" }).click();
+      await expect(page.getByRole("heading", { name: "Edit Contact" })).toBeVisible();
+      await page.getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("tab", { name: "Address Book" }).click();
+    }
+    await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  });
+});

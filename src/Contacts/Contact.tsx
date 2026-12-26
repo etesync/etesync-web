@@ -28,6 +28,8 @@ import { Avatar } from "../widgets/Avatar";
 
 import type { ContactType } from "../pim-types";
 
+import { contactDates, customDateLabelProps, formatContactDate } from "./dates";
+
 function CopyButton(props: { text: string }) {
   const [copied, setCopied] = React.useState(false);
 
@@ -126,13 +128,6 @@ function typeLabel(prop: ICAL.Property) {
   return types.map(capitalize).join(", ") || undefined;
 }
 
-function formatDate(value: any) {
-  if (value && typeof value.toJSDate === "function") {
-    return moment(value.toJSDate()).format("dddd, LL");
-  }
-  return valueToString(value);
-}
-
 const handledProps = [
   "tel",
   "email",
@@ -140,6 +135,8 @@ const handledProps = [
   "adr",
   "bday",
   "anniversary",
+  "x-anniversary",
+  "x-abdate",
   "org",
   "title",
   "note",
@@ -201,17 +198,18 @@ export default function Contact(props: PropsType) {
     copy: true,
     multiline: true,
   }));
-  const dates = [
-    ...rows("bday", (value) => ({ primary: formatDate(value), secondary: "Birthday" })),
-    ...rows("anniversary", (value) => ({ primary: formatDate(value), secondary: "Anniversary" })),
-  ];
+  const dates: RowType[] = contactDates(comp).map((x) => ({
+    primary: x.date ? formatContactDate(x.date) : x.raw,
+    secondary: x.label,
+  }));
   const work = [
     ...rows("org", (value) => ({ primary: valueToString(value), secondary: "Organization" })),
     ...rows("title", (value) => ({ primary: valueToString(value), secondary: "Title" })),
   ];
+  const dateLabels = customDateLabelProps(comp);
   const others = comp
     .getAllProperties()
-    .filter((prop) => !handledProps.includes(prop.name))
+    .filter((prop) => !handledProps.includes(prop.name) && !dateLabels.includes(prop))
     .flatMap((prop) => prop.getValues().map((value) => ({ primary: valueToString(value), secondary: prop.name })))
     .filter((row) => row.primary !== "");
   const note = comp.getFirstPropertyValue("note") as string | null;
