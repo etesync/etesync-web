@@ -2,20 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import IconButton from "@material-ui/core/IconButton";
-import Button from "@material-ui/core/Button";
-import TextField from "@material-ui/core/TextField";
-import Select from "@material-ui/core/Select";
-import MenuItem from "@material-ui/core/MenuItem";
-import FormControl from "@material-ui/core/FormControl";
-import InputLabel from "@material-ui/core/InputLabel";
-import * as colors from "@material-ui/core/colors";
+import { PlusIcon, XIcon } from "lucide-react";
 
-import IconDelete from "@material-ui/icons/Delete";
-import IconAdd from "@material-ui/icons/Add";
-import IconClear from "@material-ui/icons/Clear";
-import IconCancel from "@material-ui/icons/Clear";
-import IconSave from "@material-ui/icons/Save";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 
 import ConfirmationDialog from "../widgets/ConfirmationDialog";
 
@@ -27,77 +20,148 @@ import ICAL from "ical.js";
 import { ContactType } from "../pim-types";
 
 import type { History } from "history";
-import Autocomplete from "@material-ui/lab/Autocomplete";
 
-const telTypes = [{ type: "Home" }, { type: "Work" }, { type: "Cell" }, { type: "Other" }];
+import GroupsInput from "./GroupsInput";
+import { CollectionSelect, FormActions, FormSection } from "./form";
 
+const telTypes = ["Home", "Work", "Cell", "Other"];
 const emailTypes = telTypes;
+const addressTypes = ["Home", "Work", "Other"];
+const imppTypes = ["Jabber", "Hangouts", "Other"];
 
-const addressTypes = [{ type: "Home" }, { type: "Work" }, { type: "Other" }];
-
-const imppTypes = [{ type: "Jabber" }, { type: "Hangouts" }, { type: "Other" }];
-
-const TypeSelector = (props: any) => {
-  const types = props.types as Array<{ type: string }>;
-
-  return (
-    <Select style={props.style} value={props.value} onChange={props.onChange}>
-      {types.map((x) => (
-        <MenuItem key={x.type} value={x.type.toLowerCase()}>
-          {x.type}
-        </MenuItem>
-      ))}
-    </Select>
-  );
-};
-
-class ValueType {
-  public type: string;
-  public value: string;
-
-  constructor(type?: string, value?: string) {
-    this.type = type ? type : "home";
-    this.value = value ? value : "";
-  }
+interface ValueType {
+  type: string;
+  value: string;
 }
 
-interface ValueTypeComponentProps {
-  type?: string;
-  style?: object;
+function newValue(type = "home"): ValueType {
+  return { type, value: "" };
+}
+
+type MultiField = "phone" | "email" | "address" | "impp";
+
+interface MultiFieldConfig {
+  title: string;
+  label: string;
+  noun: string;
+  types: string[];
+  defaultType: string;
+  inputType?: string;
   multiline?: boolean;
-
-  types: Array<{ type: string }>;
-  name: string;
-  placeholder: string;
-  value: ValueType;
-  onClearRequest: (name: string) => void;
-  onChange: (name: string, type: string, value: string) => void;
 }
 
-const ValueTypeComponent = (props: ValueTypeComponentProps) => {
-  return (
-    <React.Fragment>
-      <TextField
-        type={props.type}
-        placeholder={props.placeholder}
-        multiline={props.multiline}
-        style={props.style}
-        value={props.value.value}
-        onChange={(event: React.ChangeEvent<any>) => props.onChange(props.name, props.value.type, event.target.value)}
-      />
-      <IconButton onClick={() => props.onClearRequest(props.name)} title="Remove">
-        <IconClear />
-      </IconButton>
-      <TypeSelector
-        value={props.value.type}
-        types={props.types}
-        onChange={(event: React.ChangeEvent<HTMLSelectElement>) =>
-          props.onChange(props.name, event.target.value, props.value.value)
-        }
-      />
-    </React.Fragment>
-  );
+const multiFields: Record<MultiField, MultiFieldConfig> = {
+  phone: {
+    title: "Phone numbers",
+    label: "Phone",
+    noun: "phone number",
+    types: telTypes,
+    defaultType: "home",
+    inputType: "tel",
+  },
+  email: {
+    title: "Emails",
+    label: "Email",
+    noun: "email address",
+    types: emailTypes,
+    defaultType: "home",
+    inputType: "email",
+  },
+  impp: { title: "Instant messaging", label: "IMPP", noun: "IMPP address", types: imppTypes, defaultType: "jabber" },
+  address: {
+    title: "Addresses",
+    label: "Address",
+    noun: "address",
+    types: addressTypes,
+    defaultType: "home",
+    multiline: true,
+  },
 };
+
+function capitalize(x: string) {
+  return x.charAt(0).toUpperCase() + x.slice(1);
+}
+
+function ValueRow(props: {
+  id: string;
+  config: MultiFieldConfig;
+  value: ValueType;
+  onChange: (value: ValueType) => void;
+  onRemove: () => void;
+}) {
+  const { id, config, value, onChange, onRemove } = props;
+  const typeOptions = config.types.map((x) => x.toLowerCase());
+  if (value.type && !typeOptions.includes(value.type)) {
+    typeOptions.push(value.type);
+  }
+
+  const inputProps = {
+    id,
+    "aria-label": config.label,
+    placeholder: config.label,
+    value: value.value,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      onChange({ ...value, value: e.target.value }),
+  };
+
+  return (
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">
+        {config.multiline ? (
+          <Textarea rows={2} className="min-h-9" {...inputProps} />
+        ) : (
+          <Input type={config.inputType ?? "text"} {...inputProps} />
+        )}
+      </div>
+      <Select value={value.type} onValueChange={(type) => onChange({ ...value, type })}>
+        <SelectTrigger className="w-28 shrink-0 sm:w-32" aria-label={`${capitalize(config.noun)} type`}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {typeOptions.map((x) => (
+            <SelectItem key={x} value={x}>
+              {capitalize(x)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="shrink-0 text-muted-foreground"
+        aria-label={`Remove ${config.noun}`}
+        title={`Remove ${config.noun}`}
+        onClick={onRemove}
+      >
+        <XIcon />
+      </Button>
+    </div>
+  );
+}
+
+function TextField(props: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  multiline?: boolean;
+  className?: string;
+}) {
+  const { id, label, value, onChange, multiline, className } = props;
+  return (
+    <div className={className}>
+      <Label htmlFor={id} className="mb-2">
+        {label}
+      </Label>
+      {multiline ? (
+        <Textarea id={id} rows={3} value={value} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} />
+      )}
+    </div>
+  );
+}
 
 interface PropsType {
   collections: CachedCollection[];
@@ -110,256 +174,173 @@ interface PropsType {
   allGroups: ContactType[];
 }
 
-class ContactEdit extends React.PureComponent<PropsType> {
-  public state: {
-    uid: string;
-    fn: string;
-    lastName: string;
-    firstName: string;
-    middleName: string;
-    namePrefix: string;
-    nameSuffix: string;
-    phone: ValueType[];
-    email: ValueType[];
-    address: ValueType[];
-    impp: ValueType[];
-    org: string;
-    note: string;
-    title: string;
+interface NameState {
+  namePrefix: string;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  nameSuffix: string;
+}
 
-    collectionUid: string;
-    showDeleteDialog: boolean;
-    collectionGroups: Record<string, any>;
-    newGroups: string[];
-    originalGroups: Record<string, any>;
-  };
+function initialName(item?: ContactType): NameState {
+  const name: NameState = { namePrefix: "", firstName: "", middleName: "", lastName: "", nameSuffix: "" };
+  if (!item) {
+    return name;
+  }
+  if (item.n) {
+    name.lastName = item.n[0] ?? "";
+    name.firstName = item.n[1] ?? "";
+    name.middleName = item.n[2] ?? "";
+    name.namePrefix = item.n[3] ?? "";
+    name.nameSuffix = item.n[4] ?? "";
+    return name;
+  }
 
-  constructor(props: PropsType) {
-    super(props);
-    this.state = {
-      uid: "",
-      fn: "",
-      lastName: "",
-      firstName: "",
-      middleName: "",
-      namePrefix: "",
-      nameSuffix: "",
-      phone: [new ValueType()],
-      email: [new ValueType()],
-      address: [new ValueType()],
-      impp: [new ValueType("jabber")],
-      org: "",
-      note: "",
-      title: "",
+  let parts = item.fn.trim().split(",");
+  if (parts.length > 2 && parts[0] !== "" && parts[parts.length - 1] !== "") {
+    name.nameSuffix = parts.pop() || "";
+  }
+  parts = parts.join(",").split(" ");
+  if (parts.length === 1) {
+    name.firstName = parts[0];
+  } else if (parts.length === 2) {
+    name.firstName = parts[0];
+    name.lastName = parts[1];
+  } else if (parts.length > 2) {
+    name.firstName = parts.slice(0, parts.length - 2).join(" ");
+    name.middleName = parts[parts.length - 2];
+    name.lastName = parts[parts.length - 1];
+  }
+  return name;
+}
 
-      collectionUid: "",
-      showDeleteDialog: false,
-      collectionGroups: {},
-      newGroups: [],
-      originalGroups: [],
-    };
+function typeToString(type: unknown) {
+  if (Array.isArray(type)) {
+    return type.join(",").toLowerCase();
+  }
+  return typeof type === "string" ? type.toLowerCase() : "";
+}
 
-    if (this.props.item !== undefined) {
-      const contact = this.props.item;
+function propToValueTypes(comp: ICAL.Component, propName: string): ValueType[] {
+  return comp.getAllProperties(propName).map((prop) => {
+    const type = typeToString(prop.toJSON()[1].type) || "home";
+    let value = (prop.getFirstValue() as string) ?? "";
+    if (propName === "impp" && value.startsWith(`${type}:`)) {
+      value = value.substring(type.length + 1);
+    }
+    return { type, value };
+  });
+}
 
-      this.state.uid = contact.uid;
-      this.state.fn = contact.fn ? contact.fn : "";
-      if (contact.n) {
-        this.state.lastName = contact.n[0];
-        this.state.firstName = contact.n[1];
-        this.state.middleName = contact.n[2];
-        this.state.namePrefix = contact.n[3];
-        this.state.nameSuffix = contact.n[4];
-      } else {
-        let name = this.state.fn.trim().split(",");
-        if (name.length > 2 && name[0] !== "" && name[name.length - 1] !== "") {
-          this.state.nameSuffix = name.pop() || "";
+function propToString(comp: ICAL.Component, propName: string) {
+  const val = comp.getFirstPropertyValue(propName) as string | null;
+  return val ? val : "";
+}
+
+function collectionGroups(allGroups: ContactType[], collectionUid: string) {
+  const groups: Record<string, ContactType> = {};
+  for (const group of allGroups) {
+    if (collectionUid === group.collectionUid) {
+      groups[group.fn] = group;
+    }
+  }
+  return groups;
+}
+
+function addMetadata(item: ContactType, uid: string, isGroup: boolean) {
+  const comp = item.comp;
+  comp.updatePropertyWithValue("prodid", "-//iCal.js EteSync Web");
+  comp.updatePropertyWithValue("version", "4.0");
+  comp.updatePropertyWithValue("uid", uid);
+  comp.updatePropertyWithValue("rev", ICAL.Time.now());
+  if (isGroup) {
+    comp.updatePropertyWithValue("kind", "group");
+  }
+}
+
+export default function ContactEdit(props: PropsType) {
+  const { item, collections, allGroups } = props;
+
+  const [uid] = React.useState(() => item?.uid ?? uuid.v4());
+  const [name, setName] = React.useState(() => initialName(item));
+  const [multi, setMulti] = React.useState<Record<MultiField, ValueType[]>>(() =>
+    item
+      ? {
+          phone: propToValueTypes(item.comp, "tel"),
+          email: propToValueTypes(item.comp, "email"),
+          address: propToValueTypes(item.comp, "adr"),
+          impp: propToValueTypes(item.comp, "impp"),
         }
-        name = name.join(",").split(" ");
-        if (name.length === 1) {
-          this.state.firstName = name[0];
-        } else if (name.length === 2) {
-          this.state.firstName = name[0];
-          this.state.lastName = name[1];
-        } else if (name.length > 2) {
-          this.state.firstName = name.slice(0, name.length - 2).join(" ");
-          this.state.middleName = name[name.length - 2];
-          this.state.lastName = name[name.length - 1];
-        }
-      }
+      : { phone: [newValue()], email: [newValue()], address: [newValue()], impp: [newValue("jabber")] }
+  );
+  const [org, setOrg] = React.useState(() => (item ? propToString(item.comp, "org") : ""));
+  const [title, setTitle] = React.useState(() => (item ? propToString(item.comp, "title") : ""));
+  const [note, setNote] = React.useState(() => (item ? propToString(item.comp, "note") : ""));
+  const [collectionUid, setCollectionUid] = React.useState(
+    () => props.initialCollection ?? collections[0]?.collection.uid ?? ""
+  );
+  const [groupsOfCollection, setGroupsOfCollection] = React.useState(() => collectionGroups(allGroups, collectionUid));
+  const [originalGroups] = React.useState(() =>
+    Object.values(groupsOfCollection)
+      .filter((group) => group.members.includes(uid))
+      .map((group) => group.fn)
+  );
+  const [selectedGroups, setSelectedGroups] = React.useState<string[]>(originalGroups);
+  const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
 
-      // FIXME: Am I really getting all the values this way?
-      const propToValueType = (comp: ICAL.Component, propName: string) =>
-        comp
-          .getAllProperties(propName)
-          .map((prop) => new ValueType(prop.toJSON()[1].type, prop.getFirstValue() as string));
-
-      this.state.phone = propToValueType(contact.comp, "tel");
-      this.state.email = propToValueType(contact.comp, "email");
-      this.state.address = propToValueType(contact.comp, "adr");
-      this.state.impp = propToValueType(contact.comp, "impp");
-
-      const propToStringType = (comp: ICAL.Component, propName: string) => {
-        const val = comp.getFirstPropertyValue(propName) as string | null;
-        return val ? val : "";
-      };
-
-      this.state.org = propToStringType(contact.comp, "org");
-      this.state.title = propToStringType(contact.comp, "title");
-      this.state.note = propToStringType(contact.comp, "note");
-    } else {
-      this.state.uid = uuid.v4();
-    }
-
-    if (props.initialCollection) {
-      this.state.collectionUid = props.initialCollection;
-    } else if (props.collections[0]) {
-      this.state.collectionUid = props.collections[0].collection.uid;
-    }
-
-    this.state.collectionGroups = this.getCollectionGroups(this.state.collectionUid);
-    Object.values(this.state.collectionGroups).forEach((group: ContactType) => {
-      if (group.members.includes(this.state.uid)) {
-        this.state.newGroups.push(group.fn);
-        this.state.originalGroups[group.fn] = undefined;
-      }
-    });
-
-    this.onSubmit = this.onSubmit.bind(this);
-    this.addMetadata = this.addMetadata.bind(this);
-    this.getCollectionGroups = this.getCollectionGroups.bind(this);
-    this.handleChange = this.handleChange.bind(this);
-    this.handleInputChange = this.handleInputChange.bind(this);
-    this.handleCollectionChange = this.handleCollectionChange.bind(this);
-    this.reloadGroupSuggestions = this.reloadGroupSuggestions.bind(this);
-    this.handleValueTypeChange = this.handleValueTypeChange.bind(this);
-    this.addValueType = this.addValueType.bind(this);
-    this.removeValueType = this.removeValueType.bind(this);
-    this.onDeleteRequest = this.onDeleteRequest.bind(this);
+  function setNamePart(part: keyof NameState) {
+    return (value: string) => setName((prev) => ({ ...prev, [part]: value }));
   }
 
-  public addValueType(name: string, _type?: string) {
-    const type = _type ? _type : "home";
-    this.setState((prevState) => {
-      const newArray = (prevState as any)[name].slice(0);
-      newArray.push(new ValueType(type));
-      return {
-        ...prevState,
-        [name]: newArray,
-      };
-    });
+  function updateMulti(field: MultiField, update: (values: ValueType[]) => ValueType[]) {
+    setMulti((prev) => ({ ...prev, [field]: update(prev[field]) }));
   }
 
-  public removeValueType(name: string, idx: number) {
-    this.setState((prevState) => {
-      const newArray = (prevState as any)[name].slice(0);
-      newArray.splice(idx, 1);
-      return {
-        ...prevState,
-        [name]: newArray,
-      };
-    });
+  function onCollectionChange(value: string) {
+    setCollectionUid(value);
+    setGroupsOfCollection(collectionGroups(allGroups, value));
+    setSelectedGroups([]);
   }
 
-  public handleValueTypeChange(name: string, idx: number, value: ValueType) {
-    this.setState((prevState) => {
-      const newArray = (prevState as any)[name].slice(0);
-      newArray[idx] = value;
-      return {
-        ...prevState,
-        [name]: newArray,
-      };
-    });
-  }
-
-  public handleChange(name: string, value: string | string[]) {
-    this.setState({
-      [name]: value,
-    });
-  }
-
-  public getCollectionGroups(collectionUid: string) {
-    const groups: Record<string, any> = {};
-    this.props.allGroups.forEach((group) => {
-      if (collectionUid === group.collectionUid) {
-        groups[group.fn] = group;
-      }
-    });
-    return groups;
-  }
-
-  public reloadGroupSuggestions(collectionUid: string) {
-    this.setState({
-      collectionGroups: this.getCollectionGroups(collectionUid),
-      newGroups: [],
-    });
-  }
-
-  public handleCollectionChange(contact: any) {
-    const name = contact.target.name;
-    const value = contact.target.value;
-    this.reloadGroupSuggestions(value);
-    this.handleChange(name, value);
-  }
-
-  public handleInputChange(contact: any) {
-    const name = contact.target.name;
-    const value = contact.target.value;
-    this.handleChange(name, value);
-  }
-
-  public addMetadata(item: ContactType, uid: string, isGroup: boolean) {
-    const comp = item.comp;
-    comp.updatePropertyWithValue("prodid", "-//iCal.js EteSync Web");
-    comp.updatePropertyWithValue("version", "4.0");
-    comp.updatePropertyWithValue("uid", uid);
-    comp.updatePropertyWithValue("rev", ICAL.Time.now());
-    if (isGroup) {
-      comp.updatePropertyWithValue("kind", "group");
-    }
-  }
-
-  public onSubmit(e: React.FormEvent<any>) {
+  function onSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    const contact = this.props.item ? this.props.item.clone() : new ContactType(new ICAL.Component(["vcard", [], []]));
+    const contact = item ? item.clone() : new ContactType(new ICAL.Component(["vcard", [], []]));
 
     const comp = contact.comp;
-    this.addMetadata(contact, this.state.uid, false);
+    addMetadata(contact, uid, false);
 
-    // Add new groups
-    this.state.newGroups.forEach((group) => {
-      if (!this.state.collectionGroups[group]) {
+    for (const group of selectedGroups) {
+      if (!groupsOfCollection[group]) {
         const newGroup = new ContactType(new ICAL.Component(["vcard", [], []]));
-        this.addMetadata(newGroup, uuid.v4(), true);
+        addMetadata(newGroup, uuid.v4(), true);
         newGroup.comp.updatePropertyWithValue("fn", group.trim());
-        newGroup.comp.updatePropertyWithValue("member", `urn:uuid:${this.state.uid}`);
-        this.props.onSave(newGroup, this.state.collectionUid, undefined);
-      } else if (!(group in this.state.originalGroups)) {
-        const oldGroup = this.state.collectionGroups[group];
+        newGroup.comp.updatePropertyWithValue("member", `urn:uuid:${uid}`);
+        props.onSave(newGroup, collectionUid, undefined);
+      } else if (!originalGroups.includes(group)) {
+        const oldGroup = groupsOfCollection[group];
         const updatedGroup = oldGroup.clone();
-        updatedGroup.comp.addPropertyWithValue("member", `urn:uuid:${this.state.uid}`);
-        this.props.onSave(updatedGroup, this.state.collectionUid, oldGroup);
+        updatedGroup.comp.addPropertyWithValue("member", `urn:uuid:${uid}`);
+        props.onSave(updatedGroup, collectionUid, oldGroup);
       }
-    });
+    }
 
-    // Remove deleted groups
-    Object.keys(this.state.originalGroups)
-      .filter((x) => !this.state.newGroups.includes(x))
-      .forEach((removed) => {
-        const deletedGroup = this.state.collectionGroups[removed];
-        const updatedGroup = deletedGroup.clone();
-        const members = updatedGroup.members.filter((uid: string) => uid !== this.state.uid);
-        updatedGroup.comp.removeAllProperties("member");
-        members.forEach((m: string) => updatedGroup.comp.addPropertyWithValue("member", `urn:uuid:${m}`));
-        this.props.onSave(updatedGroup, this.state.collectionUid, deletedGroup);
-      });
+    for (const removed of originalGroups.filter((x) => !selectedGroups.includes(x))) {
+      const deletedGroup = groupsOfCollection[removed];
+      const updatedGroup = deletedGroup.clone();
+      const members = updatedGroup.members.filter((member) => member !== uid);
+      updatedGroup.comp.removeAllProperties("member");
+      for (const member of members) {
+        updatedGroup.comp.addPropertyWithValue("member", `urn:uuid:${member}`);
+      }
+      props.onSave(updatedGroup, collectionUid, deletedGroup);
+    }
 
-    const lastName = this.state.lastName.trim();
-    const firstName = this.state.firstName.trim();
-    const middleName = this.state.middleName.trim();
-    const namePrefix = this.state.namePrefix.trim();
-    const nameSuffix = this.state.nameSuffix.trim();
+    const lastName = name.lastName.trim();
+    const firstName = name.firstName.trim();
+    const middleName = name.middleName.trim();
+    const namePrefix = name.namePrefix.trim();
+    const nameSuffix = name.nameSuffix.trim();
 
     let fn = `${namePrefix} ${firstName} ${middleName} ${lastName}`.trim();
 
@@ -370,282 +351,168 @@ class ContactEdit extends React.PureComponent<PropsType> {
     }
 
     comp.updatePropertyWithValue("fn", fn);
+    comp.updatePropertyWithValue("n", [lastName, firstName, middleName, namePrefix, nameSuffix]);
 
-    const name = [lastName, firstName, middleName, namePrefix, nameSuffix];
-
-    comp.updatePropertyWithValue("n", name);
-
-    function setProperties(name: string, source: ValueType[]) {
-      comp.removeAllProperties(name);
-      source.forEach((x) => {
+    function setProperties(propName: string, source: ValueType[]) {
+      comp.removeAllProperties(propName);
+      for (const x of source) {
         if (x.value === "") {
-          return;
+          continue;
         }
 
-        const prop = new ICAL.Property(name, comp);
-        prop.setParameter("type", x.type);
+        const prop = new ICAL.Property(propName, comp);
+        prop.setParameter("type", x.type.includes(",") ? x.type.split(",") : x.type);
         prop.setValue(x.value);
         comp.addProperty(prop);
-      });
-    }
-
-    setProperties("tel", this.state.phone);
-    setProperties("email", this.state.email);
-    setProperties("adr", this.state.address);
-    setProperties(
-      "impp",
-      this.state.impp.map((x) => ({ type: x.type, value: `${x.type}:${x.value}` }))
-    );
-
-    function setProperty(name: string, value: string) {
-      comp.removeAllProperties(name);
-      if (value !== "") {
-        comp.updatePropertyWithValue(name, value);
       }
     }
 
-    setProperty("org", this.state.org);
-    setProperty("title", this.state.title);
-    setProperty("note", this.state.note);
-
-    this.props.onSave(contact, this.state.collectionUid, this.props.item).then(() => {
-      this.props.history.goBack();
-    });
-  }
-
-  public onDeleteRequest() {
-    this.setState({
-      showDeleteDialog: true,
-    });
-  }
-
-  public render() {
-    const styles = {
-      form: {},
-      fullWidth: {
-        width: "100%",
-        boxSizing: "border-box" as any,
-      },
-      submit: {
-        marginTop: 40,
-        marginBottom: 20,
-        textAlign: "right" as any,
-      },
-    };
-
-    return (
-      <React.Fragment>
-        <h2>{this.props.item ? "Edit Contact" : "New Contact"}</h2>
-        <form style={styles.form} onSubmit={this.onSubmit}>
-          <FormControl disabled={this.props.item !== undefined} style={styles.fullWidth}>
-            <InputLabel id="saving-to-label">Saving to</InputLabel>
-            <Select
-              labelId="saving-to-label"
-              name="collectionUid"
-              value={this.state.collectionUid}
-              onChange={this.handleCollectionChange}
-            >
-              {this.props.collections.map((x) => (
-                <MenuItem key={x.collection.uid} value={x.collection.uid}>
-                  {x.metadata.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-
-          <TextField
-            name="namePrefix"
-            placeholder="Prefix"
-            style={{ marginTop: "2rem", ...styles.fullWidth }}
-            value={this.state.namePrefix}
-            onChange={this.handleInputChange}
-          />
-
-          <TextField
-            name="firstName"
-            placeholder="First name"
-            style={{ marginTop: "2rem", ...styles.fullWidth }}
-            value={this.state.firstName}
-            onChange={this.handleInputChange}
-          />
-
-          <TextField
-            name="middleName"
-            placeholder="Middle name"
-            style={{ marginTop: "2rem", ...styles.fullWidth }}
-            value={this.state.middleName}
-            onChange={this.handleInputChange}
-          />
-
-          <TextField
-            name="lastName"
-            placeholder="Last name"
-            style={{ marginTop: "2rem", ...styles.fullWidth }}
-            value={this.state.lastName}
-            onChange={this.handleInputChange}
-          />
-
-          <TextField
-            name="nameSuffix"
-            placeholder="Suffix"
-            style={{ marginTop: "2rem", ...styles.fullWidth }}
-            value={this.state.nameSuffix}
-            onChange={this.handleInputChange}
-          />
-
-          <div>
-            Phone numbers
-            <IconButton onClick={() => this.addValueType("phone")} title="Add phone number">
-              <IconAdd />
-            </IconButton>
-          </div>
-          {this.state.phone.map((x, idx) => (
-            <ValueTypeComponent
-              key={idx}
-              name="phone"
-              placeholder="Phone"
-              types={telTypes}
-              value={x}
-              onClearRequest={(name: string) => this.removeValueType(name, idx)}
-              onChange={(name: string, type: string, value: string) =>
-                this.handleValueTypeChange(name, idx, { type, value })
-              }
-            />
-          ))}
-
-          <div>
-            Emails
-            <IconButton onClick={() => this.addValueType("email")} title="Add email address">
-              <IconAdd />
-            </IconButton>
-          </div>
-          {this.state.email.map((x, idx) => (
-            <ValueTypeComponent
-              key={idx}
-              name="email"
-              placeholder="Email"
-              types={emailTypes}
-              value={x}
-              onClearRequest={(name: string) => this.removeValueType(name, idx)}
-              onChange={(name: string, type: string, value: string) =>
-                this.handleValueTypeChange(name, idx, { type, value })
-              }
-            />
-          ))}
-
-          <div>
-            IMPP
-            <IconButton onClick={() => this.addValueType("impp", "jabber")} title="Add impp address">
-              <IconAdd />
-            </IconButton>
-          </div>
-          {this.state.impp.map((x, idx) => (
-            <ValueTypeComponent
-              key={idx}
-              name="impp"
-              placeholder="IMPP"
-              types={imppTypes}
-              value={x}
-              onClearRequest={(name: string) => this.removeValueType(name, idx)}
-              onChange={(name: string, type: string, value: string) =>
-                this.handleValueTypeChange(name, idx, { type, value })
-              }
-            />
-          ))}
-
-          <div>
-            Addresses
-            <IconButton onClick={() => this.addValueType("address")} title="Add address">
-              <IconAdd />
-            </IconButton>
-          </div>
-          {this.state.address.map((x, idx) => (
-            <ValueTypeComponent
-              key={idx}
-              name="address"
-              placeholder="Address"
-              types={addressTypes}
-              multiline
-              value={x}
-              onClearRequest={(name: string) => this.removeValueType(name, idx)}
-              onChange={(name: string, type: string, value: string) =>
-                this.handleValueTypeChange(name, idx, { type, value })
-              }
-            />
-          ))}
-
-          <TextField
-            name="org"
-            placeholder="Organization"
-            style={styles.fullWidth}
-            value={this.state.org}
-            onChange={this.handleInputChange}
-          />
-
-          <TextField
-            name="title"
-            placeholder="Title"
-            style={styles.fullWidth}
-            value={this.state.title}
-            onChange={this.handleInputChange}
-          />
-
-          <TextField
-            name="note"
-            multiline
-            placeholder="Note"
-            style={styles.fullWidth}
-            value={this.state.note}
-            onChange={this.handleInputChange}
-          />
-          <Autocomplete
-            style={styles.fullWidth}
-            freeSolo
-            multiple
-            clearOnBlur
-            selectOnFocus
-            options={Object.keys(this.state.collectionGroups)}
-            value={this.state.newGroups}
-            onChange={(_e, value) => this.handleChange("newGroups", value)}
-            renderInput={(params) => <TextField {...params} variant="standard" label="Groups" fullWidth />}
-          />
-
-          <div style={styles.submit}>
-            <Button variant="contained" onClick={this.props.onCancel}>
-              <IconCancel style={{ marginRight: 8 }} />
-              Cancel
-            </Button>
-
-            {this.props.item && (
-              <Button
-                variant="contained"
-                style={{ marginLeft: 15, backgroundColor: colors.red[500], color: "white" }}
-                onClick={this.onDeleteRequest}
-              >
-                <IconDelete style={{ marginRight: 8 }} />
-                Delete
-              </Button>
-            )}
-
-            <Button type="submit" variant="contained" color="secondary" style={{ marginLeft: 15 }}>
-              <IconSave style={{ marginRight: 8 }} />
-              Save
-            </Button>
-          </div>
-        </form>
-
-        <ConfirmationDialog
-          title="Delete Confirmation"
-          labelOk="Delete"
-          open={this.state.showDeleteDialog}
-          onOk={() => this.props.onDelete(this.props.item!, this.props.initialCollection!)}
-          onCancel={() => this.setState({ showDeleteDialog: false })}
-        >
-          Are you sure you would like to delete this contact?
-        </ConfirmationDialog>
-      </React.Fragment>
+    setProperties("tel", multi.phone);
+    setProperties("email", multi.email);
+    setProperties("adr", multi.address);
+    setProperties(
+      "impp",
+      multi.impp.map((x) => ({ type: x.type, value: x.value === "" ? "" : `${x.type}:${x.value}` }))
     );
-  }
-}
 
-export default ContactEdit;
+    function setProperty(propName: string, value: string) {
+      comp.removeAllProperties(propName);
+      if (value !== "") {
+        comp.updatePropertyWithValue(propName, value);
+      }
+    }
+
+    setProperty("org", org);
+    setProperty("title", title);
+    setProperty("note", note);
+
+    props.onSave(contact, collectionUid, item).then(() => {
+      props.history.goBack();
+    });
+  }
+
+  return (
+    <>
+      <h2 className="text-2xl font-semibold">{item ? "Edit Contact" : "New Contact"}</h2>
+      <form className="flex flex-col gap-5" onSubmit={onSubmit}>
+        <CollectionSelect
+          id="contact-collection"
+          collections={collections}
+          value={collectionUid}
+          disabled={item !== undefined}
+          onChange={onCollectionChange}
+        />
+
+        <FormSection title="Name">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextField
+              id="contact-prefix"
+              label="Prefix"
+              value={name.namePrefix}
+              onChange={setNamePart("namePrefix")}
+            />
+            <TextField
+              id="contact-first-name"
+              label="First name"
+              value={name.firstName}
+              onChange={setNamePart("firstName")}
+            />
+            <TextField
+              id="contact-middle-name"
+              label="Middle name"
+              value={name.middleName}
+              onChange={setNamePart("middleName")}
+            />
+            <TextField
+              id="contact-last-name"
+              label="Last name"
+              value={name.lastName}
+              onChange={setNamePart("lastName")}
+            />
+            <TextField
+              id="contact-suffix"
+              label="Suffix"
+              value={name.nameSuffix}
+              onChange={setNamePart("nameSuffix")}
+            />
+          </div>
+        </FormSection>
+
+        {(Object.keys(multiFields) as MultiField[]).map((field) => {
+          const config = multiFields[field];
+          return (
+            <FormSection
+              key={field}
+              title={config.title}
+              action={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Add ${config.noun}`}
+                  title={`Add ${config.noun}`}
+                  onClick={() => updateMulti(field, (values) => [...values, newValue(config.defaultType)])}
+                >
+                  <PlusIcon />
+                  Add
+                </Button>
+              }
+            >
+              {multi[field].length === 0 ? (
+                <p className="text-sm text-muted-foreground">None</p>
+              ) : (
+                multi[field].map((value, idx) => (
+                  <ValueRow
+                    key={idx}
+                    id={`contact-${field}-${idx}`}
+                    config={config}
+                    value={value}
+                    onChange={(newVal) =>
+                      updateMulti(field, (values) => values.map((x, i) => (i === idx ? newVal : x)))
+                    }
+                    onRemove={() => updateMulti(field, (values) => values.filter((_x, i) => i !== idx))}
+                  />
+                ))
+              )}
+            </FormSection>
+          );
+        })}
+
+        <FormSection title="Work">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextField id="contact-org" label="Organization" value={org} onChange={setOrg} />
+            <TextField id="contact-title" label="Title" value={title} onChange={setTitle} />
+          </div>
+        </FormSection>
+
+        <FormSection title="More">
+          <TextField id="contact-note" label="Note" value={note} onChange={setNote} multiline />
+          <div>
+            <Label htmlFor="contact-groups" className="mb-2">
+              Groups
+            </Label>
+            <GroupsInput
+              id="contact-groups"
+              value={selectedGroups}
+              options={Object.keys(groupsOfCollection)}
+              onChange={setSelectedGroups}
+            />
+          </div>
+        </FormSection>
+
+        <FormActions onCancel={props.onCancel} onDelete={item ? () => setShowDeleteDialog(true) : undefined} />
+      </form>
+
+      <ConfirmationDialog
+        title="Delete Confirmation"
+        labelOk="Delete"
+        destructive
+        open={showDeleteDialog}
+        onOk={() => props.onDelete(item!, props.initialCollection!)}
+        onCancel={() => setShowDeleteDialog(false)}
+      >
+        Are you sure you would like to delete this contact?
+      </ConfirmationDialog>
+    </>
+  );
+}

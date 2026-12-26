@@ -6,9 +6,9 @@ import { Switch, Route, useHistory } from "react-router";
 
 import * as Etebase from "etebase";
 
-import { Button, useTheme } from "@material-ui/core";
-import IconEdit from "@material-ui/icons/Edit";
-import IconChangeHistory from "@material-ui/icons/ChangeHistory";
+import { HistoryIcon, PencilIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 import { ContactType, type PimType } from "../pim-types";
 import { useCredentials } from "../credentials";
@@ -40,7 +40,6 @@ const decryptItems = getDecryptItemsFunction(colType, ContactType.parse);
 export default function ContactsMain() {
   const [entries, setEntries] = React.useState<Map<string, Map<string, ContactType>>>();
   const [cachedCollections, setCachedCollections] = React.useState<CachedCollection[]>();
-  const theme = useTheme();
   const history = useHistory();
   const etebase = useCredentials()!;
   const collections = useCollections(etebase, colType);
@@ -79,7 +78,7 @@ export default function ContactsMain() {
     history.goBack();
   }
 
-  const flatEntries = [];
+  const flatEntries: ContactType[] = [];
   for (const col of entries.values()) {
     for (const item of col.values()) {
       flatEntries.push(item);
@@ -87,15 +86,6 @@ export default function ContactsMain() {
   }
 
   const allGroups = flatEntries.filter((x) => x.group);
-
-  const styles = {
-    button: {
-      marginLeft: theme.spacing(1),
-    },
-    leftIcon: {
-      marginRight: theme.spacing(1),
-    },
-  };
 
   return (
     <Switch>
@@ -185,32 +175,42 @@ export default function ContactsMain() {
                 )}
               </Route>
               <Route path={routeResolver.getRoute("pim.contacts._id")} exact>
-                <div style={{ textAlign: "right", marginBottom: 15 }}>
+                <div className="flex flex-wrap justify-end gap-2">
                   <Button
-                    variant="contained"
-                    style={styles.button}
+                    variant="outline"
                     onClick={() =>
                       history.push(
                         routeResolver.getRoute("pim.contacts._id.log", { itemUid: getItemNavigationUid(item) })
                       )
                     }
                   >
-                    <IconChangeHistory style={styles.leftIcon} />
+                    <HistoryIcon />
                     Change History
                   </Button>
 
                   <Button
-                    color="secondary"
-                    variant="contained"
                     disabled={readOnly}
-                    style={{ ...styles.button, marginLeft: 15 }}
                     onClick={() => history.push(routeResolver.getRoute(path, { itemUid: getItemNavigationUid(item) }))}
                   >
-                    <IconEdit style={styles.leftIcon} />
+                    <PencilIcon />
                     Edit
                   </Button>
                 </div>
-                <Contact item={item} />
+                <Contact
+                  item={item}
+                  groups={
+                    item.group
+                      ? undefined
+                      : allGroups.filter((g) => g.collectionUid === item.collectionUid && g.members.includes(item.uid))
+                  }
+                  members={
+                    item.group
+                      ? flatEntries.filter(
+                          (c) => !c.group && c.collectionUid === item.collectionUid && item.members.includes(c.uid)
+                        )
+                      : undefined
+                  }
+                />
               </Route>
               <PageNotFoundRoute />
             </Switch>

@@ -2,110 +2,73 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-
-import { createSelector } from "reselect";
-
-import * as colors from "@material-ui/core/colors";
-import { AutoSizer, List as VirtualizedList } from "react-virtualized";
+import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { Avatar } from "../widgets/Avatar";
-import { List, ListItem } from "../widgets/List";
 
 import type { ContactType } from "../pim-types";
 
-function getContactColor(contact: ContactType) {
-  const colorOptions = [
-    colors.red[500],
-    colors.pink[500],
-    colors.purple[500],
-    colors.deepPurple[500],
-    colors.indigo[500],
-    colors.blue[500],
-    colors.lightBlue[500],
-    colors.cyan[500],
-    colors.teal[500],
-    colors.green[500],
-    colors.lightGreen[500],
-    colors.lime[500],
-    colors.yellow[500],
-    colors.amber[500],
-    colors.orange[500],
-    colors.deepOrange[500],
-  ];
-
-  if (!contact.uid) {
-    console.error(`Contact uid is null for contact ${contact.fn}`);
-    console.error(contact.toIcal());
-    return colorOptions[0];
-  }
-
-  let sum = 0;
-  const uid = contact.uid;
-  for (let i = 0; i < uid.length; i++) {
-    sum += uid.charCodeAt(i);
-  }
-
-  return colorOptions[sum % colorOptions.length];
-}
-
-const AddressBookItem = React.memo((_props: any) => {
-  const { style, entry, onClick } = _props;
-  const name = entry.fn;
-
-  return (
-    <ListItem
-      style={style}
-      leftIcon={<Avatar style={{ backgroundColor: getContactColor(entry) }}>{name?.[0]?.toUpperCase()}</Avatar>}
-      primaryText={name}
-      onClick={() => onClick(entry)}
-    />
-  );
-});
-
-const sortSelector = createSelector(
-  (entries: ContactType[]) => entries,
-  (entries) => {
-    return entries.sort((_a, _b) => {
-      const a = _a.fn ?? "";
-      const b = _b.fn ?? "";
-
-      return a.localeCompare(b, undefined, { sensitivity: "base" });
-    });
-  }
-);
+const ROW_HEIGHT = 56;
 
 interface PropsType {
   entries: ContactType[];
   onItemClick: (contact: ContactType) => void;
   filter?: (a: ContactType) => boolean;
+  emptyState?: React.ReactNode;
 }
 
-class AddressBook extends React.PureComponent<PropsType> {
-  public render() {
-    const sortedEntries = sortSelector(this.props.entries);
+export default function AddressBook(props: PropsType) {
+  const { entries, filter, onItemClick, emptyState } = props;
+  const scrollRef = React.useRef<HTMLDivElement>(null);
 
-    const entries = this.props.filter ? sortedEntries.filter(this.props.filter) : sortedEntries;
+  const sortedEntries = React.useMemo(
+    () => [...entries].sort((a, b) => (a.fn ?? "").localeCompare(b.fn ?? "", undefined, { sensitivity: "base" })),
+    [entries]
+  );
+  const visibleEntries = React.useMemo(
+    () => (filter ? sortedEntries.filter(filter) : sortedEntries),
+    [sortedEntries, filter]
+  );
 
-    return (
-      <List aria-label="Contacts" style={{ height: "calc(100vh - 350px)" }}>
-        <AutoSizer>
-          {({ height, width }) => (
-            <VirtualizedList
-              width={width}
-              height={height}
-              rowCount={entries.length}
-              rowHeight={56}
-              rowRenderer={({ index, key, style }) => {
-                return (
-                  <AddressBookItem key={key} style={style} entry={entries[index]} onClick={this.props.onItemClick} />
-                );
-              }}
-            />
-          )}
-        </AutoSizer>
-      </List>
-    );
-  }
+  const virtualizer = useVirtualizer({
+    count: visibleEntries.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 8,
+    getItemKey: (index) => {
+      const entry = visibleEntries[index];
+      return `${entry.collectionUid}|${entry.itemUid ?? entry.uid}`;
+    },
+  });
+
+  React.useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [filter]);
+
+  return (
+    <div ref={scrollRef} className="h-full overflow-y-auto">
+      <ul aria-label="Contacts" className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+        {virtualizer.getVirtualItems().map((row) => {
+          const entry = visibleEntries[row.index];
+          return (
+            <li
+              key={row.key}
+              className="absolute top-0 left-0 w-full"
+              style={{ height: row.size, transform: `translateY(${row.start}px)` }}
+            >
+              <button
+                type="button"
+                className="flex h-full w-full items-center gap-3 px-4 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                onClick={() => onItemClick(entry)}
+              >
+                <Avatar name={entry.fn} seed={entry.uid} />
+                <span className="min-w-0 flex-1 truncate">{entry.fn}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {visibleEntries.length === 0 && emptyState}
+    </div>
+  );
 }
-
-export default AddressBook;

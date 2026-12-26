@@ -4,210 +4,294 @@
 import * as React from "react";
 import type ICAL from "ical.js";
 import moment from "moment";
+import {
+  BriefcaseBusinessIcon,
+  CakeIcon,
+  CheckIcon,
+  CopyIcon,
+  HeartIcon,
+  InfoIcon,
+  MailIcon,
+  MapPinIcon,
+  MessageCircleIcon,
+  PhoneIcon,
+  StickyNoteIcon,
+  TagIcon,
+  UsersIcon,
+} from "lucide-react";
 
-import { List, ListItem, ListDivider as Divider } from "../widgets/List";
-import IconHome from "@material-ui/icons/Home";
-import IconDate from "@material-ui/icons/DateRange";
-import CommunicationCall from "@material-ui/icons/Call";
-import CommunicationChatBubble from "@material-ui/icons/ChatBubble";
-import CommunicationEmail from "@material-ui/icons/Email";
-import CopyIcon from "../icons/Copy";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 import PimItemHeader from "../components/PimItemHeader";
+import { Avatar } from "../widgets/Avatar";
 
 import type { ContactType } from "../pim-types";
-import { IconButton, Avatar } from "@material-ui/core";
 
-class Contact extends React.PureComponent {
-  public props: {
-    item?: ContactType;
-  };
+function CopyButton(props: { text: string }) {
+  const [copied, setCopied] = React.useState(false);
 
-  public render() {
-    if (this.props.item === undefined) {
-      throw Error("Contact should be defined!");
+  React.useEffect(() => {
+    if (!copied) {
+      return undefined;
     }
+    const id = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(id);
+  }, [copied]);
 
-    const contact = this.props.item;
-    const name = contact.fn;
-
-    const revProp = contact.comp.getFirstProperty("rev");
-    const lastModified = revProp
-      ? `Modified: ${moment((revProp.getFirstValue() as ICAL.Time).toJSDate()).format("LLLL")}`
-      : undefined;
-
-    const lists = [];
-
-    function getAllType(
-      propName: string,
-      props_: any,
-      valueToHref?: (value: string, type: string) => string,
-      primaryTransform?: (value: string, type: string) => string,
-      secondaryTransform?: (value: string, type: string) => string
-    ) {
-      return contact.comp.getAllProperties(propName).map((prop, idx) => {
-        const type = prop.toJSON()[1].type;
-        const values = prop.getValues().map((val) => {
-          const primaryText = primaryTransform ? primaryTransform(val, type) : val;
-          const clipboardButton = (
-            <IconButton
-              onClick={(e) => {
-                e.preventDefault();
-                (window as any).navigator.clipboard.writeText(primaryText);
-              }}
-            >
-              <CopyIcon />
-            </IconButton>
-          );
-
-          const { ref, ...props } = props_;
-
-          return (
-            <ListItem
-              key={idx}
-              href={valueToHref ? valueToHref(val, type) : undefined}
-              primaryText={primaryText}
-              rightIcon={clipboardButton}
-              secondaryText={secondaryTransform ? secondaryTransform(val, type) : type}
-              {...props}
-            />
-          );
-        });
-        return values;
-      });
-    }
-
-    lists.push(
-      getAllType(
-        "tel",
-        {
-          leftIcon: <CommunicationCall />,
-        },
-        (x) => `tel:${x}`
-      )
-    );
-
-    lists.push(
-      getAllType(
-        "email",
-        {
-          leftIcon: <CommunicationEmail />,
-        },
-        (x) => `mailto:${x}`
-      )
-    );
-
-    lists.push(
-      getAllType(
-        "impp",
-        {
-          leftIcon: <CommunicationChatBubble />,
-        },
-        (x) => x,
-        (x) => x.substring(x.indexOf(":") + 1),
-        (x) => x.substring(0, x.indexOf(":"))
-      )
-    );
-
-    lists.push(
-      getAllType("adr", {
-        leftIcon: <IconHome />,
-      })
-    );
-
-    lists.push(
-      getAllType(
-        "bday",
-        {
-          leftIcon: <IconDate />,
-        },
-        undefined,
-        (x: any) => moment(x.toJSDate()).format("dddd, LL"),
-        () => "Birthday"
-      )
-    );
-
-    lists.push(
-      getAllType(
-        "anniversary",
-        {
-          leftIcon: <IconDate />,
-        },
-        undefined,
-        (x: any) => moment(x.toJSDate()).format("dddd, LL"),
-        () => "Anniversary"
-      )
-    );
-
-    const skips = [
-      "tel",
-      "email",
-      "impp",
-      "adr",
-      "bday",
-      "anniversary",
-      "rev",
-      "prodid",
-      "uid",
-      "fn",
-      "n",
-      "version",
-      "photo",
-      "note",
-    ];
-    const theRest = contact.comp
-      .getAllProperties()
-      .filter((prop) => skips.indexOf(prop.name) === -1)
-      .map((prop, idx) => {
-        const values = prop.getValues().map((_val) => {
-          const val = _val instanceof String ? _val : _val.toString();
-          return <ListItem key={idx} insetChildren primaryText={val} secondaryText={prop.name} />;
-        });
-        return values;
-      });
-
-    {
-      const note = contact.comp.getFirstPropertyValue("note") as string | null;
-      const item = (
-        <ListItem key="note" insetChildren secondaryText="note">
-          <pre style={{ wordWrap: "break-word", whiteSpace: "pre-wrap", overflowX: "auto" }}>{note}</pre>
-        </ListItem>
-      );
-      theRest.push([item]);
-    }
-
-    function listIfNotEmpty(items: JSX.Element[][]) {
-      if (items.length > 0) {
-        return (
-          <React.Fragment>
-            <List>{items}</List>
-            <List>
-              <Divider inset />
-            </List>
-          </React.Fragment>
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className="text-muted-foreground"
+      aria-label={copied ? "Copied" : "Copy"}
+      title={copied ? "Copied" : "Copy"}
+      onClick={() => {
+        navigator.clipboard?.writeText(props.text).then(
+          () => setCopied(true),
+          () => undefined
         );
-      } else {
-        return undefined;
-      }
-    }
-
-    const contactImageSrc = contact.comp.getFirstProperty("photo")?.getFirstValue() as string | undefined;
-
-    return (
-      <div>
-        <PimItemHeader
-          text={name}
-          rightItem={contactImageSrc && <Avatar style={{ width: "3em", height: "3em" }} src={contactImageSrc} />}
-        >
-          {lastModified && <span style={{ fontSize: "90%" }}>{lastModified}</span>}
-        </PimItemHeader>
-        {lists.map((list, idx) => (
-          <React.Fragment key={idx}>{listIfNotEmpty(list)}</React.Fragment>
-        ))}
-        <List>{theRest}</List>
-      </div>
-    );
-  }
+      }}
+    >
+      {copied ? <CheckIcon /> : <CopyIcon />}
+    </Button>
+  );
 }
 
-export default Contact;
+interface RowType {
+  primary: string;
+  secondary?: string;
+  href?: string;
+  copy?: boolean;
+  multiline?: boolean;
+}
+
+function Section(props: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="flex gap-4 py-4">
+      <span className="mt-0.5 flex size-5 shrink-0 text-muted-foreground [&_svg]:size-5" aria-hidden>
+        {props.icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{props.title}</h3>
+        {props.children}
+      </div>
+    </section>
+  );
+}
+
+function Rows(props: { rows: RowType[] }) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {props.rows.map((row, idx) => (
+        <li key={idx} className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            {row.href ? (
+              <a href={row.href} className="break-words text-link hover:underline">
+                {row.primary}
+              </a>
+            ) : (
+              <span className={row.multiline ? "break-words whitespace-pre-wrap" : "break-words"}>{row.primary}</span>
+            )}
+            {row.secondary && <span className="ml-2 text-sm text-muted-foreground">{row.secondary}</span>}
+          </div>
+          {row.copy && <CopyButton text={row.primary} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function valueToString(value: unknown): string {
+  if (Array.isArray(value)) {
+    return value
+      .flat()
+      .map((x) => valueToString(x))
+      .filter((x) => x !== "")
+      .join(", ");
+  }
+  if (value === null || value === undefined) {
+    return "";
+  }
+  return value.toString();
+}
+
+function capitalize(x: string) {
+  return x.charAt(0).toUpperCase() + x.slice(1).toLowerCase();
+}
+
+function typeLabel(prop: ICAL.Property) {
+  const type = prop.getParameter("type") as string | string[] | undefined;
+  const types = (Array.isArray(type) ? type : type ? [type] : []).filter((x) => x.toLowerCase() !== "pref");
+  return types.map(capitalize).join(", ") || undefined;
+}
+
+function formatDate(value: any) {
+  if (value && typeof value.toJSDate === "function") {
+    return moment(value.toJSDate()).format("dddd, LL");
+  }
+  return valueToString(value);
+}
+
+const handledProps = [
+  "tel",
+  "email",
+  "impp",
+  "adr",
+  "bday",
+  "anniversary",
+  "org",
+  "title",
+  "note",
+  "rev",
+  "prodid",
+  "uid",
+  "fn",
+  "n",
+  "version",
+  "photo",
+  "kind",
+  "member",
+];
+
+interface PropsType {
+  item: ContactType;
+  groups?: ContactType[];
+  members?: ContactType[];
+}
+
+export default function Contact(props: PropsType) {
+  const { item: contact, groups, members } = props;
+  const comp = contact.comp;
+  const name = contact.fn;
+
+  const revProp = comp.getFirstProperty("rev");
+  const lastModified = revProp
+    ? `Modified: ${moment((revProp.getFirstValue() as ICAL.Time).toJSDate()).format("LLLL")}`
+    : undefined;
+
+  function rows(propName: string, toRow: (value: any, prop: ICAL.Property) => RowType): RowType[] {
+    return comp
+      .getAllProperties(propName)
+      .flatMap((prop) => prop.getValues().map((value) => toRow(value, prop)))
+      .filter((row) => row.primary !== "");
+  }
+
+  const phones = rows("tel", (value, prop) => {
+    const primary = valueToString(value);
+    return { primary, secondary: typeLabel(prop), href: `tel:${primary.replace(/^tel:/, "")}`, copy: true };
+  });
+  const emails = rows("email", (value, prop) => {
+    const primary = valueToString(value);
+    return { primary, secondary: typeLabel(prop), href: `mailto:${primary}`, copy: true };
+  });
+  const impps = rows("impp", (value) => {
+    const raw = valueToString(value);
+    const sep = raw.indexOf(":");
+    return {
+      primary: raw.substring(sep + 1),
+      secondary: sep > 0 ? capitalize(raw.substring(0, sep)) : undefined,
+      href: raw,
+      copy: true,
+    };
+  });
+  const addresses = rows("adr", (value, prop) => ({
+    primary: valueToString(value),
+    secondary: typeLabel(prop),
+    copy: true,
+    multiline: true,
+  }));
+  const dates = [
+    ...rows("bday", (value) => ({ primary: formatDate(value), secondary: "Birthday" })),
+    ...rows("anniversary", (value) => ({ primary: formatDate(value), secondary: "Anniversary" })),
+  ];
+  const work = [
+    ...rows("org", (value) => ({ primary: valueToString(value), secondary: "Organization" })),
+    ...rows("title", (value) => ({ primary: valueToString(value), secondary: "Title" })),
+  ];
+  const others = comp
+    .getAllProperties()
+    .filter((prop) => !handledProps.includes(prop.name))
+    .flatMap((prop) => prop.getValues().map((value) => ({ primary: valueToString(value), secondary: prop.name })))
+    .filter((row) => row.primary !== "");
+  const note = comp.getFirstPropertyValue("note") as string | null;
+
+  const photo = comp.getFirstProperty("photo")?.getFirstValue() as string | undefined;
+
+  return (
+    <div className="overflow-hidden rounded-lg border">
+      <PimItemHeader text={name} rightItem={<Avatar name={name} seed={contact.uid} src={photo} size="lg" />}>
+        {lastModified}
+      </PimItemHeader>
+      <div className="divide-y px-4">
+        {phones.length > 0 && (
+          <Section title="Phone" icon={<PhoneIcon />}>
+            <Rows rows={phones} />
+          </Section>
+        )}
+        {emails.length > 0 && (
+          <Section title="Email" icon={<MailIcon />}>
+            <Rows rows={emails} />
+          </Section>
+        )}
+        {impps.length > 0 && (
+          <Section title="Instant messaging" icon={<MessageCircleIcon />}>
+            <Rows rows={impps} />
+          </Section>
+        )}
+        {addresses.length > 0 && (
+          <Section title="Address" icon={<MapPinIcon />}>
+            <Rows rows={addresses} />
+          </Section>
+        )}
+        {dates.length > 0 && (
+          <Section title="Dates" icon={dates[0].secondary === "Birthday" ? <CakeIcon /> : <HeartIcon />}>
+            <Rows rows={dates} />
+          </Section>
+        )}
+        {work.length > 0 && (
+          <Section title="Work" icon={<BriefcaseBusinessIcon />}>
+            <Rows rows={work} />
+          </Section>
+        )}
+        {groups && groups.length > 0 && (
+          <Section title="Groups" icon={<TagIcon />}>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {groups.map((group) => (
+                <Badge key={group.uid} variant="secondary">
+                  {group.fn}
+                </Badge>
+              ))}
+            </div>
+          </Section>
+        )}
+        {members && (
+          <Section title="Members" icon={<UsersIcon />}>
+            {members.length > 0 ? (
+              <ul className="flex flex-col gap-2 pt-1">
+                {members.map((member) => (
+                  <li key={member.uid} className="flex items-center gap-2">
+                    <Avatar name={member.fn} seed={member.uid} size="sm" />
+                    <span className="truncate">{member.fn}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">No contacts in this group yet.</p>
+            )}
+          </Section>
+        )}
+        {note && (
+          <Section title="Note" icon={<StickyNoteIcon />}>
+            <p className="break-words whitespace-pre-wrap">{note}</p>
+          </Section>
+        )}
+        {others.length > 0 && (
+          <Section title="Other" icon={<InfoIcon />}>
+            <Rows rows={others} />
+          </Section>
+        )}
+      </div>
+    </div>
+  );
+}
