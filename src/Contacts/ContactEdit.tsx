@@ -342,7 +342,7 @@ export default function ContactEdit(props: PropsType) {
     const namePrefix = name.namePrefix.trim();
     const nameSuffix = name.nameSuffix.trim();
 
-    let fn = `${namePrefix} ${firstName} ${middleName} ${lastName}`.trim();
+    let fn = [namePrefix, firstName, middleName, lastName].filter((x) => x !== "").join(" ");
 
     if (fn === "") {
       fn = nameSuffix;

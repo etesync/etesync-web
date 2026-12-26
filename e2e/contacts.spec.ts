@@ -199,9 +199,7 @@ test.describe("creating contacts", () => {
     expect(saved).toContain("NOTE:Invented the compiler");
   });
 
-  // Bug: the full name is built as `${prefix} ${first} ${middle} ${last}`, so empty parts leave double spaces in FN
-  // (e.g. "Ada  Lovelace").
-  test.fixme("builds the full name without extra spaces", async ({ page, account }) => {
+  test("builds the full name without extra spaces", async ({ page, account }) => {
     await openAddressBook(page, account);
     await page.getByRole("button", { name: "New contact" }).click();
     await field(page, "First name").fill("Ada");
