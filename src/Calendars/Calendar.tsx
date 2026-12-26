@@ -12,7 +12,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { store } from "../store";
-import { appendError } from "../store/actions";
+import { appendError, setSettings } from "../store/actions";
 
 import type { EventType } from "../pim-types";
 import MonthYearPicker from "./MonthYearPicker";
@@ -141,7 +141,7 @@ class Calendar extends React.PureComponent<PropsType> {
 
   constructor(props: any) {
     super(props);
-    this.state = {};
+    this.state = { view: store.getState().settings.calendarView as View | undefined };
 
     this.onNavigate = this.onNavigate.bind(this);
     this.onView = this.onView.bind(this);
@@ -203,6 +203,7 @@ class Calendar extends React.PureComponent<PropsType> {
 
   private onView(view: View) {
     this.setState({ view });
+    store.dispatch(setSettings({ calendarView: view }));
   }
 
   private slotClicked(slotInfo: { start: Date; end: Date }) {

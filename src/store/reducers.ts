@@ -238,9 +238,11 @@ export const messagesReducer = handleActions(
 export interface SettingsType {
   locale: string;
   darkModeUserSelection: string;
+  calendarView?: string;
   taskSettings: {
     filterBy: string | null;
     sortBy: string;
+    showHidden?: boolean;
   };
 }
 

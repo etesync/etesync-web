@@ -154,6 +154,19 @@ test.describe("calendar", () => {
     await expect(page.getByRole("row", { name: /Mar 20 .*Dentist/ })).toBeVisible();
   });
 
+  test("remembers the last calendar view", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await expect(page.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByRole("button", { name: "Week" }).click();
+    await expect(page.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "true");
+
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "true", {
+      timeout: 30_000,
+    });
+  });
+
   test("navigates between periods", async ({ page, account }) => {
     await seed(
       account,
