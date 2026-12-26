@@ -3,26 +3,17 @@
 
 import * as React from "react";
 
-import FormGroup from "@material-ui/core/FormGroup";
-import FormControlLabel from "@material-ui/core/FormControlLabel";
-import Switch from "@material-ui/core/Switch";
+import { SaveIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 
-import Button from "@material-ui/core/Button";
-import TextField from "@material-ui/core/TextField";
-import Select from "@material-ui/core/Select";
-import MenuItem from "@material-ui/core/MenuItem";
-import FormControl from "@material-ui/core/FormControl";
-import FormHelperText from "@material-ui/core/FormHelperText";
-import InputLabel from "@material-ui/core/InputLabel";
-import * as colors from "@material-ui/core/colors";
-import FormLabel from "@material-ui/core/FormLabel";
-import RadioGroup from "@material-ui/core/RadioGroup";
-
-import Autocomplete from "@material-ui/lab/Autocomplete";
-
-import IconDelete from "@material-ui/icons/Delete";
-import IconCancel from "@material-ui/icons/Clear";
-import IconSave from "@material-ui/icons/Save";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 import DateTimePicker from "../widgets/DateTimePicker";
 
@@ -39,9 +30,10 @@ import { TaskType, TaskStatusType, timezoneLoadFromName, TaskPriorityType, TaskT
 
 import type { History } from "history";
 
-import ColoredRadio from "../widgets/ColoredRadio";
 import RRule, { type RRuleOptions } from "../widgets/RRule";
 import type { CachedCollection } from "../Pim/helpers";
+import { priorityClasses, priorityOptions } from "./priority";
+import TagInput from "./TagInput";
 
 interface PropsType {
   collections: CachedCollection[];
@@ -143,7 +135,7 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
     });
   }
 
-  public handleInputChange(event: React.ChangeEvent<any>) {
+  public handleInputChange(event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
     const name = event.target.name;
     const value = event.target.value;
     this.handleChange(name, value);
@@ -257,154 +249,154 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
   }
 
   public render() {
-    const styles = {
-      form: {},
-      fullWidth: {
-        width: "100%",
-        boxSizing: "border-box" as any,
-        marginTop: 16,
-      },
-      submit: {
-        marginTop: 40,
-        marginBottom: 20,
-        textAlign: "right" as any,
-      },
-    };
-
     const recurring = this.props.item?.isRecurring();
     const differentTimezone =
       this.state.timezone && this.state.timezone !== getCurrentTimezone() && timezoneLoadFromName(this.state.timezone);
+    const editing = this.props.item !== undefined;
 
     return (
-      <React.Fragment>
-        <h2>{this.props.item ? "Edit Task" : "New Task"}</h2>
+      <div className="flex flex-col gap-6">
+        <h2 className="text-2xl font-semibold">{editing ? "Edit Task" : "New Task"}</h2>
         {recurring && (
-          <div>
-            <span style={{ color: "red" }}>IMPORTANT: </span>
-            This is a recurring task, for now, only editing the whole series (by editing the first instance) is
-            supported.
-          </div>
+          <Alert>
+            <TriangleAlertIcon />
+            <AlertDescription>
+              This is a recurring task, for now, only editing the whole series (by editing the first instance) is
+              supported.
+            </AlertDescription>
+          </Alert>
         )}
         <Toast open={!!this.state.error} severity="error" onClose={this.handleCloseToast}>
           ERROR! {this.state.error}
         </Toast>
-        <form style={styles.form} onSubmit={this.onSubmit}>
-          <TextField
-            name="title"
-            placeholder="Enter title"
-            inputProps={{ "aria-label": "Title" }}
-            style={styles.fullWidth}
-            value={this.state.title}
-            onChange={this.handleInputChange}
-          />
-
-          <FormControl disabled={this.props.item !== undefined} style={styles.fullWidth}>
-            <InputLabel id="task-collection-label">Saving to</InputLabel>
-            <Select
-              labelId="task-collection-label"
-              name="collectionUid"
-              value={this.state.collectionUid}
-              disabled={this.props.item !== undefined}
+        <form className="flex flex-col gap-5" onSubmit={this.onSubmit}>
+          <div className="grid gap-2">
+            <Label htmlFor="task-title">Title</Label>
+            <Input
+              id="task-title"
+              name="title"
+              placeholder="Enter title"
+              value={this.state.title}
               onChange={this.handleInputChange}
-            >
-              {this.props.collections.map((x) => (
-                <MenuItem key={x.collection.uid} value={x.collection.uid}>
-                  {x.metadata.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+            />
+          </div>
 
-          <FormControl style={styles.fullWidth}>
-            <InputLabel id="task-status-label">Status</InputLabel>
-            <Select
-              labelId="task-status-label"
-              name="status"
-              value={this.state.status}
-              onChange={this.handleInputChange}
-            >
-              <MenuItem value={TaskStatusType.NeedsAction}>Needs action</MenuItem>
-              <MenuItem value={TaskStatusType.InProcess}>In progress</MenuItem>
-              <MenuItem value={TaskStatusType.Completed}>Completed</MenuItem>
-              <MenuItem value={TaskStatusType.Cancelled}>Cancelled</MenuItem>
-            </Select>
-          </FormControl>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="task-collection">Saving to</Label>
+              <Select
+                value={this.state.collectionUid}
+                disabled={editing}
+                onValueChange={(value) => this.handleChange("collectionUid", value)}
+              >
+                <SelectTrigger id="task-collection" className="w-full" aria-disabled={editing || undefined}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {this.props.collections.map((x) => (
+                    <SelectItem key={x.collection.uid} value={x.collection.uid}>
+                      {x.metadata.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <FormControl style={styles.fullWidth}>
-            <FormLabel>Priority</FormLabel>
+            <div className="grid gap-2">
+              <Label htmlFor="task-status">Status</Label>
+              <Select value={this.state.status} onValueChange={(value) => this.handleChange("status", value)}>
+                <SelectTrigger id="task-status" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={TaskStatusType.NeedsAction}>Needs action</SelectItem>
+                  <SelectItem value={TaskStatusType.InProcess}>In progress</SelectItem>
+                  <SelectItem value={TaskStatusType.Completed}>Completed</SelectItem>
+                  <SelectItem value={TaskStatusType.Cancelled}>Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
 
+          <div className="grid gap-2">
+            <Label id="task-priority-label">Priority</Label>
             <RadioGroup
-              row
-              value={mapPriority(this.state.priority)}
-              onChange={(e) => this.handleChange("priority", Number(e.target.value))}
+              aria-labelledby="task-priority-label"
+              className="flex flex-wrap gap-x-6 gap-y-2"
+              value={String(mapPriority(this.state.priority))}
+              onValueChange={(value) => this.handleChange("priority", Number(value))}
             >
-              <ColoredRadio value={TaskPriorityType.Undefined} label="None" color={colors.grey[600]} />
-              <ColoredRadio value={TaskPriorityType.Low} label="Low" color={colors.blue[600]} />
-              <ColoredRadio value={TaskPriorityType.Medium} label="Medium" color={colors.orange[600]} />
-              <ColoredRadio value={TaskPriorityType.High} label="High" color={colors.red[600]} />
+              {priorityOptions.map((option) => {
+                const colors = priorityClasses[option.value];
+                return (
+                  <div key={option.value} className="flex items-center gap-2">
+                    <RadioGroupItem
+                      id={`task-priority-${option.value}`}
+                      value={String(option.value)}
+                      className={cn("size-5 border-2", colors.border, colors.text, "[&_svg]:fill-current")}
+                    />
+                    <Label htmlFor={`task-priority-${option.value}`} className={cn("font-normal", colors.text)}>
+                      {option.label}
+                    </Label>
+                  </div>
+                );
+              })}
             </RadioGroup>
-          </FormControl>
+          </div>
 
-          <FormControl style={styles.fullWidth}>
-            <FormHelperText>Hide until</FormHelperText>
-            <DateTimePicker
-              dateOnly={!this.state.includeTime}
-              placeholder="Hide until"
-              value={this.state.start}
-              onChange={(date?: Date) => this.setState({ start: date })}
-            />
-            {differentTimezone && this.state.start && (
-              <FormHelperText>
-                {ICAL.Time.fromJSDate(this.state.start, false).convertToZone(differentTimezone!).toJSDate().toString()}
-              </FormHelperText>
-            )}
-          </FormControl>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid content-start gap-2">
+              <Label asChild>
+                <span>Hide until</span>
+              </Label>
+              <DateTimePicker
+                dateOnly={!this.state.includeTime}
+                placeholder="Hide until"
+                value={this.state.start}
+                onChange={(date?: Date) => this.setState({ start: date })}
+              />
+              {differentTimezone && this.state.start && (
+                <p className="text-sm text-muted-foreground">
+                  {ICAL.Time.fromJSDate(this.state.start, false).convertToZone(differentTimezone).toJSDate().toString()}
+                </p>
+              )}
+            </div>
 
-          <FormControl style={styles.fullWidth}>
-            <FormHelperText>Due</FormHelperText>
-            <DateTimePicker
-              dateOnly={!this.state.includeTime}
-              placeholder="Due"
-              value={this.state.due}
-              onChange={(date?: Date) => this.setState({ due: date })}
-            />
-            {differentTimezone && this.state.due && (
-              <FormHelperText>
-                {ICAL.Time.fromJSDate(this.state.due, false).convertToZone(differentTimezone!).toJSDate().toString()}
-              </FormHelperText>
-            )}
-          </FormControl>
+            <div className="grid content-start gap-2">
+              <Label asChild>
+                <span>Due</span>
+              </Label>
+              <DateTimePicker
+                dateOnly={!this.state.includeTime}
+                placeholder="Due"
+                value={this.state.due}
+                onChange={(date?: Date) => this.setState({ due: date })}
+              />
+              {differentTimezone && this.state.due && (
+                <p className="text-sm text-muted-foreground">
+                  {ICAL.Time.fromJSDate(this.state.due, false).convertToZone(differentTimezone).toJSDate().toString()}
+                </p>
+              )}
+            </div>
+          </div>
 
-          <FormGroup style={styles.fullWidth}>
-            <FormControlLabel
-              control={
-                <Switch
-                  name="includeTime"
-                  checked={this.state.includeTime}
-                  onChange={this.toggleTime}
-                  color="primary"
-                />
-              }
-              label="Include time"
-            />
-          </FormGroup>
+          <div className="flex items-center gap-3">
+            <Switch id="task-include-time" checked={this.state.includeTime} onCheckedChange={this.toggleTime} />
+            <Label htmlFor="task-include-time" className="font-normal">
+              Include time
+            </Label>
+          </div>
 
           {this.state.includeTime && (
-            <TimezonePicker
-              style={styles.fullWidth}
-              value={this.state.timezone}
-              onChange={(zone) => this.setState({ timezone: zone })}
-            />
+            <TimezonePicker value={this.state.timezone} onChange={(zone) => this.setState({ timezone: zone })} />
           )}
 
-          <FormGroup>
-            <FormControlLabel
-              control={
-                <Switch name="recurring" checked={!!this.state.rrule} onChange={this.toggleRecurring} color="primary" />
-              }
-              label="Recurring"
-            />
-          </FormGroup>
+          <div className="flex items-center gap-3">
+            <Switch id="task-recurring" checked={!!this.state.rrule} onCheckedChange={this.toggleRecurring} />
+            <Label htmlFor="task-recurring" className="font-normal">
+              Recurring
+            </Label>
+          </div>
           {this.state.rrule && (
             <RRule
               onChange={this.handleRRuleChange}
@@ -412,54 +404,53 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
             />
           )}
 
-          <TextField
-            name="location"
-            placeholder="Add location"
-            inputProps={{ "aria-label": "Location" }}
-            style={styles.fullWidth}
-            value={this.state.location}
-            onChange={this.handleInputChange}
-          />
+          <div className="grid gap-2">
+            <Label htmlFor="task-location">Location</Label>
+            <Input
+              id="task-location"
+              name="location"
+              placeholder="Add location"
+              value={this.state.location}
+              onChange={this.handleInputChange}
+            />
+          </div>
 
-          <TextField
-            name="description"
-            placeholder="Add description"
-            inputProps={{ "aria-label": "Description" }}
-            multiline
-            style={styles.fullWidth}
-            value={this.state.description}
-            onChange={this.handleInputChange}
-          />
+          <div className="grid gap-2">
+            <Label htmlFor="task-description">Description</Label>
+            <Textarea
+              id="task-description"
+              name="description"
+              placeholder="Add description"
+              value={this.state.description}
+              onChange={this.handleInputChange}
+            />
+          </div>
 
-          <Autocomplete
-            style={styles.fullWidth}
-            freeSolo
-            multiple
-            options={TaskTags}
-            value={this.state.tags}
-            onChange={(_e, value) => this.handleChange("tags", value)}
-            renderInput={(params) => <TextField {...params} variant="standard" label="Tags" fullWidth />}
-          />
+          <div className="grid gap-2">
+            <Label htmlFor="task-tags">Tags</Label>
+            <TagInput
+              id="task-tags"
+              value={this.state.tags}
+              suggestions={TaskTags}
+              onChange={(tags) => this.handleChange("tags", tags)}
+            />
+          </div>
 
-          <div style={styles.submit}>
-            <Button variant="contained" onClick={this.props.onCancel}>
-              <IconCancel style={{ marginRight: 8 }} />
+          <div className="mt-2 flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" onClick={this.props.onCancel}>
+              <XIcon />
               Cancel
             </Button>
 
-            {this.props.item && (
-              <Button
-                variant="contained"
-                style={{ marginLeft: 15, backgroundColor: colors.red[500], color: "white" }}
-                onClick={this.onDeleteRequest}
-              >
-                <IconDelete style={{ marginRight: 8 }} />
+            {editing && (
+              <Button type="button" variant="destructive" onClick={this.onDeleteRequest}>
+                <Trash2Icon />
                 Delete
               </Button>
             )}
 
-            <Button type="submit" variant="contained" color="secondary" style={{ marginLeft: 15 }}>
-              <IconSave style={{ marginRight: 8 }} />
+            <Button type="submit">
+              <SaveIcon />
               Save
             </Button>
           </div>
@@ -468,13 +459,14 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
         <ConfirmationDialog
           title="Delete Confirmation"
           labelOk="Delete"
+          destructive
           open={this.state.showDeleteDialog}
           onOk={() => this.props.onDelete(this.props.item!, this.props.initialCollection!)}
           onCancel={() => this.setState({ showDeleteDialog: false })}
         >
           Are you sure you would like to delete this task?
         </ConfirmationDialog>
-      </React.Fragment>
+      </div>
     );
   }
 }

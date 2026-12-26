@@ -2,34 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
+import { CalendarIcon, CheckIcon, RepeatIcon } from "lucide-react";
+import { Checkbox as CheckboxPrimitive } from "radix-ui";
 
-import { type TaskType, TaskPriorityType } from "../pim-types";
-import { ListItem } from "../widgets/List";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
-import Checkbox from "@material-ui/core/Checkbox";
-import CheckBoxOutlineBlankIcon from "@material-ui/icons/CheckBoxOutlineBlank";
-import * as colors from "@material-ui/core/colors";
-import Chip from "@material-ui/core/Chip";
-
+import type { TaskType } from "../pim-types";
 import { mapPriority, formatDate } from "../helpers";
-
-const checkboxColor = {
-  [TaskPriorityType.Undefined]: colors.grey[600],
-  [TaskPriorityType.Low]: colors.blue[600],
-  [TaskPriorityType.Medium]: colors.orange[600],
-  [TaskPriorityType.High]: colors.red[600],
-};
-
-const TagsList = React.memo((props: { tags: string[] }) => (
-  <ul>
-    {props.tags.map(
-      (tag, i) =>
-        tag && (
-          <Chip key={i} color="secondary" size="small" label={tag} style={{ marginRight: "0.75em" }} component="li" />
-        )
-    )}
-  </ul>
-));
+import { priorityClasses } from "./priority";
 
 interface PropsType {
   entry: TaskType;
@@ -41,28 +22,63 @@ interface PropsType {
 export default React.memo(function TaskListItem(props: PropsType) {
   const { entry: task, nestedItems, onClick, onToggleComplete } = props;
   const title = task.title;
-
-  const dueDateText = task.dueDate ? `Due ${formatDate(task.dueDate)}` : "";
-  const freqText = task.rrule ? `(repeats ${task.rrule.freq.toLowerCase()})` : "";
-  const secondaryText = `${dueDateText} ${freqText}`;
+  const priority = priorityClasses[mapPriority(task.priority)];
+  const tags = task.tags.filter((tag) => tag);
 
   return (
-    <ListItem
-      primaryText={title}
-      secondaryText={secondaryText}
-      secondaryTextColor={task.overdue ? "error" : "textSecondary"}
-      nestedItems={nestedItems}
-      onClick={() => onClick(task)}
-      leftIcon={
-        <Checkbox
-          onClick={(e) => e.stopPropagation()}
-          onChange={(_e, checked) => onToggleComplete(task, checked)}
+    <li>
+      <div className="group flex items-start gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-accent/60">
+        <CheckboxPrimitive.Root
+          aria-label={`Completed: ${title}`}
           checked={task.finished}
-          inputProps={{ "aria-label": `Completed: ${title}` }}
-          icon={<CheckBoxOutlineBlankIcon style={{ color: checkboxColor[mapPriority(task.priority)] }} />}
-        />
-      }
-      rightIcon={<TagsList tags={task.tags} />}
-    />
+          onCheckedChange={(checked) => onToggleComplete(task, checked === true)}
+          className={cn(
+            "mt-0.5 grid size-5 shrink-0 place-content-center rounded-full border-2 text-white transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            priority.border,
+            priority.checked
+          )}
+        >
+          <CheckboxPrimitive.Indicator>
+            <CheckIcon className="size-3.5" strokeWidth={3} />
+          </CheckboxPrimitive.Indicator>
+        </CheckboxPrimitive.Root>
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 flex-col gap-1 rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          onClick={() => onClick(task)}
+        >
+          <span className={cn("break-words", task.finished && "text-muted-foreground line-through")}>{title}</span>
+          {(task.dueDate || task.rrule || tags.length > 0) && (
+            <span className="flex flex-wrap items-center gap-1.5">
+              {task.dueDate && (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs",
+                    task.overdue && !task.finished
+                      ? "bg-destructive/10 text-destructive"
+                      : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="size-3" aria-hidden />
+                  {`Due ${formatDate(task.dueDate)}`}
+                </span>
+              )}
+              {task.rrule && (
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <RepeatIcon className="size-3" aria-hidden />
+                  {`repeats ${task.rrule.freq.toLowerCase()}`}
+                </span>
+              )}
+              {tags.map((tag) => (
+                <Badge key={tag} variant="secondary" className="font-normal">
+                  {tag}
+                </Badge>
+              ))}
+            </span>
+          )}
+        </button>
+      </div>
+      {nestedItems && nestedItems.length > 0 && <ul className="ml-4 border-l pl-3">{nestedItems}</ul>}
+    </li>
   );
 });

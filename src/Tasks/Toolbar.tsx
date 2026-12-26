@@ -1,49 +1,35 @@
-import * as React from "react";
-
-import Switch from "@material-ui/core/Switch";
-import IconButton from "@material-ui/core/IconButton";
-import MoreVertIcon from "@material-ui/icons/MoreVert";
-import MenuItem from "@material-ui/core/MenuItem";
-import SortIcon from "@material-ui/icons/Sort";
-import SearchIcon from "@material-ui/icons/Search";
-import TextField from "@material-ui/core/TextField";
-import { makeStyles } from "@material-ui/core/styles";
-import { Transition } from "react-transition-group";
-import InputAdornment from "@material-ui/core/InputAdornment";
-
-import type { PimType } from "../pim-types";
+import { useId } from "react";
+import { ArrowDownUpIcon, CheckIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react";
 
 import { useSelector, useDispatch } from "react-redux";
+
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 
 import { setSettings } from "../store/actions";
 import type { StoreState } from "../store";
 
-import Menu from "../widgets/Menu";
-import { ListItemText, ListItemSecondaryAction } from "@material-ui/core";
-import type { CachedCollection } from "../Pim/helpers";
-
-const transitionTimeout = 300;
-
-const transitionStyles: Record<string, React.CSSProperties> = {
-  entering: { visibility: "visible", width: "100%", overflow: "hidden" },
-  entered: { visibility: "visible", width: "100%" },
-  exiting: { visibility: "visible", width: "0%", overflow: "hidden" },
-  exited: { visibility: "hidden", width: "0%" },
-};
-
-const useStyles = makeStyles((theme) => ({
-  button: {
-    marginRight: theme.spacing(1),
-  },
-  textField: {
-    transition: `width ${transitionTimeout}ms`,
-    marginRight: theme.spacing(1),
-  },
-}));
+const sortOptions = [
+  { name: "smart", label: "Smart" },
+  { name: "dueDate", label: "Due Date" },
+  { name: "priority", label: "Priority" },
+  { name: "title", label: "Title" },
+  { name: "lastModifiedDate", label: "Last Modified" },
+];
 
 interface PropsType {
-  defaultCollection: CachedCollection;
-  onItemSave: (item: PimType, journalUid: string, originalItem?: PimType) => Promise<void>;
   showCompleted: boolean;
   showHidden: boolean;
   setShowCompleted: (completed: boolean) => void;
@@ -52,14 +38,20 @@ interface PropsType {
   setSearchTerm: (term: string) => void;
 }
 
+function OptionSwitch(props: { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void }) {
+  const id = useId();
+  return (
+    <div className="flex items-center justify-between gap-6">
+      <Label htmlFor={id} className="font-normal">
+        {props.label}
+      </Label>
+      <Switch id={id} checked={props.checked} onCheckedChange={props.onCheckedChange} />
+    </div>
+  );
+}
+
 export default function Toolbar(props: PropsType) {
   const { showCompleted, setShowCompleted, searchTerm, setSearchTerm, showHidden, setShowHidden } = props;
-
-  const [sortAnchorEl, setSortAnchorEl] = React.useState<null | HTMLElement>(null);
-  const [optionsAnchorEl, setOptionsAnchorEl] = React.useState<null | HTMLElement>(null);
-
-  const showSearchField = true;
-  const classes = useStyles();
 
   const dispatch = useDispatch();
   const taskSettings = useSelector((state: StoreState) => state.settings.taskSettings);
@@ -67,109 +59,54 @@ export default function Toolbar(props: PropsType) {
 
   const handleSortChange = (sort: string) => {
     dispatch(setSettings({ taskSettings: { ...taskSettings, sortBy: sort } }));
-    setSortAnchorEl(null);
   };
 
-  const SortMenuItem = React.forwardRef(function SortMenuItem(props: { name: string; label: string }, ref) {
-    return (
-      <MenuItem innerRef={ref} selected={sortBy === props.name} onClick={() => handleSortChange(props.name)}>
-        {props.label}
-      </MenuItem>
-    );
-  });
-
   return (
-    <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}>
-      <Transition in={showSearchField} timeout={transitionTimeout}>
-        {(state) => (
-          <TextField
-            fullWidth
-            placeholder="Search"
-            value={searchTerm}
-            color="secondary"
-            variant="standard"
-            className={classes.textField}
-            style={transitionStyles[state]}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon />
-                </InputAdornment>
-              ),
-            }}
-          />
-        )}
-      </Transition>
-
-      <div className={classes.button}>
-        <IconButton
-          size="small"
-          title="Sort"
-          aria-label="Sort"
-          aria-controls="sort-menu"
-          aria-haspopup="true"
-          onClick={(e) => setSortAnchorEl(e.currentTarget)}
-        >
-          <SortIcon />
-        </IconButton>
-        <Menu
-          id="sort-menu"
-          anchorEl={sortAnchorEl}
-          keepMounted
-          open={!!sortAnchorEl}
-          onClose={() => setSortAnchorEl(null)}
-        >
-          <SortMenuItem name="smart" label="Smart" />
-          <SortMenuItem name="dueDate" label="Due Date" />
-          <SortMenuItem name="priority" label="Priority" />
-          <SortMenuItem name="title" label="Title" />
-          <SortMenuItem name="lastModifiedDate" label="Last Modified" />
-        </Menu>
+    <div className="flex items-center gap-2">
+      <div className="relative min-w-0 flex-1">
+        <SearchIcon
+          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+        <Input
+          type="search"
+          placeholder="Search"
+          aria-label="Search tasks"
+          className="pl-8"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+        />
       </div>
 
-      <div className={classes.button}>
-        <IconButton
-          size="small"
-          title="Options"
-          aria-label="Options"
-          aria-controls="options-menu"
-          aria-haspopup="true"
-          onClick={(e) => setOptionsAnchorEl(e.currentTarget)}
-        >
-          <MoreVertIcon />
-        </IconButton>
-        <Menu
-          id="options-menu"
-          anchorEl={optionsAnchorEl}
-          keepMounted
-          open={!!optionsAnchorEl}
-          onClose={() => setOptionsAnchorEl(null)}
-        >
-          <MenuItem>
-            <ListItemText style={{ marginRight: "1.5em" }}>Show completed</ListItemText>
-            <ListItemSecondaryAction>
-              <Switch
-                checked={showCompleted}
-                onChange={(_e, checked) => setShowCompleted(checked)}
-                edge="end"
-                inputProps={{ "aria-label": "Show completed" }}
-              />
-            </ListItemSecondaryAction>
-          </MenuItem>
-          <MenuItem>
-            <ListItemText style={{ marginRight: "1.5em" }}>Show hidden</ListItemText>
-            <ListItemSecondaryAction>
-              <Switch
-                checked={showHidden}
-                onChange={(_e, checked) => setShowHidden(checked)}
-                edge="end"
-                inputProps={{ "aria-label": "Show hidden" }}
-              />
-            </ListItemSecondaryAction>
-          </MenuItem>
-        </Menu>
-      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" title="Sort" aria-label="Sort">
+            <ArrowDownUpIcon />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {sortOptions.map((option) => (
+            <DropdownMenuItem key={option.name} onSelect={() => handleSortChange(option.name)}>
+              <CheckIcon className={cn(sortBy !== option.name && "invisible")} aria-hidden />
+              {option.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="icon" title="Options" aria-label="Options">
+            <SlidersHorizontalIcon />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="flex w-60 flex-col gap-4">
+          <OptionSwitch label="Show completed" checked={showCompleted} onCheckedChange={setShowCompleted} />
+          <OptionSwitch label="Show hidden" checked={showHidden} onCheckedChange={setShowHidden} />
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

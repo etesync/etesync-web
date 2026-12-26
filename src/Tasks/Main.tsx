@@ -6,9 +6,9 @@ import { Switch, Route, useHistory } from "react-router";
 
 import * as Etebase from "etebase";
 
-import { Button, useTheme } from "@material-ui/core";
-import IconEdit from "@material-ui/icons/Edit";
-import IconChangeHistory from "@material-ui/icons/ChangeHistory";
+import { HistoryIcon, PencilIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 import { TaskType, type PimType } from "../pim-types";
 import { useCredentials } from "../credentials";
@@ -39,7 +39,6 @@ const decryptItems = getDecryptItemsFunction(colType, TaskType.parse);
 export default function TasksMain() {
   const [entries, setEntries] = React.useState<Map<string, Map<string, TaskType>>>();
   const [cachedCollections, setCachedCollections] = React.useState<CachedCollection[]>();
-  const theme = useTheme();
   const history = useHistory();
   const etebase = useCredentials()!;
   const collections = useCollections(etebase, colType);
@@ -84,15 +83,6 @@ export default function TasksMain() {
       flatEntries.push(item);
     }
   }
-
-  const styles = {
-    button: {
-      marginLeft: theme.spacing(1),
-    },
-    leftIcon: {
-      marginRight: theme.spacing(1),
-    },
-  };
 
   return (
     <Switch>
@@ -156,30 +146,26 @@ export default function TasksMain() {
                 />
               </Route>
               <Route path={routeResolver.getRoute("pim.tasks._id")} exact>
-                <div style={{ textAlign: "right", marginBottom: 15 }}>
+                <div className="mb-4 flex flex-wrap justify-end gap-2">
                   <Button
-                    variant="contained"
-                    style={styles.button}
+                    variant="outline"
                     onClick={() =>
                       history.push(routeResolver.getRoute("pim.tasks._id.log", { itemUid: getItemNavigationUid(item) }))
                     }
                   >
-                    <IconChangeHistory style={styles.leftIcon} />
+                    <HistoryIcon />
                     Change History
                   </Button>
 
                   <Button
-                    color="secondary"
-                    variant="contained"
                     disabled={readOnly}
-                    style={{ ...styles.button, marginLeft: 15 }}
                     onClick={() =>
                       history.push(
                         routeResolver.getRoute("pim.tasks._id.edit", { itemUid: getItemNavigationUid(item) })
                       )
                     }
                   >
-                    <IconEdit style={styles.leftIcon} />
+                    <PencilIcon />
                     Edit
                   </Button>
                 </div>

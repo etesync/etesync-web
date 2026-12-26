@@ -3,12 +3,7 @@
 
 import * as React from "react";
 
-import { List } from "../widgets/List";
-
 import { type TaskType, type PimType, TaskStatusType } from "../pim-types";
-import Divider from "@material-ui/core/Divider";
-import Grid from "@material-ui/core/Grid";
-import { useTheme, makeStyles } from "@material-ui/core/styles";
 
 import { useSelector, useDispatch } from "react-redux";
 
@@ -92,12 +87,6 @@ function getSortFunction(sortOrder: string) {
   };
 }
 
-const useStyles = makeStyles((theme) => ({
-  topBar: {
-    backgroundColor: (theme.palette.primary as any)[500],
-  },
-}));
-
 interface PropsType {
   entries: TaskType[];
   collections: CachedCollection[];
@@ -112,8 +101,6 @@ export default function TaskList(props: PropsType) {
   const settings = useSelector((state: StoreState) => state.settings.taskSettings);
   const { filterBy, sortBy } = settings;
   const dispatch = useDispatch();
-  const theme = useTheme();
-  const classes = useStyles();
 
   const { onItemClick } = props;
 
@@ -199,15 +186,13 @@ export default function TaskList(props: PropsType) {
   const itemList = sortedEntries.map(taskListItemFromTask);
 
   return (
-    <Grid container spacing={4}>
-      <Grid item xs={3} className={classes.topBar}>
-        {/* spacer */}
-      </Grid>
+    <div className="flex flex-col gap-4 md:flex-row md:gap-6">
+      <aside className="md:w-56 md:shrink-0 md:border-r md:pr-4">
+        <Sidebar tasks={potentialEntries} />
+      </aside>
 
-      <Grid item xs={9} className={classes.topBar}>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
         <Toolbar
-          defaultCollection={props.collections?.[0]}
-          onItemSave={props.onItemSave}
           showCompleted={showCompleted}
           setShowCompleted={setShowCompleted}
           searchTerm={searchTerm}
@@ -215,25 +200,15 @@ export default function TaskList(props: PropsType) {
           showHidden={showHidden}
           setShowHidden={setShowHidden}
         />
-      </Grid>
 
-      <Grid item xs={3} style={{ borderRight: `1px solid ${theme.palette.divider}` }}>
-        <Sidebar tasks={potentialEntries} />
-      </Grid>
+        {props.collections?.[0] && <QuickAdd onSubmit={props.onItemSave} defaultCollection={props.collections[0]} />}
 
-      <Grid item xs>
-        {props.collections?.[0] && (
-          <QuickAdd
-            style={{ flexGrow: 1, marginRight: "0.75em" }}
-            onSubmit={props.onItemSave}
-            defaultCollection={props.collections?.[0]}
-          />
+        {itemList.length > 0 ? (
+          <ul className="flex flex-col">{itemList}</ul>
+        ) : (
+          <p className="py-10 text-center text-sm text-muted-foreground">No tasks</p>
         )}
-
-        <Divider style={{ marginTop: "1em" }} />
-
-        <List>{itemList}</List>
-      </Grid>
-    </Grid>
+      </div>
+    </div>
   );
 }

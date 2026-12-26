@@ -7,20 +7,21 @@ import ICAL from "ical.js";
 
 import * as uuid from "uuid";
 
-import TextField from "@material-ui/core/TextField";
+import { PlusIcon } from "lucide-react";
+
+import { Input } from "@/components/ui/input";
 
 import { TaskType, type PimType, TaskStatusType } from "../pim-types";
 import type { CachedCollection } from "../Pim/helpers";
 
 interface PropsType {
-  style: React.CSSProperties;
   onSubmit: (item: PimType, journalUid: string, originalItem?: PimType) => void;
   defaultCollection: CachedCollection;
 }
 
 function QuickAdd(props: PropsType) {
   const [title, setTitle] = React.useState("");
-  const { style, onSubmit: save, defaultCollection } = props;
+  const { onSubmit: save, defaultCollection } = props;
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     setTitle(e.target.value);
@@ -28,6 +29,9 @@ function QuickAdd(props: PropsType) {
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!title.trim()) {
+      return;
+    }
 
     const task = new TaskType(null);
     task.uid = uuid.v4();
@@ -41,12 +45,17 @@ function QuickAdd(props: PropsType) {
   }
 
   return (
-    <form onSubmit={handleSubmit} style={style}>
-      <TextField
+    <form onSubmit={handleSubmit} className="relative">
+      <PlusIcon
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden
+      />
+      <Input
         id="task-quick-add"
-        label="Add a new task"
-        variant="outlined"
-        fullWidth
+        aria-label="Add a new task"
+        placeholder="Add a new task"
+        autoComplete="off"
+        className="h-11 pl-9"
         value={title}
         onChange={handleChange}
       />

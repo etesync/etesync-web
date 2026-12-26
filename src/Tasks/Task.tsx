@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import * as React from "react";
+import { MapPinIcon } from "lucide-react";
 
 import PimItemHeader from "../components/PimItemHeader";
 
@@ -9,29 +9,14 @@ import { formatDate, formatOurTimezoneOffset } from "../helpers";
 
 import type { TaskType } from "../pim-types";
 
-class Task extends React.PureComponent {
-  public props: {
-    item?: TaskType;
-  };
+export default function Task(props: { item: TaskType }) {
+  const { item } = props;
+  const timezone = item.timezone;
 
-  public render() {
-    if (this.props.item === undefined) {
-      throw Error("Task should be defined!");
-    }
-
-    const { item } = this.props;
-
-    const style = {
-      content: {
-        padding: 15,
-      },
-    };
-
-    const timezone = this.props.item.timezone;
-
-    return (
-      <React.Fragment>
-        <PimItemHeader text={this.props.item.summary} backgroundColor={this.props.item.collectionColor}>
+  return (
+    <div className="overflow-hidden rounded-lg border">
+      <PimItemHeader text={item.summary} backgroundColor={item.collectionColor}>
+        <div className="flex flex-col gap-1">
           {item.startDate && (
             <div>
               Start: {formatDate(item.startDate)} {timezone && <small>({formatOurTimezoneOffset()})</small>}
@@ -42,20 +27,24 @@ class Task extends React.PureComponent {
               Due: {formatDate(item.dueDate)} {timezone && <small>({formatOurTimezoneOffset()})</small>}
             </div>
           )}
-          <br />
-          <div>
-            <u>{this.props.item.location}</u>
-          </div>
-        </PimItemHeader>
-        <div style={style.content}>
-          <p style={{ wordWrap: "break-word" }}>{this.props.item.description}</p>
-          {this.props.item.attendees.length > 0 && (
-            <div>Attendees: {this.props.item.attendees.map((x) => x.getFirstValue()).join(", ")}</div>
+          {item.location && (
+            <div className="flex items-center gap-1">
+              <MapPinIcon className="size-4 shrink-0" aria-hidden />
+              {item.location}
+            </div>
           )}
         </div>
-      </React.Fragment>
-    );
-  }
+      </PimItemHeader>
+      {(item.description || item.attendees.length > 0) && (
+        <div className="flex flex-col gap-3 p-4">
+          {item.description && <p className="break-words whitespace-pre-wrap">{item.description}</p>}
+          {item.attendees.length > 0 && (
+            <div className="text-sm text-muted-foreground">
+              Attendees: {item.attendees.map((x) => x.getFirstValue()).join(", ")}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
-
-export default Task;
