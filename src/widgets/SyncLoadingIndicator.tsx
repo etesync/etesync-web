@@ -7,7 +7,9 @@ export default function SyncLoadingIndicator(props: { message?: string }) {
   return (
     <div className="flex flex-col items-center gap-4 pt-10 text-center">
       <LoadingIndicator />
-      {props.message && <p className="text-muted-foreground">{props.message}</p>}
+      <p role="status" className="text-muted-foreground">
+        {props.message}
+      </p>
     </div>
   );
 }

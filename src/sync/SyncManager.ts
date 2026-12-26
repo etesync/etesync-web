@@ -17,6 +17,12 @@ import {
 
 export type SyncProgressCallback = (message: string) => void;
 
+const collectionTypeNames: Record<string, string> = {
+  "etebase.vcard": "Address Book",
+  "etebase.vevent": "Calendar",
+  "etebase.vtodo": "Task List",
+};
+
 const cachedSyncManager = new Map<string, SyncManager>();
 export class SyncManager {
   private COLLECTION_TYPES = ["etebase.vcard", "etebase.vevent", "etebase.vtodo"];
@@ -48,7 +54,8 @@ export class SyncManager {
     const colMgr = etebase.getCollectionManager();
     const itemMgr = colMgr.getItemManager(col);
 
-    const name = col.getMeta().name;
+    const typeName = collectionTypeNames[col.getCollectionType()];
+    const name = typeName ? `${col.getMeta().name} (${typeName})` : col.getMeta().name;
     onProgress?.(`Fetching ${name}`);
 
     let stoken = syncCollection?.stoken;
