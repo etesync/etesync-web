@@ -114,6 +114,30 @@ function normalizeUtcTzids(comp: ICAL.Component) {
   }
 }
 
+function assertValidDates(comp: ICAL.Component) {
+  for (const prop of comp.getAllProperties()) {
+    if (prop.type !== "date" && prop.type !== "date-time") {
+      continue;
+    }
+    let valid: boolean;
+    try {
+      valid = prop
+        .getValues()
+        .every((value) =>
+          [value.year, value.month, value.day, value.hour, value.minute, value.second].every(Number.isFinite)
+        );
+    } catch {
+      valid = false;
+    }
+    if (!valid) {
+      throw new Error(`Invalid ${prop.name.toUpperCase()} value`);
+    }
+  }
+  for (const sub of comp.getAllSubcomponents()) {
+    assertValidDates(sub);
+  }
+}
+
 export function parseString(content: string) {
   // ical.js keeps vCard property groups (pairing e.g. item1.X-ABDATE with item1.X-ABLabel), but iCalendar has no
   // groups, so strip them there rather than fail to parse.
@@ -230,6 +254,7 @@ export class EventType extends ICAL.Event implements PimType {
     comp.updatePropertyWithValue("version", "2.0");
 
     comp.addSubcomponent(this.component);
+    assertValidDates(this.component);
     normalizeUtcTzids(this.component);
     ICAL.helpers.updateTimezones(comp);
     return comp.toString();

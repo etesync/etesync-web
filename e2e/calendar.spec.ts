@@ -450,6 +450,23 @@ test.describe("calendar", () => {
     expect(await eventsOnServer(account)).toHaveLength(0);
   });
 
+  test("keeps the form open and reports it when saving fails", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Standup", start: "20260312T100000", end: "20260312T110000" })
+    );
+    await openCalendar(page, account);
+    await openEvent(page, "Standup");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByPlaceholder("Enter title").fill("Renamed");
+
+    await page.route(/\/item\/batch\//, (route) => route.fulfill({ status: 500, body: "Simulated failure" }));
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page.getByText(/Could not save event/)).toBeVisible();
+    await expect(page.getByPlaceholder("Enter title")).toHaveValue("Renamed");
+  });
+
   test("requires a start time", async ({ page, account }) => {
     await openCalendar(page, account);
     await startNewEvent(page);

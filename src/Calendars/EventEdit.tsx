@@ -243,9 +243,14 @@ export default class EventEdit extends React.PureComponent<PropsType> {
 
     event.component.updatePropertyWithValue("last-modified", ICAL.Time.now());
 
-    this.props.onSave(event, this.state.collectionUid, this.props.duplicate ? undefined : this.props.item).then(() => {
-      this.props.history.goBack();
-    });
+    this.props
+      .onSave(event, this.state.collectionUid, this.props.duplicate ? undefined : this.props.item)
+      .then(() => {
+        this.props.history.goBack();
+      })
+      .catch((e) => {
+        this.setState({ error: `Could not save event: ${e instanceof Error ? e.message : e}` });
+      });
   }
 
   public onDeleteRequest() {
