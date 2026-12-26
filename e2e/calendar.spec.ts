@@ -174,6 +174,43 @@ test.describe("calendar", () => {
     await expect(page.getByText("March 2026")).toBeVisible();
   });
 
+  test("jumps to a month and year from the header", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Old Times", start: "20190710T090000", end: "20190710T100000" })
+    );
+    await seed(
+      account,
+      berlinEvent({ uid: "e2", summary: "Next Year", start: "20270205T090000", end: "20270205T100000" })
+    );
+    await openCalendar(page, account);
+
+    await page.getByRole("button", { name: "March 2026" }).click();
+    const picker = page.getByRole("dialog", { name: "Jump to a month" });
+    await picker.getByRole("combobox", { name: "Year" }).click();
+    await page.getByRole("option", { name: "2019", exact: true }).click();
+    await picker.getByRole("button", { name: "July" }).click();
+    await expect(picker).toBeHidden();
+    await expect(page.getByRole("button", { name: "July 2019" })).toBeVisible();
+    await expect(page.getByText("Old Times")).toBeVisible();
+
+    await page.getByRole("button", { name: "Week" }).click();
+    await page.getByRole("button", { name: "June 30 – July 06" }).click();
+    await expect(picker.getByRole("combobox", { name: "Year" })).toHaveText("2019");
+    for (let i = 0; i < 8; i++) {
+      await picker.getByRole("button", { name: "Next year" }).click();
+    }
+    await expect(picker.getByRole("combobox", { name: "Year" })).toHaveText("2027");
+    await picker.getByRole("button", { name: "February" }).click();
+    await expect(picker).toBeHidden();
+    await page.getByRole("button", { name: "Month" }).click();
+    await expect(page.getByRole("button", { name: "February 2027" })).toBeVisible();
+    await expect(page.getByText("Next Year")).toBeVisible();
+
+    await page.getByRole("button", { name: "Today" }).click();
+    await expect(page.getByRole("button", { name: "March 2026" })).toBeVisible();
+  });
+
   test("shows event details", async ({ page, account }) => {
     await seed(
       account,

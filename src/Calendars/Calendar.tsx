@@ -15,6 +15,7 @@ import { store } from "../store";
 import { appendError } from "../store/actions";
 
 import type { EventType } from "../pim-types";
+import MonthYearPicker from "./MonthYearPicker";
 
 import "./Calendar.css";
 
@@ -56,7 +57,7 @@ const viewNames: { view: View; label: string }[] = [
 ];
 
 function CalendarToolbar(props: ToolbarProps<EventType>) {
-  const { label, view, onNavigate, onView } = props;
+  const { label, date, view, onNavigate, onView } = props;
 
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -86,7 +87,9 @@ function CalendarToolbar(props: ToolbarProps<EventType>) {
             <ChevronRightIcon />
           </Button>
         </div>
-        <h2 className="px-1 text-lg font-semibold">{label}</h2>
+        <h2>
+          <MonthYearPicker label={label} date={date} onChange={(newDate) => onNavigate("DATE", newDate)} />
+        </h2>
       </div>
       <div className="inline-flex rounded-md border bg-muted p-0.5">
         {viewNames.map((x) => (
