@@ -7,6 +7,7 @@ import "react-big-calendar/lib/css/react-big-calendar.css";
 import moment from "moment";
 import ICAL from "ical.js";
 import Color from "color";
+import memoize from "memoizee";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,51 @@ const calendarLocalizer = momentLocalizer(moment);
 
 const MAX_RECURRENCE_DATE = ICAL.Time.now();
 MAX_RECURRENCE_DATE.adjust(800, 0, 0, 0);
+
+const reportedRecurrenceErrors = new WeakSet<EventType>();
+
+const expandEntries = memoize(
+  (events: EventType[]) => {
+    const entries = [] as EventType[];
+    for (const event of events) {
+      // Events without any start date were already reported when they were loaded.
+      if (!event.startDate) {
+        continue;
+      }
+      entries.push(event);
+
+      try {
+        if (event.isRecurring()) {
+          const recur = event.iterator();
+
+          let next = recur.next(); // Skip the first one
+          while ((next = recur.next())) {
+            if (next.compare(MAX_RECURRENCE_DATE) > 0) {
+              break;
+            }
+
+            const shift = next.subtractDateTz(event.startDate);
+            const ev = event.clone();
+            ev.startDate.addDuration(shift);
+            ev.endDate.addDuration(shift);
+            entries.push(ev);
+          }
+        }
+      } catch (e) {
+        if (!reportedRecurrenceErrors.has(event)) {
+          reportedRecurrenceErrors.add(event);
+          const error = new Error(
+            `Event "${event.summary || event.uid}": could not expand its recurrence (${e instanceof Error ? e.message : e})`
+          );
+          // Dispatching while rendering would update other components mid-render.
+          setTimeout(() => store.dispatch(appendError(error)), 0);
+        }
+      }
+    }
+    return entries;
+  },
+  { max: 1 }
+);
 
 function textColorFor(background: string) {
   try {
@@ -149,31 +195,7 @@ class Calendar extends React.PureComponent<PropsType> {
   }
 
   public render() {
-    const entries = [] as EventType[];
-    this.props.entries.forEach((event) => {
-      entries.push(event);
-
-      try {
-        if (event.isRecurring()) {
-          const recur = event.iterator();
-
-          let next = recur.next(); // Skip the first one
-          while ((next = recur.next())) {
-            if (next.compare(MAX_RECURRENCE_DATE) > 0) {
-              break;
-            }
-
-            const shift = next.subtractDateTz(event.startDate);
-            const ev = event.clone();
-            ev.startDate.addDuration(shift);
-            ev.endDate.addDuration(shift);
-            entries.push(ev);
-          }
-        }
-      } catch (e) {
-        store.dispatch(appendError(e));
-      }
-    });
+    const entries = expandEntries(this.props.entries);
 
     return (
       <div className="etesync-calendar h-[calc(100vh-230px)] min-h-[500px] w-full">

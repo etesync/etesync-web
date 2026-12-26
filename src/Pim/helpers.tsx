@@ -57,14 +57,40 @@ export function getDecryptCollectionsFunction(_colType?: string) {
   );
 }
 
-const itemTypeNames: Record<string, string> = {
-  "etebase.vcard": "contacts",
-  "etebase.vevent": "events",
-  "etebase.vtodo": "tasks",
+const itemTypeNames: Record<string, [string, string]> = {
+  "etebase.vcard": ["contacts", "Contact"],
+  "etebase.vevent": ["events", "Event"],
+  "etebase.vtodo": ["tasks", "Task"],
 };
 
+const reportedItemErrors = new Set<string>();
+
+function reportItemError(item: Etebase.Item, message: string) {
+  const key = `${item.etag}|${message}`;
+  if (reportedItemErrors.has(key)) {
+    return;
+  }
+  reportedItemErrors.add(key);
+  store.dispatch(appendError(new Error(message)));
+}
+
+function describeItem(item: Etebase.Item, parsed?: PimType) {
+  let name: string | undefined;
+  if (parsed) {
+    name = (parsed as { summary?: string }).summary || parsed.uid;
+  }
+  if (!name) {
+    try {
+      name = item.getMeta().name;
+    } catch {
+      name = undefined;
+    }
+  }
+  return `"${name || item.uid}"`;
+}
+
 export function getDecryptItemsFunction<T extends PimType>(colType: string, parseFunc: (str: string) => T) {
-  const typeName = itemTypeNames[colType] ?? "items";
+  const [typeName, itemLabel] = itemTypeNames[colType] ?? ["items", "Item"];
   return memoize(
     async (items: Map<string, Map<string, Etebase.Item>>) => {
       const entries: Map<string, Map<string, T>> = new Map();
@@ -96,8 +122,14 @@ export function getDecryptItemsFunction<T extends PimType>(colType: string, pars
               parsed.collectionUid = colUid;
               parsed.itemUid = item.uid;
               cur.set(item.uid, parsed);
+              if (parsed.parseErrors?.length) {
+                reportItemError(item, `${itemLabel} ${describeItem(item, parsed)}: ${parsed.parseErrors.join("; ")}`);
+              }
             } catch (e) {
-              store.dispatch(appendError(e));
+              reportItemError(
+                item,
+                `${itemLabel} ${describeItem(item)} could not be loaded: ${e instanceof Error ? e.message : e}`
+              );
             }
           }
         }

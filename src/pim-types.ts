@@ -15,6 +15,7 @@ export interface PimType {
   toIcal(): string;
   clone(): PimType;
   lastModified: ICAL.Time | undefined;
+  parseErrors?: string[];
 }
 
 export function timezoneLoadFromName(timezone: string | null) {
@@ -62,6 +63,37 @@ function setTimeProperty(component: ICAL.Component, name: string, time: ICAL.Tim
   }
 }
 
+const DECORATED_VALUE_TYPES = new Set(["date", "date-time", "duration", "period", "recur", "utc-offset", "time"]);
+
+// ical.js only parses typed values lazily, so a malformed one throws whenever it's first read. Drop such properties
+// up front so a single bad value doesn't break every view that touches the item.
+function removeInvalidProperties(comp: ICAL.Component, errors: string[]) {
+  for (const prop of [...comp.getAllProperties()]) {
+    if (!DECORATED_VALUE_TYPES.has(prop.type)) {
+      continue;
+    }
+    try {
+      prop.getValues();
+    } catch (e) {
+      errors.push(`ignored invalid ${prop.name.toUpperCase()} (${e instanceof Error ? e.message : e})`);
+      comp.removeProperty(prop);
+    }
+  }
+  for (const sub of comp.getAllSubcomponents()) {
+    removeInvalidProperties(sub, errors);
+  }
+}
+
+function sanitizeCalendar(comp: ICAL.Component) {
+  const errors: string[] = [];
+  for (const sub of comp.getAllSubcomponents()) {
+    if (sub.name !== "vtimezone") {
+      removeInvalidProperties(sub, errors);
+    }
+  }
+  return errors;
+}
+
 export function parseString(content: string) {
   // ical.js keeps vCard property groups (pairing e.g. item1.X-ABDATE with item1.X-ABLabel), but iCalendar has no
   // groups, so strip them there rather than fail to parse.
@@ -87,10 +119,14 @@ export class EventType extends ICAL.Event implements PimType {
   }
 
   public static fromVCalendar(comp: ICAL.Component) {
+    const errors = sanitizeCalendar(comp);
     const event = new EventType(comp.getFirstSubcomponent("vevent") ?? undefined);
+    event.recoverStartDate(errors);
     // FIXME: we need to clone it so it loads the correct timezone and applies it
     timezoneLoadFromName(event.timezone);
-    return event.clone();
+    const ret = event.clone();
+    ret.parseErrors = errors;
+    return ret;
   }
 
   public static parse(content: string) {
@@ -98,10 +134,30 @@ export class EventType extends ICAL.Event implements PimType {
   }
 
   public collectionColor: string;
+  public parseErrors?: string[];
 
   get timezone(): string | null {
-    const time = (this.startDate ?? this.endDate) as (ICAL.Time & { timezone?: string }) | undefined;
+    const time = (this.startDate ?? this.component.getFirstPropertyValue("dtend")) as
+      | (ICAL.Time & { timezone?: string })
+      | null;
     return time?.timezone ?? null;
+  }
+
+  private recoverStartDate(errors: string[]) {
+    if (this.startDate) {
+      return;
+    }
+    const end = this.component.getFirstPropertyValue("dtend") as ICAL.Time | null;
+    if (end) {
+      const start = end.clone();
+      if (start.isDate) {
+        start.adjust(-1, 0, 0, 0);
+      }
+      this.startDate = start;
+      errors.push("missing DTSTART, assumed it from DTEND");
+    } else {
+      errors.push("missing a start date");
+    }
   }
 
   get title() {
@@ -192,10 +248,13 @@ export class TaskType extends EventType {
   public itemUid?: string;
 
   public static fromVCalendar(comp: ICAL.Component) {
+    const errors = sanitizeCalendar(comp);
     const task = new TaskType(comp.getFirstSubcomponent("vtodo"));
     // FIXME: we need to clone it so it loads the correct timezone and applies it
     timezoneLoadFromName(task.timezone);
-    return task.clone();
+    const ret = task.clone();
+    ret.parseErrors = errors;
+    return ret;
   }
 
   public static parse(content: string) {

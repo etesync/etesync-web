@@ -42,15 +42,19 @@ function describeItem(cacheItem: CachedItem) {
   );
 
   let name;
-  if (comp.name === "vcalendar") {
-    if (EventType.isEvent(comp)) {
-      name = EventType.fromVCalendar(comp).summary;
+  try {
+    if (comp.name === "vcalendar") {
+      if (EventType.isEvent(comp)) {
+        name = EventType.fromVCalendar(comp).summary;
+      } else {
+        name = TaskType.fromVCalendar(comp).summary;
+      }
+    } else if (comp.name === "vcard") {
+      name = new ContactType(comp).fn;
     } else {
-      name = TaskType.fromVCalendar(comp).summary;
+      name = "Error processing entry";
     }
-  } else if (comp.name === "vcard") {
-    name = new ContactType(comp).fn;
-  } else {
+  } catch (_e) {
     name = "Error processing entry";
   }
 
