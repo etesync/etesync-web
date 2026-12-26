@@ -94,6 +94,26 @@ function sanitizeCalendar(comp: ICAL.Component) {
   return errors;
 }
 
+// ical.js registers UTC (and its aliases) without a VTIMEZONE component, which makes updateTimezones() crash on a
+// TZID=UTC parameter, so write those as plain UTC times instead.
+function normalizeUtcTzids(comp: ICAL.Component) {
+  for (const prop of comp.getAllProperties()) {
+    const tzid = prop.getParameter("tzid");
+    if (typeof tzid === "string" && ICAL.TimezoneService.get(tzid) === ICAL.Timezone.utcTimezone) {
+      const values = prop.getValues();
+      prop.removeParameter("tzid");
+      if (prop.isMultiValue) {
+        prop.setValues(values);
+      } else {
+        prop.setValue(values[0]);
+      }
+    }
+  }
+  for (const sub of comp.getAllSubcomponents()) {
+    normalizeUtcTzids(sub);
+  }
+}
+
 export function parseString(content: string) {
   // ical.js keeps vCard property groups (pairing e.g. item1.X-ABDATE with item1.X-ABLabel), but iCalendar has no
   // groups, so strip them there rather than fail to parse.
@@ -210,6 +230,7 @@ export class EventType extends ICAL.Event implements PimType {
     comp.updatePropertyWithValue("version", "2.0");
 
     comp.addSubcomponent(this.component);
+    normalizeUtcTzids(this.component);
     ICAL.helpers.updateTimezones(comp);
     return comp.toString();
   }
