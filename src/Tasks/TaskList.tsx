@@ -9,6 +9,12 @@ import { type TaskType, type PimType, TaskStatusType } from "../pim-types";
 
 import { useSelector } from "react-redux";
 
+import { PlusIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+
 import Fuse from "fuse.js";
 
 import TaskListItem from "./TaskListItem";
@@ -21,6 +27,7 @@ import { formatDate } from "../helpers";
 import type { CachedCollection } from "../Pim/helpers";
 import { pushMessage, setSettings } from "../store/actions";
 import { useAppDispatch } from "../store";
+import { useMediaQuery } from "./useMediaQuery";
 
 function sortCompleted(a: TaskType, b: TaskType) {
   return !!a.finished === !!b.finished ? 0 : a.finished ? 1 : -1;
@@ -96,6 +103,9 @@ interface PropsType {
   onItemClick: (entry: TaskType) => void;
   onAddSubtask: (entry: TaskType) => void;
   onItemSave: (item: PimType, journalUid: string, originalItem?: PimType) => Promise<void>;
+  onNewTask: () => void;
+  selected?: string;
+  panelOpen: boolean;
 }
 
 export default function TaskList(props: PropsType) {
@@ -106,8 +116,19 @@ export default function TaskList(props: PropsType) {
   const showHidden = settings.showHidden ?? true;
   const setShowHidden = (value: boolean) => dispatch(setSettings({ taskSettings: { ...settings, showHidden: value } }));
   const dispatch = useAppDispatch();
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const [sidebarHidden, setSidebarHidden] = React.useState(false);
+  const [sidebarSheetOpen, setSidebarSheetOpen] = React.useState(false);
 
-  const { onItemClick, onAddSubtask } = props;
+  const { onItemClick, onAddSubtask, selected } = props;
+
+  function toggleSidebar() {
+    if (wide) {
+      setSidebarHidden(!sidebarHidden);
+    } else {
+      setSidebarSheetOpen(true);
+    }
+  }
 
   const writableCollections = new Set(
     props.collections
@@ -186,6 +207,7 @@ export default function TaskList(props: PropsType) {
       <TaskListItem
         key={uid}
         entry={entry}
+        selected={selected === `${entry.collectionUid}|${entry.itemUid}`}
         nestedItems={subEntriesMap.get(uid)?.map(taskListItemFromTask)}
         onClick={onItemClick}
         onToggleComplete={handleToggleComplete}
@@ -198,30 +220,55 @@ export default function TaskList(props: PropsType) {
 
   const itemList = sortedEntries.map(taskListItemFromTask);
 
+  const sidebar = <Sidebar tasks={potentialEntries} />;
+
   return (
-    <div className="flex flex-col gap-4 md:flex-row md:gap-6">
-      <aside className="md:w-56 md:shrink-0 md:border-r md:pr-4">
-        <Sidebar tasks={potentialEntries} />
-      </aside>
+    <>
+      {wide && !sidebarHidden && (
+        <aside aria-label="Lists" className="w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-3 xl:w-64">
+          {sidebar}
+        </aside>
+      )}
+      {!wide && (
+        <Sheet open={sidebarSheetOpen} onOpenChange={setSidebarSheetOpen}>
+          <SheetContent side="left" className="w-72 gap-0 p-0 sm:max-w-72" aria-describedby={undefined}>
+            <SheetHeader className="border-b">
+              <SheetTitle>Lists</SheetTitle>
+            </SheetHeader>
+            <div className="overflow-y-auto p-3" onClickCapture={() => setSidebarSheetOpen(false)}>
+              {sidebar}
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
 
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <Toolbar
-          showCompleted={showCompleted}
-          setShowCompleted={setShowCompleted}
-          searchTerm={searchTerm}
-          setSearchTerm={setSearchTerm}
-          showHidden={showHidden}
-          setShowHidden={setShowHidden}
-        />
+      <div className={cn("min-w-0 flex-1 md:overflow-y-auto", props.panelOpen && "hidden md:block")}>
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-4 md:px-6">
+          <Toolbar
+            showCompleted={showCompleted}
+            setShowCompleted={setShowCompleted}
+            searchTerm={searchTerm}
+            setSearchTerm={setSearchTerm}
+            showHidden={showHidden}
+            setShowHidden={setShowHidden}
+            sidebarVisible={wide && !sidebarHidden}
+            onToggleSidebar={toggleSidebar}
+          >
+            <Button className="hidden md:inline-flex" onClick={props.onNewTask}>
+              <PlusIcon />
+              New task
+            </Button>
+          </Toolbar>
 
-        {props.collections?.[0] && <QuickAdd onSubmit={props.onItemSave} defaultCollection={props.collections[0]} />}
+          {props.collections?.[0] && <QuickAdd onSubmit={props.onItemSave} defaultCollection={props.collections[0]} />}
 
-        {itemList.length > 0 ? (
-          <ul className="flex flex-col">{itemList}</ul>
-        ) : (
-          <p className="py-10 text-center text-sm text-muted-foreground">No tasks</p>
-        )}
+          {itemList.length > 0 ? (
+            <ul className="flex flex-col">{itemList}</ul>
+          ) : (
+            <p className="py-10 text-center text-sm text-muted-foreground">No tasks</p>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

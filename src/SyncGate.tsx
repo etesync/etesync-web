@@ -83,10 +83,12 @@ export default function SyncGate() {
             </Container>
           </Route>
           <Route path={routeResolver.getRoute("pim.tasks")}>
-            <PimNavigationTabs value="tasks" />
-            <Container>
-              <TasksMain />
-            </Container>
+            <div className="flex flex-col md:h-[calc(100dvh-3.5rem)]">
+              <PimNavigationTabs value="tasks" />
+              <div className="flex min-h-0 flex-1">
+                <TasksMain />
+              </div>
+            </div>
           </Route>
           <PageNotFoundRoute container />
         </Switch>

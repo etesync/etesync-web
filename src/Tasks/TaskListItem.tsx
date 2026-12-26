@@ -19,17 +19,23 @@ interface PropsType {
   onClick: (task: TaskType) => void;
   onToggleComplete: (task: TaskType, completed: boolean) => void;
   onAddSubtask?: (task: TaskType) => void;
+  selected?: boolean;
 }
 
 export default React.memo(function TaskListItem(props: PropsType) {
-  const { entry: task, nestedItems, onClick, onToggleComplete, onAddSubtask } = props;
+  const { entry: task, nestedItems, onClick, onToggleComplete, onAddSubtask, selected } = props;
   const title = task.title;
   const priority = priorityClasses[mapPriority(task.priority)];
   const tags = task.tags.filter((tag) => tag);
 
   return (
     <li>
-      <div className="group flex items-start gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-accent/60">
+      <div
+        className={cn(
+          "group flex items-start gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-accent/60",
+          selected && "bg-accent hover:bg-accent"
+        )}
+      >
         <CheckboxPrimitive.Root
           aria-label={`Completed: ${title}`}
           checked={task.finished}
@@ -47,6 +53,7 @@ export default React.memo(function TaskListItem(props: PropsType) {
         <button
           type="button"
           className="flex min-w-0 flex-1 flex-col gap-1 rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          aria-current={selected || undefined}
           onClick={() => onClick(task)}
         >
           <span className={cn("break-words", task.finished && "text-muted-foreground line-through")}>{title}</span>

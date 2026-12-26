@@ -1,5 +1,13 @@
 import { useId } from "react";
-import { ArrowDownUpIcon, CheckIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react";
+import type * as React from "react";
+import {
+  ArrowDownUpIcon,
+  CheckIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  SearchIcon,
+  SlidersHorizontalIcon,
+} from "lucide-react";
 
 import { useSelector } from "react-redux";
 
@@ -37,6 +45,9 @@ interface PropsType {
   setShowHidden: (hidden: boolean) => void;
   searchTerm: string;
   setSearchTerm: (term: string) => void;
+  sidebarVisible: boolean;
+  onToggleSidebar: () => void;
+  children?: React.ReactNode;
 }
 
 function OptionSwitch(props: { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void }) {
@@ -64,6 +75,15 @@ export default function Toolbar(props: PropsType) {
 
   return (
     <div className="flex items-center gap-2">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={props.sidebarVisible ? "Hide lists" : "Show lists"}
+        title={props.sidebarVisible ? "Hide lists" : "Show lists"}
+        onClick={props.onToggleSidebar}
+      >
+        {props.sidebarVisible ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
+      </Button>
       <div className="relative min-w-0 flex-1">
         <SearchIcon
           className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -108,6 +128,7 @@ export default function Toolbar(props: PropsType) {
           <OptionSwitch label="Show hidden" checked={showHidden} onCheckedChange={setShowHidden} />
         </PopoverContent>
       </Popover>
+      {props.children}
     </div>
   );
 }

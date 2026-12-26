@@ -151,10 +151,24 @@ async function openNewTaskForm(page: Page) {
   await expect(page.getByRole("textbox", { name: "Title" })).toBeVisible();
 }
 
+function panel(page: Page) {
+  return page.getByRole("region", { name: "Task details" });
+}
+
+function titleField(page: Page) {
+  return page.getByRole("textbox", { name: "Title" });
+}
+
 async function openEditForm(page: Page, title: string) {
   await taskInList(page, title).click();
-  await page.getByRole("button", { name: "Edit" }).click();
-  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(title);
+  await expect(titleField(page)).toHaveValue(title);
+}
+
+async function discardChanges(page: Page) {
+  const dialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Discard" }).click();
+  await expect(dialog).toBeHidden();
 }
 
 test("shows seeded tasks with their due dates and tags, hiding completed ones", async ({ page, account }) => {
@@ -212,11 +226,13 @@ test("creates a task with full details in a chosen list", async ({ page, account
   expect(ical).toContain("CATEGORIES:work,urgent");
   expect(await serverTasks(account)).toHaveLength(0);
 
+  await expect(panel(page)).toHaveCount(0);
   await taskInList(page, "Write report").click();
-  await expect(page.getByRole("heading", { name: "Write report" })).toBeVisible();
-  await expect(page.getByText(/Due: .*January 15, 2030/)).toBeVisible();
-  await expect(page.getByText("Office")).toBeVisible();
-  await expect(page.getByText("Quarterly numbers")).toBeVisible();
+  await expect(titleField(page)).toHaveValue("Write report");
+  await expect(page.getByRole("textbox", { name: "Due", exact: true })).toHaveValue("01/15/2030");
+  await expect(page.getByRole("textbox", { name: "Location" })).toHaveValue("Office");
+  await expect(page.getByRole("textbox", { name: "Description" })).toHaveValue("Quarterly numbers");
+  await expect(page.getByRole("radio", { name: "High" })).toBeChecked();
 });
 
 test("creates a task with a due time in the local timezone", async ({ page, account }) => {
@@ -264,7 +280,7 @@ test("edits an existing task", async ({ page, account }) => {
   ]);
   await openEditForm(page, "Call mom");
 
-  await expect(page.getByRole("heading", { name: "Edit Task" })).toBeVisible();
+  await expect(panel(page)).toBeVisible();
   await expect(page.getByRole("radio", { name: "Low" })).toBeChecked();
   await expect(page.getByRole("textbox", { name: "Description" })).toHaveValue("Sunday");
   await expect(page.getByLabel("Saving to")).toHaveAttribute("aria-disabled", "true");
@@ -292,13 +308,17 @@ test("cancel discards a new task and edits", async ({ page, account }) => {
   await openNewTaskForm(page);
   await page.getByRole("textbox", { name: "Title" }).fill("Never saved");
   await page.getByRole("button", { name: "Cancel" }).click();
+  await discardChanges(page);
+  await expect(panel(page)).toHaveCount(0);
   await expect(taskInList(page, "Keep me")).toBeVisible();
   await expect(taskInList(page, "Never saved")).toHaveCount(0);
 
   await openEditForm(page, "Keep me");
   await page.getByRole("textbox", { name: "Title" }).fill("Changed");
   await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("heading", { name: "Keep me" })).toBeVisible();
+  await discardChanges(page);
+  await expect(panel(page)).toHaveCount(0);
+  await expect(taskInList(page, "Keep me")).toBeVisible();
 
   const items = await serverTasks(account);
   expect(items).toHaveLength(1);
@@ -395,14 +415,14 @@ test("deletes a task after confirmation", async ({ page, account }) => {
   ]);
 
   await openEditForm(page, "Delete me");
-  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Are you sure");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Delete me");
 
-  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
 
   await expect(page.getByLabel("Add a new task")).toBeVisible();
@@ -439,7 +459,7 @@ test("shows subtasks nested under their parent", async ({ page, account }) => {
   await expectOrder(page, ["Plan trip", "Book flights", "Pick seats"]);
 
   await taskInList(page, "Book flights").click();
-  await expect(page.getByRole("heading", { name: "Book flights" })).toBeVisible();
+  await expect(titleField(page)).toHaveValue("Book flights");
 });
 
 function relatedTo(ical: string | undefined) {
@@ -468,21 +488,20 @@ test("creates a subtask from the task view", async ({ page, account }) => {
   ]);
 
   await taskInList(page, "Plan trip").click();
-  await page.getByRole("button", { name: "Add subtask" }).click();
-  await expect(page.getByRole("heading", { name: "New Task" })).toBeVisible();
+  await page.getByRole("button", { name: "Add subtask", exact: true }).click();
+  await expect(panel(page)).toContainText("New subtask of Plan trip");
   await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("Plan trip");
   await page.getByRole("textbox", { name: "Title" }).fill("Book flights");
   await page.getByRole("button", { name: "Save" }).click();
 
-  await expect(page.getByRole("heading", { name: "Plan trip" })).toBeVisible();
+  await expect(titleField(page)).toHaveValue("Plan trip");
   const subtasks = page.getByRole("region", { name: "Subtasks" });
   await expect(subtasks.getByRole("button", { name: "Book flights" })).toBeVisible();
   await expect.poll(async () => relatedTo(await serverTask(account, "Book flights"))).toBe("p1");
 
   await subtasks.getByRole("button", { name: "Book flights" }).click();
-  await expect(page.getByRole("heading", { name: "Book flights" })).toBeVisible();
-  await page.getByRole("button", { name: "Plan trip" }).click();
-  await expect(page.getByRole("heading", { name: "Plan trip" })).toBeVisible();
+  await expect(titleField(page)).toHaveValue("Book flights");
+  await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("Plan trip");
 
   await openTasks(page);
   await expect(nestedUnder(page, "Plan trip")).toContainText("Book flights");
@@ -519,7 +538,7 @@ test("sets and clears a task's parent in the edit form", async ({ page, account 
   await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("Plan trip");
   await page.getByRole("button", { name: "Save" }).click();
 
-  await expect(page.getByRole("button", { name: "Plan trip" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await expect.poll(async () => relatedTo(await serverTask(account, "Book flights"))).toBe("p1");
 
   await openTasks(page);
@@ -531,7 +550,7 @@ test("sets and clears a task's parent in the edit form", async ({ page, account 
   await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("No parent task");
   await page.getByRole("button", { name: "Save" }).click();
 
-  await expect(page.getByRole("heading", { name: "Book flights" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await expect.poll(async () => (await serverTask(account, "Book flights"))?.includes("RELATED-TO")).toBe(false);
   await openTasks(page);
   await expect(
@@ -574,7 +593,7 @@ test("clears the parent when switching a new task to another list", async ({ pag
   await seedAndOpen(page, account, [["p1", vtodo({ uid: "p1", summary: "Plan trip" })]]);
 
   await taskInList(page, "Plan trip").click();
-  await page.getByRole("button", { name: "Add subtask" }).click();
+  await page.getByRole("button", { name: "Add subtask", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("Plan trip");
   await page.getByRole("textbox", { name: "Title" }).fill("Elsewhere");
   await selectOption(page, "Saving to", "Work Tasks");
@@ -687,7 +706,7 @@ test("shows the change history of a task", async ({ page, account }) => {
   await openEditForm(page, "First title");
   await page.getByRole("textbox", { name: "Title" }).fill("Second title");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("heading", { name: "Second title" })).toBeVisible();
+  await expect(taskInList(page, "Second title")).toBeVisible();
 
   await page.getByRole("button", { name: "Change History" }).click();
   await expect(page.getByText("Second title", { exact: true })).toBeVisible();
@@ -699,4 +718,142 @@ test("shows the change history of a task", async ({ page, account }) => {
   await expect(dialog).toContainText("SUMMARY:First title");
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
+});
+
+test.describe("layout", () => {
+  async function box(locator: ReturnType<Page["locator"]>) {
+    await expect(locator).toBeVisible();
+    return (await locator.boundingBox())!;
+  }
+
+  test("shows lists, tasks and the selected task side by side on a wide screen", async ({ page, account }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await seedAndOpen(page, account, [["t1", vtodo({ uid: "t1", summary: "Buy milk" })]]);
+
+    const lists = page.getByRole("complementary", { name: "Lists" });
+    await expect(panel(page)).toHaveCount(0);
+    await taskInList(page, "Buy milk").click();
+    await expect(page).toHaveURL(/\/pim\/tasks\/[^/]+$/);
+
+    const sidebarBox = await box(lists);
+    const listBox = await box(page.getByLabel("Add a new task"));
+    const panelBox = await box(panel(page));
+    expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(listBox.x);
+    expect(listBox.x + listBox.width).toBeLessThanOrEqual(panelBox.x);
+    await expect(titleField(page)).toHaveValue("Buy milk");
+
+    await page.getByRole("button", { name: "Hide lists" }).click();
+    await expect(lists).toHaveCount(0);
+    await page.getByRole("button", { name: "Show lists" }).click();
+    await expect(lists).toBeVisible();
+
+    await panel(page).getByRole("button", { name: "Close" }).click();
+    await expect(panel(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/pim\/tasks$/);
+  });
+
+  test("puts the lists in a drawer on a medium screen", async ({ page, account }) => {
+    await page.setViewportSize({ width: 900, height: 800 });
+    await seedAndOpen(page, account, [
+      ["t1", vtodo({ uid: "t1", summary: "Buy milk", categories: ["home"] })],
+      ["t2", vtodo({ uid: "t2", summary: "Fix bug", categories: ["work"] })],
+    ]);
+
+    await expect(page.getByRole("complementary", { name: "Lists" })).toHaveCount(0);
+    await taskInList(page, "Buy milk").click();
+    const listBox = await box(page.getByLabel("Add a new task"));
+    const panelBox = await box(panel(page));
+    expect(listBox.x + listBox.width).toBeLessThanOrEqual(panelBox.x);
+
+    await page.getByRole("button", { name: "Show lists" }).click();
+    const drawer = page.getByRole("dialog", { name: "Lists" });
+    await drawer.getByText("work", { exact: true }).click();
+    await expect(drawer).toBeHidden();
+    await expect(taskInList(page, "Fix bug")).toBeVisible();
+    await expect(taskInList(page, "Buy milk")).toHaveCount(0);
+  });
+
+  test("shows the task as a full page on a phone", async ({ page, account }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedAndOpen(page, account, [["t1", vtodo({ uid: "t1", summary: "Buy milk" })]]);
+
+    await taskInList(page, "Buy milk").click();
+    const panelBox = await box(panel(page));
+    expect(panelBox.x).toBe(0);
+    expect(panelBox.width).toBe(390);
+    await expect(page.getByLabel("Add a new task")).toBeHidden();
+
+    await titleField(page).fill("Buy oat milk");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect.poll(() => serverTask(account, "Buy oat milk")).toBeTruthy();
+
+    await panel(page).getByRole("button", { name: "Close" }).click();
+    await expect(taskInList(page, "Buy oat milk")).toBeVisible();
+
+    await page.getByRole("button", { name: "New task" }).click();
+    await expect(panel(page)).toContainText("New task");
+    await expect(titleField(page)).toBeFocused();
+  });
+
+  test("opens the panel for task URLs loaded directly", async ({ page, account }) => {
+    await seedAndOpen(page, account, [["t1", vtodo({ uid: "t1", summary: "Buy milk" })]]);
+    await taskInList(page, "Buy milk").click();
+    await expect(titleField(page)).toHaveValue("Buy milk");
+    const url = page.url();
+
+    await page.goto(`${url}/edit`);
+    await expect(titleField(page)).toHaveValue("Buy milk", { timeout: 30_000 });
+    await expect(titleField(page)).toBeFocused();
+    await expect(taskInList(page, "Buy milk")).toBeVisible();
+
+    await page.goto(url);
+    await expect(titleField(page)).toHaveValue("Buy milk", { timeout: 30_000 });
+
+    await page.goto("/pim/tasks/new");
+    await expect(panel(page)).toContainText("New task", { timeout: 30_000 });
+    await expect(titleField(page)).toHaveValue("");
+    await titleField(page).fill("Straight from the URL");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(panel(page)).toHaveCount(0);
+    await expect(taskInList(page, "Straight from the URL")).toBeVisible();
+    await expect.poll(() => serverTask(account, "Straight from the URL")).toBeTruthy();
+  });
+
+  test("warns before leaving a task with unsaved changes", async ({ page, account }) => {
+    await seedAndOpen(page, account, [
+      ["t1", vtodo({ uid: "t1", summary: "Buy milk" })],
+      ["t2", vtodo({ uid: "t2", summary: "Fix bug" })],
+    ]);
+
+    await openEditForm(page, "Buy milk");
+    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+    await titleField(page).fill("Buy bread");
+    await expect(panel(page)).toContainText("Unsaved changes");
+
+    await taskInList(page, "Fix bug").click();
+    const dialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(titleField(page)).toHaveValue("Buy bread");
+
+    await panel(page).getByRole("button", { name: "Close" }).click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(titleField(page)).toHaveValue("Buy bread");
+
+    await taskInList(page, "Fix bug").click();
+    await discardChanges(page);
+    await expect(titleField(page)).toHaveValue("Fix bug");
+
+    await titleField(page).fill("Fix the bug");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+    await expect(titleField(page)).toHaveValue("Fix the bug");
+    await taskInList(page, "Buy milk").click();
+    await expect(titleField(page)).toHaveValue("Buy milk");
+
+    await expect.poll(() => serverTask(account, "Fix the bug")).toBeTruthy();
+    expect(await serverTask(account, "Buy milk")).toBeTruthy();
+    expect(await serverTask(account, "Buy bread")).toBeUndefined();
+  });
 });

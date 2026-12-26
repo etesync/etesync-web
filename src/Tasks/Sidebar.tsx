@@ -35,8 +35,8 @@ function SidebarListItem(props: ListItemPropsType) {
         aria-pressed={selected}
         onClick={handleClick}
         className={cn(
-          "flex w-full items-center gap-2 rounded-full border px-3 py-1.5 text-sm whitespace-nowrap transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 md:rounded-md md:border-transparent md:px-2",
-          selected && "border-primary bg-accent font-medium text-accent-foreground md:border-transparent"
+          "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm whitespace-nowrap transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          selected && "bg-accent font-medium text-accent-foreground"
         )}
       >
         <span className="text-muted-foreground [&_svg]:size-4">{icon}</span>
@@ -68,18 +68,12 @@ export default React.memo(function Sidebar(props: { tasks: TaskType[] }) {
     ));
 
   return (
-    <ul
-      aria-label="Task filters"
-      className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:mx-0 md:flex-col md:gap-0.5 md:px-0"
-    >
+    <ul aria-label="Task filters" className="flex flex-col gap-0.5">
       <SidebarListItem name={null} primaryText="All" icon={<InboxIcon />} amount={tasks.length} />
       <SidebarListItem name="today" primaryText="Due today" icon={<CalendarClockIcon />} amount={amountDueToday} />
 
       {tagsList.length > 0 && (
-        <li
-          aria-hidden
-          className="hidden px-2 pt-4 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase md:block"
-        >
+        <li aria-hidden className="px-2 pt-4 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
           Tags
         </li>
       )}
