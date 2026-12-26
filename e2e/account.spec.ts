@@ -82,6 +82,7 @@ test("signup validates the form fields", async ({ page }) => {
   const username = randomUsername("signup");
   await fillSignup(page, { username, email: `${username}@localhost`, password: "short" });
   await expectRejected(page.getByLabel("Password", { exact: true }));
+  await expect(page.getByText("Passwords should be at least 8 characters long.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign Up" })).toBeVisible();
   await expect(page).toHaveURL(/\/signup$/);
 });
