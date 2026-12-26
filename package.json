@@ -12,7 +12,7 @@
     "color": "^3.2.1",
     "etebase": "^0.44.1",
     "fuse.js": "^5.0.9-beta",
-    "ical.js": "^1.4.0",
+    "ical.js": "^2.2.1",
     "immutable": "^4.0.0-rc.12",
     "localforage": "^1.9.0",
     "memoizee": "^0.4.14",

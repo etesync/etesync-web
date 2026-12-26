@@ -35,7 +35,7 @@ export default function SearchableAddressBook(props: PropsType) {
   const group = React.useMemo(() => groups.find((x) => x.uid === filterByGroup), [groups, filterByGroup]);
 
   function filterFunc(ent: ContactType) {
-    return (!group || group.members.includes(ent.uid)) && ent.fn?.match(reg);
+    return (!group || group.members.includes(ent.uid)) && !!ent.fn.match(reg);
   }
 
   const reg = new RegExp(searchQuery, "i");

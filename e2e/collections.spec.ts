@@ -237,6 +237,18 @@ test("imports a vCard file from the collection page", async ({ page, loggedIn })
   await expect(page.getByText("Imported One")).toBeVisible();
 });
 
+test("imports a file with a single vCard", async ({ page, loggedIn }) => {
+  await openCollection(page, "My Contacts");
+  await clickable(page, "Import").click();
+  const content = vcard({ uid: "solo-1", fn: "Solo Contact" });
+  const dialog = await importFile(page, { name: "solo.vcf", mimeType: "text/vcard", content });
+
+  await expect(dialog.getByText(/Imported 1 items?\./)).toBeVisible();
+  const contents = await listItemContents(loggedIn, "My Contacts");
+  expect(contents).toHaveLength(1);
+  expect(contents[0]).toContain("FN:Solo Contact");
+});
+
 test("imports an iCalendar file of events from the import page", async ({ page, loggedIn }) => {
   const start = new Date(Date.UTC(2026, 11, 28, 9));
   const end = new Date(Date.UTC(2026, 11, 28, 10));

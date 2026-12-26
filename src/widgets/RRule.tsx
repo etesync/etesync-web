@@ -4,9 +4,9 @@
 import * as React from "react";
 import { TextField, Select, MenuItem, InputLabel, FormControl } from "@material-ui/core";
 import DateTimePicker from "../widgets/DateTimePicker";
-import * as ICAL from "ical.js";
+import ICAL from "ical.js";
 
-export type RRuleOptions = ICAL.RecurData;
+export type RRuleOptions = ConstructorParameters<typeof ICAL.Recur>[0];
 
 enum Ends {
   Forever,
@@ -157,7 +157,7 @@ export default function RRule(props: PropsType) {
           inputProps={{ "aria-label": "Repeat frequency" }}
           style={{ marginLeft: "0.5em" }}
           onChange={(event: React.FormEvent<{ value: unknown }>) => {
-            const freq = (event.target as HTMLSelectElement).value as ICAL.FrequencyValues;
+            const freq = (event.target as HTMLSelectElement).value as RRuleOptions["freq"];
             updateRule({ freq: freq }, true);
           }}
         >

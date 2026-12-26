@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import * as ICAL from "ical.js";
+import ICAL from "ical.js";
 import * as zones from "./data/zones.json";
 import moment from "moment";
 import * as uuid from "uuid";
@@ -39,7 +39,7 @@ export function timezoneLoadFromName(timezone: string | null) {
 
   const component = new ICAL.Component("vtimezone");
   zone.ics.forEach((zonePart: string) => {
-    component.addSubcomponent(new ICAL.Component(ICAL.parse(zonePart)));
+    component.addSubcomponent(new ICAL.Component(ICAL.parse(zonePart) as unknown[]));
   });
   component.addPropertyWithValue("tzid", timezone);
 
@@ -48,14 +48,23 @@ export function timezoneLoadFromName(timezone: string | null) {
     tzid: timezone,
   });
 
-  ICAL.TimezoneService.register(timezone, retZone);
+  ICAL.TimezoneService.register(retZone, timezone);
 
   return retZone;
 }
 
+function setTimeProperty(component: ICAL.Component, name: string, time: ICAL.Time) {
+  const prop = component.updatePropertyWithValue(name, time);
+  if (time.isDate || time.zone === ICAL.Timezone.localTimezone || time.zone === ICAL.Timezone.utcTimezone) {
+    prop.removeParameter("tzid");
+  } else {
+    prop.setParameter("tzid", time.zone.tzid);
+  }
+}
+
 export function parseString(content: string) {
   content = content.replace(/^[a-zA-Z0-9]*\./gm, ""); // FIXME: ugly hack to ignore item groups.
-  return new ICAL.Component(ICAL.parse(content));
+  return new ICAL.Component(ICAL.parse(content) as unknown[]);
 }
 
 export class EventType extends ICAL.Event implements PimType {
@@ -67,7 +76,7 @@ export class EventType extends ICAL.Event implements PimType {
   }
 
   public static fromVCalendar(comp: ICAL.Component) {
-    const event = new EventType(comp.getFirstSubcomponent("vevent"));
+    const event = new EventType(comp.getFirstSubcomponent("vevent") ?? undefined);
     // FIXME: we need to clone it so it loads the correct timezone and applies it
     timezoneLoadFromName(event.timezone);
     return event.clone();
@@ -79,14 +88,9 @@ export class EventType extends ICAL.Event implements PimType {
 
   public collectionColor: string;
 
-  get timezone() {
-    if (this.startDate) {
-      return this.startDate.timezone;
-    } else if (this.endDate) {
-      return this.endDate.timezone;
-    }
-
-    return null;
+  get timezone(): string | null {
+    const time = (this.startDate ?? this.endDate) as (ICAL.Time & { timezone?: string }) | undefined;
+    return time?.timezone ?? null;
   }
 
   get title() {
@@ -114,15 +118,19 @@ export class EventType extends ICAL.Event implements PimType {
   }
 
   get lastModified() {
-    return this.component.getFirstPropertyValue("last-modified");
+    return (this.component.getFirstPropertyValue("last-modified") as ICAL.Time | null) ?? undefined;
   }
 
-  set lastModified(time: ICAL.Time) {
+  set lastModified(time: ICAL.Time | undefined) {
+    if (!time) {
+      this.component.removeAllProperties("last-modified");
+      return;
+    }
     this.component.updatePropertyWithValue("last-modified", time);
   }
 
   get rrule() {
-    return this.component.getFirstPropertyValue("rrule");
+    return this.component.getFirstPropertyValue("rrule") as ICAL.Recur;
   }
 
   set rrule(rule: ICAL.Recur) {
@@ -198,7 +206,7 @@ export class TaskType extends EventType {
   }
 
   get status(): TaskStatusType {
-    return this.component.getFirstPropertyValue("status");
+    return this.component.getFirstPropertyValue("status") as TaskStatusType;
   }
 
   set priority(priority: TaskPriorityType) {
@@ -206,7 +214,7 @@ export class TaskType extends EventType {
   }
 
   get priority() {
-    return this.component.getFirstPropertyValue("priority");
+    return this.component.getFirstPropertyValue("priority") as unknown as TaskPriorityType;
   }
 
   set tags(tags: string[]) {
@@ -236,14 +244,14 @@ export class TaskType extends EventType {
 
   set dueDate(date: ICAL.Time | undefined) {
     if (date) {
-      this.component.updatePropertyWithValue("due", date);
+      setTimeProperty(this.component, "due", date);
     } else {
       this.component.removeAllProperties("due");
     }
   }
 
   get dueDate() {
-    return this.component.getFirstPropertyValue("due");
+    return (this.component.getFirstPropertyValue("due") as ICAL.Time | null) ?? undefined;
   }
 
   set completionDate(date: ICAL.Time | undefined) {
@@ -255,7 +263,7 @@ export class TaskType extends EventType {
   }
 
   get completionDate() {
-    return this.component.getFirstPropertyValue("completed");
+    return (this.component.getFirstPropertyValue("completed") as ICAL.Time | null) ?? undefined;
   }
 
   set relatedTo(parentUid: string | undefined) {
@@ -267,7 +275,7 @@ export class TaskType extends EventType {
   }
 
   get relatedTo(): string | undefined {
-    return this.component.getFirstPropertyValue("related-to");
+    return (this.component.getFirstPropertyValue("related-to") as string | null) ?? undefined;
   }
 
   get endDate() {
@@ -383,7 +391,7 @@ export class ContactType implements PimType {
   }
 
   get uid() {
-    return this.comp.getFirstPropertyValue("uid");
+    return this.comp.getFirstPropertyValue("uid") as string;
   }
 
   set uid(uid: string) {
@@ -391,27 +399,29 @@ export class ContactType implements PimType {
   }
 
   get fn() {
-    return this.comp.getFirstPropertyValue("fn");
+    return (this.comp.getFirstPropertyValue("fn") as string | null) ?? "";
   }
 
   get n() {
-    return this.comp.getFirstPropertyValue("n");
+    return this.comp.getFirstPropertyValue("n") as string[] | null;
   }
 
   get bday() {
-    return this.comp.getFirstPropertyValue("bday");
+    return this.comp.getFirstPropertyValue("bday") as ICAL.VCardTime | null;
   }
 
   get lastModified() {
-    return this.comp.getFirstPropertyValue("rev");
+    return (this.comp.getFirstPropertyValue("rev") as ICAL.Time | null) ?? undefined;
   }
 
   get group() {
-    const kind = this.comp.getFirstPropertyValue("kind");
+    const kind = this.comp.getFirstPropertyValue("kind") as string;
     return ["group", "organization"].includes(kind);
   }
 
   get members() {
-    return this.comp.getAllProperties("member").map((prop) => prop.getFirstValue<string>().replace("urn:uuid:", ""));
+    return this.comp
+      .getAllProperties("member")
+      .map((prop) => (prop.getFirstValue() as string).replace("urn:uuid:", ""));
   }
 }

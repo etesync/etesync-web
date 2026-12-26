@@ -279,12 +279,11 @@ test.describe("calendar", () => {
     await expect(page.getByText(/Monday, March 16, 2026 - Tuesday, March 17, 2026/)).toBeVisible();
 
     const ics = eventWithSummary(await eventsOnServer(account), "Conference");
-    expect(ics).toMatch(/^DTSTART[^:]*;VALUE=DATE:20260316$/m);
-    expect(ics).toMatch(/^DTEND[^:]*;VALUE=DATE:20260318$/m);
+    expect(ics).toMatch(/^DTSTART;VALUE=DATE:20260316$/m);
+    expect(ics).toMatch(/^DTEND;VALUE=DATE:20260318$/m);
   });
 
-  // Bug: all-day events are saved as "DTSTART;TZID=Europe/Berlin;VALUE=DATE:...", but RFC 5545 forbids TZID on DATE values.
-  test.fixme("stores all-day events as plain dates without a timezone", async ({ page, account }) => {
+  test("stores all-day events as plain dates without a timezone", async ({ page, account }) => {
     await openCalendar(page, account);
     await startNewEvent(page);
 

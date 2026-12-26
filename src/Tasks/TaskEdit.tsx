@@ -31,7 +31,7 @@ import TimezonePicker from "../widgets/TimezonePicker";
 import Toast from "../widgets/Toast";
 
 import * as uuid from "uuid";
-import * as ICAL from "ical.js";
+import ICAL from "ical.js";
 
 import { getCurrentTimezone, mapPriority } from "../helpers";
 
@@ -218,7 +218,7 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
     }
     task.location = this.state.location;
     task.description = this.state.description;
-    if (this.state.timezone) {
+    if (this.state.timezone && this.state.includeTime) {
       const timezone = timezoneLoadFromName(this.state.timezone);
       if (timezone) {
         if (task.startDate) {
@@ -226,9 +226,6 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
         }
         if (task.dueDate) {
           task.dueDate = task.dueDate.convertToZone(timezone);
-        }
-        if (task.completionDate) {
-          task.completionDate = task.completionDate.convertToZone(timezone);
         }
       }
     }

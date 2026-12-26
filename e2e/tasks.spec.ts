@@ -238,12 +238,10 @@ test("creates a task with a due time in the local timezone", async ({ page, acco
 
   await expect(taskInList(page, "Dentist")).toBeVisible();
   await expect(page.getByText(/Due .*January 15, 2030 2:30 PM/)).toBeVisible();
-  await expect.poll(() => serverTask(account, "Dentist")).toMatch(/DUE(;TZID=Europe\/Berlin)?:20300115T143000\r\n/);
+  await expect.poll(() => serverTask(account, "Dentist")).toMatch(/DUE;TZID=Europe\/Berlin:20300115T143000\r\n/);
 });
 
-// BUG: TaskType.dueDate is set without a TZID parameter, so timed due dates are saved as floating times
-// and lose their timezone.
-test.fixme("saves a timed due date with its timezone", async ({ page, account }) => {
+test("saves a timed due date with its timezone", async ({ page, account }) => {
   await loginWithPickerToday(page, account);
   await openNewTaskForm(page);
   await page.getByRole("textbox", { name: "Title" }).fill("Dentist");

@@ -22,7 +22,7 @@ import ConfirmationDialog from "../widgets/ConfirmationDialog";
 import type { CachedCollection } from "../Pim/helpers";
 
 import * as uuid from "uuid";
-import * as ICAL from "ical.js";
+import ICAL from "ical.js";
 
 import { ContactType } from "../pim-types";
 
@@ -190,7 +190,9 @@ class ContactEdit extends React.PureComponent<PropsType> {
 
       // FIXME: Am I really getting all the values this way?
       const propToValueType = (comp: ICAL.Component, propName: string) =>
-        comp.getAllProperties(propName).map((prop) => new ValueType(prop.toJSON()[1].type, prop.getFirstValue()));
+        comp
+          .getAllProperties(propName)
+          .map((prop) => new ValueType(prop.toJSON()[1].type, prop.getFirstValue() as string));
 
       this.state.phone = propToValueType(contact.comp, "tel");
       this.state.email = propToValueType(contact.comp, "email");
@@ -198,7 +200,7 @@ class ContactEdit extends React.PureComponent<PropsType> {
       this.state.impp = propToValueType(contact.comp, "impp");
 
       const propToStringType = (comp: ICAL.Component, propName: string) => {
-        const val = comp.getFirstPropertyValue(propName);
+        const val = comp.getFirstPropertyValue(propName) as string | null;
         return val ? val : "";
       };
 

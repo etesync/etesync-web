@@ -17,7 +17,7 @@ import LoadingIndicator from "../widgets/LoadingIndicator";
 import { arrayToChunkIterator } from "../helpers";
 
 import * as uuid from "uuid";
-import * as ICAL from "ical.js";
+import ICAL from "ical.js";
 import { ContactType, EventType, TaskType, type PimType } from "../pim-types";
 import { useCredentials } from "../credentials";
 import type { CachedCollection } from "../Pim/helpers";
@@ -109,8 +109,9 @@ export default function ImportDialog(props: PropsType) {
 
   function onFileDropContact(acceptedFiles: File[], rejectedFiles: File[]) {
     const itemsCreator = (fileText: string) => {
-      const mainComp = ICAL.parse(fileText);
-      return mainComp.map((comp) => {
+      const parsed = ICAL.parse(fileText) as unknown[];
+      const vcards = (typeof parsed[0] === "string" ? [parsed] : parsed) as unknown[][];
+      return vcards.map((comp) => {
         const ret = new ContactType(new ICAL.Component(comp));
         if (!ret.uid) {
           ret.uid = uuid.v4();
