@@ -6,17 +6,17 @@ import { Calendar as BigCalendar, momentLocalizer, type ToolbarProps, type View 
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import moment from "moment";
 import ICAL from "ical.js";
-import Color from "color";
 import memoize from "memoizee";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { store } from "../store";
-import { appendError, setSettings } from "../store/actions";
+import { appendError } from "../store/actions";
 
 import type { EventType } from "../pim-types";
 import MonthYearPicker from "./MonthYearPicker";
+import { AGENDA_LENGTH, textColorFor } from "./helpers";
 
 import "./Calendar.css";
 
@@ -70,14 +70,6 @@ const expandEntries = memoize(
   { max: 1 }
 );
 
-function textColorFor(background: string) {
-  try {
-    return Color(background).isLight() ? "#1c1917" : "#ffffff";
-  } catch {
-    return undefined;
-  }
-}
-
 function eventPropGetter(event: EventType) {
   const backgroundColor = event.collectionColor;
   return {
@@ -102,12 +94,16 @@ const viewNames: { view: View; label: string }[] = [
   { view: "agenda", label: "Agenda" },
 ];
 
+export const ToolbarStartContext = React.createContext<React.ReactNode>(null);
+
 function CalendarToolbar(props: ToolbarProps<EventType>) {
   const { label, date, view, onNavigate, onView } = props;
+  const toolbarStart = React.useContext(ToolbarStartContext);
 
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {toolbarStart}
         <Button type="button" variant="outline" onClick={() => onNavigate("TODAY")}>
           Today
         </Button>
@@ -175,64 +171,36 @@ const scrollToTime = new Date(1970, 1, 1, 8);
 
 interface PropsType {
   entries: EventType[];
-  onItemClick: (contact: EventType) => void;
+  date: Date;
+  view: View;
+  onNavigate: (date: Date) => void;
+  onView: (view: View) => void;
+  onItemClick: (event: EventType, e: React.SyntheticEvent) => void;
   onSlotClick?: (start: Date, end: Date) => void;
 }
 
-class Calendar extends React.PureComponent<PropsType> {
-  public state: {
-    currentDate?: Date;
-    view?: View;
-  };
+export default function Calendar(props: PropsType) {
+  const { onSlotClick } = props;
+  const entries = expandEntries(props.entries);
 
-  constructor(props: any) {
-    super(props);
-    this.state = { view: store.getState().settings.calendarView as View | undefined };
-
-    this.onNavigate = this.onNavigate.bind(this);
-    this.onView = this.onView.bind(this);
-    this.slotClicked = this.slotClicked.bind(this);
-  }
-
-  public render() {
-    const entries = expandEntries(this.props.entries);
-
-    return (
-      <div className="etesync-calendar h-[calc(100vh-230px)] min-h-[500px] w-full">
-        <BigCalendar
-          defaultDate={new Date()}
-          scrollToTime={scrollToTime}
-          localizer={calendarLocalizer}
-          events={entries}
-          selectable
-          onSelectEvent={this.props.onItemClick as any}
-          onSelectSlot={this.slotClicked as any}
-          formats={formats}
-          components={components}
-          eventPropGetter={this.state.view === "agenda" ? agendaEventPropGetter : eventPropGetter}
-          date={this.state.currentDate}
-          onNavigate={this.onNavigate}
-          view={this.state.view}
-          onView={this.onView}
-        />
-      </div>
-    );
-  }
-
-  private onNavigate(currentDate: Date) {
-    this.setState({ currentDate });
-  }
-
-  private onView(view: View) {
-    this.setState({ view });
-    store.dispatch(setSettings({ calendarView: view }));
-  }
-
-  private slotClicked(slotInfo: { start: Date; end: Date }) {
-    if (this.props.onSlotClick) {
-      this.props.onSlotClick(slotInfo.start, slotInfo.end);
-    }
-  }
+  return (
+    <div className="etesync-calendar h-[calc(100vh-230px)] min-h-[500px] w-full min-w-0">
+      <BigCalendar
+        scrollToTime={scrollToTime}
+        localizer={calendarLocalizer}
+        events={entries}
+        selectable
+        onSelectEvent={props.onItemClick}
+        onSelectSlot={(slotInfo) => onSlotClick?.(slotInfo.start, slotInfo.end)}
+        formats={formats}
+        components={components}
+        eventPropGetter={props.view === "agenda" ? agendaEventPropGetter : eventPropGetter}
+        date={props.date}
+        onNavigate={props.onNavigate}
+        view={props.view}
+        onView={props.onView}
+        length={AGENDA_LENGTH}
+      />
+    </div>
+  );
 }
-
-export default Calendar;

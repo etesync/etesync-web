@@ -6,15 +6,19 @@ import { Switch, Route, useHistory } from "react-router";
 
 import * as Etebase from "etebase";
 
-import { CopyIcon, HistoryIcon, PencilIcon } from "lucide-react";
+import { useSelector } from "react-redux";
+import type { View } from "react-big-calendar";
+import { CopyIcon, HistoryIcon, PanelLeftIcon, PencilIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 import { EventType, type PimType } from "../pim-types";
 import { useCredentials } from "../credentials";
 import { useItems, useCollections } from "../etebase-helpers";
 import { routeResolver } from "../App";
-import Calendar from "./Calendar";
+import Calendar, { ToolbarStartContext } from "./Calendar";
+import CalendarSidebar from "./Sidebar";
 import Event from "./Event";
 import LoadingIndicator from "../widgets/LoadingIndicator";
 import EventEdit from "./EventEdit";
@@ -30,15 +34,18 @@ import {
   itemSave,
   defaultColor,
 } from "../Pim/helpers";
-import { historyPersistor } from "../persist-state-history";
 import ItemChangeHistory from "../Pim/ItemChangeHistory";
-
-const PersistCalendar = historyPersistor("Calendar")(Calendar);
+import { type StoreState, useAppDispatch } from "../store";
+import { setSettings } from "../store/actions";
 
 const colType = "etebase.vevent";
 
 const decryptCollections = getDecryptCollectionsFunction(colType);
 const decryptItems = getDecryptItemsFunction(colType, EventType.parse);
+
+// Kept outside of the component so the calendar stays on the same date when coming back from another page.
+let lastDate: Date | undefined;
+const emptyHidden: string[] = [];
 
 export default function CalendarsMain() {
   const [entries, setEntries] = React.useState<Map<string, Map<string, EventType>>>();
@@ -47,6 +54,16 @@ export default function CalendarsMain() {
   const etebase = useCredentials()!;
   const collections = useCollections(etebase, colType);
   const items = useItems(etebase, colType);
+  const dispatch = useAppDispatch();
+  const view = (useSelector((state: StoreState) => state.settings.calendarView) as View | undefined) ?? "month";
+  const hidden = useSelector((state: StoreState) => state.settings.calendarHidden) ?? emptyHidden;
+  const [date, setDateState] = React.useState(() => lastDate ?? new Date());
+  const [sidebarOpen, setSidebarOpen] = React.useState(false);
+
+  function setDate(newDate: Date) {
+    lastDate = newDate;
+    setDateState(newDate);
+  }
 
   React.useEffect(() => {
     if (!collections || !items) {
@@ -69,6 +86,19 @@ export default function CalendarsMain() {
     })();
   }, [items, collections]);
 
+  const flatEntries = React.useMemo(() => {
+    const ret: EventType[] = [];
+    for (const [colUid, col] of entries?.entries() ?? []) {
+      if (hidden.includes(colUid)) {
+        continue;
+      }
+      for (const item of col.values()) {
+        ret.push(item);
+      }
+    }
+    return ret;
+  }, [entries, hidden]);
+
   if (!entries || !cachedCollections) {
     return <LoadingIndicator />;
   }
@@ -89,25 +119,72 @@ export default function CalendarsMain() {
     history.goBack();
   }
 
-  const flatEntries = [];
-  for (const col of entries.values()) {
-    for (const item of col.values()) {
-      flatEntries.push(item);
+  function toggleCollection(uid: string, visible: boolean) {
+    const newHidden = hidden.filter((x) => x !== uid);
+    if (!visible) {
+      newHidden.push(uid);
     }
+    dispatch(setSettings({ calendarHidden: newHidden }));
   }
+
+  const sidebarProps = {
+    date,
+    view,
+    collections: cachedCollections,
+    hidden,
+    onToggleCollection: toggleCollection,
+  };
 
   return (
     <Switch>
       <Route path={routeResolver.getRoute("pim.events")} exact>
-        <PersistCalendar
-          entries={flatEntries}
-          onItemClick={(item: EventType) =>
-            history.push(routeResolver.getRoute("pim.events._id", { itemUid: getItemNavigationUid(item) }))
-          }
-          onSlotClick={(start?: Date, end?: Date) =>
-            history.push(routeResolver.getRoute("pim.events.new"), { start, end })
-          }
-        />
+        <div className="flex gap-6">
+          <CalendarSidebar {...sidebarProps} onDateChange={setDate} className="hidden w-60 shrink-0 lg:flex" />
+          <ToolbarStartContext.Provider
+            value={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="lg:hidden"
+                aria-label="Show calendars"
+                title="Show calendars"
+                onClick={() => setSidebarOpen(true)}
+              >
+                <PanelLeftIcon />
+              </Button>
+            }
+          >
+            <Calendar
+              entries={flatEntries}
+              date={date}
+              view={view}
+              onNavigate={setDate}
+              onView={(newView) => dispatch(setSettings({ calendarView: newView }))}
+              onItemClick={(item: EventType) =>
+                history.push(routeResolver.getRoute("pim.events._id", { itemUid: getItemNavigationUid(item) }))
+              }
+              onSlotClick={(start?: Date, end?: Date) =>
+                history.push(routeResolver.getRoute("pim.events.new"), { start, end })
+              }
+            />
+          </ToolbarStartContext.Provider>
+        </div>
+        <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+          <SheetContent side="left" className="w-80 overflow-y-auto" aria-describedby={undefined}>
+            <SheetHeader className="pb-0">
+              <SheetTitle>Calendars</SheetTitle>
+            </SheetHeader>
+            <CalendarSidebar
+              {...sidebarProps}
+              onDateChange={(newDate) => {
+                setDate(newDate);
+                setSidebarOpen(false);
+              }}
+              className="px-4 pb-4"
+            />
+          </SheetContent>
+        </Sheet>
         <PimFab onClick={() => history.push(routeResolver.getRoute("pim.events.new"))} />
       </Route>
       <Route path={routeResolver.getRoute("pim.events.new")} exact>

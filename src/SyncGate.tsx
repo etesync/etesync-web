@@ -78,7 +78,7 @@ export default function SyncGate() {
           </Route>
           <Route path={routeResolver.getRoute("pim.events")}>
             <PimNavigationTabs value="events" />
-            <Container>
+            <Container className="max-w-7xl">
               <CalendarsMain />
             </Container>
           </Route>

@@ -239,6 +239,7 @@ export interface SettingsType {
   locale: string;
   darkModeUserSelection: string;
   calendarView?: string;
+  calendarHidden?: string[];
   taskSettings: {
     filterBy: string | null;
     sortBy: string;

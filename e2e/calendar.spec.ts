@@ -1,10 +1,13 @@
 import type { Page } from "@playwright/test";
+import * as Etebase from "etebase";
 import { expect, loginAndWait, test } from "./fixtures";
 import {
   addItem,
   COL_TYPES,
+  createAccount,
   createCollection,
   DEFAULT_COLLECTIONS,
+  findCollection,
   listItemContents,
   type TestAccount,
   vevent,
@@ -60,11 +63,29 @@ async function openCalendar(page: Page, account: TestAccount) {
   await page.clock.setFixedTime(NOW);
   await loginAndWait(page, account);
   await page.getByRole("tab", { name: "Calendar" }).click();
-  await expect(page.getByText("March 2026")).toBeVisible();
+  await expect(page.getByRole("button", { name: "March 2026", exact: true })).toBeVisible();
 }
 
 async function eventsOnServer(account: TestAccount, collection: string = CALENDAR) {
   return (await listItemContents(account, collection)).map(unfold);
+}
+
+/** Creates a calendar owned by someone else and shares it read-only with the account. */
+async function seedReadOnlyCalendar(account: TestAccount, name: string, events: string[] = []) {
+  const owner = await createAccount({ prefix: "owner", withDefaultCollections: false });
+  await createCollection(owner, COL_TYPES.calendar, name, "#3F51B5");
+  for (const ics of events) {
+    await seed(owner, ics, name);
+  }
+  const col = await findCollection(owner, name);
+  const inviteMgr = owner.etebase.getInvitationManager();
+  const profile = await inviteMgr.fetchUserProfile(account.username);
+  await inviteMgr.invite(col, account.username, profile.pubkey, Etebase.CollectionAccessLevel.ReadOnly);
+  const incoming = account.etebase.getInvitationManager();
+  for (const invite of (await incoming.listIncoming()).data) {
+    await incoming.accept(invite);
+  }
+  return owner;
 }
 
 function unfold(ics: string) {
@@ -139,14 +160,14 @@ test.describe("calendar", () => {
     await expect(page.getByText("Team Sync")).toBeVisible();
     await expect(page.getByText("Dentist")).toBeVisible();
 
-    await page.getByRole("button", { name: "Week" }).click();
+    await page.getByRole("button", { name: "Week", exact: true }).click();
     await expect(page.getByText("Team Sync")).toBeVisible();
     await expect(page.getByText("10:00 AM – 11:00 AM")).toBeVisible();
     await expect(page.getByText("Dentist")).toBeHidden();
 
     await page.getByRole("button", { name: "Day", exact: true }).click();
     await expect(page.getByText("Team Sync")).toBeHidden();
-    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByText("Team Sync")).toBeVisible();
 
     await page.getByRole("button", { name: "Agenda" }).click();
@@ -156,13 +177,13 @@ test.describe("calendar", () => {
 
   test("remembers the last calendar view", async ({ page, account }) => {
     await openCalendar(page, account);
-    await expect(page.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Month", exact: true })).toHaveAttribute("aria-pressed", "true");
 
-    await page.getByRole("button", { name: "Week" }).click();
-    await expect(page.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Week", exact: true })).toHaveAttribute("aria-pressed", "true");
 
     await page.reload();
-    await expect(page.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "true", {
+    await expect(page.getByRole("button", { name: "Week", exact: true })).toHaveAttribute("aria-pressed", "true", {
       timeout: 30_000,
     });
   });
@@ -175,16 +196,16 @@ test.describe("calendar", () => {
     await openCalendar(page, account);
 
     await expect(page.getByText("April Fools")).toBeHidden();
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByText("April 2026")).toBeVisible();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByRole("button", { name: "April 2026", exact: true })).toBeVisible();
     await expect(page.getByText("April Fools")).toBeVisible();
 
-    await page.getByRole("button", { name: "Back" }).click();
-    await page.getByRole("button", { name: "Back" }).click();
-    await expect(page.getByText("February 2026")).toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.getByRole("button", { name: "February 2026", exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Today" }).click();
-    await expect(page.getByText("March 2026")).toBeVisible();
+    await page.getByRole("button", { name: "Today", exact: true }).click();
+    await expect(page.getByRole("button", { name: "March 2026", exact: true })).toBeVisible();
   });
 
   test("jumps to a month and year from the header", async ({ page, account }) => {
@@ -207,7 +228,7 @@ test.describe("calendar", () => {
     await expect(page.getByRole("button", { name: "July 2019" })).toBeVisible();
     await expect(page.getByText("Old Times")).toBeVisible();
 
-    await page.getByRole("button", { name: "Week" }).click();
+    await page.getByRole("button", { name: "Week", exact: true }).click();
     await page.getByRole("button", { name: "June 30 – July 06" }).click();
     await expect(picker.getByRole("combobox", { name: "Year" })).toHaveText("2019");
     for (let i = 0; i < 8; i++) {
@@ -216,12 +237,81 @@ test.describe("calendar", () => {
     await expect(picker.getByRole("combobox", { name: "Year" })).toHaveText("2027");
     await picker.getByRole("button", { name: "February" }).click();
     await expect(picker).toBeHidden();
-    await page.getByRole("button", { name: "Month" }).click();
+    await page.getByRole("button", { name: "Month", exact: true }).click();
     await expect(page.getByRole("button", { name: "February 2027" })).toBeVisible();
     await expect(page.getByText("Next Year")).toBeVisible();
 
-    await page.getByRole("button", { name: "Today" }).click();
+    await page.getByRole("button", { name: "Today", exact: true }).click();
     await expect(page.getByRole("button", { name: "March 2026" })).toBeVisible();
+  });
+
+  test("the sidebar's mini calendar jumps to a date and highlights the shown period", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Spring Party", start: "20260422T180000", end: "20260422T200000" })
+    );
+    await openCalendar(page, account);
+    const mini = page.getByRole("grid", { name: "March 2026" });
+    await expect(mini).toBeVisible();
+
+    await page.getByRole("button", { name: "Go to the Next Month" }).click();
+    await page.getByRole("button", { name: /April 22nd, 2026/ }).click();
+    await expect(page.getByRole("button", { name: "April 2026", exact: true })).toBeVisible();
+    await expect(page.getByText("Spring Party")).toBeVisible();
+
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+    await expect(page.getByRole("button", { name: "April 19 – 25" })).toBeVisible();
+    const highlighted = page.locator(".rdp-day.bg-primary\\/15");
+    await expect(highlighted).toHaveCount(7);
+    await expect(highlighted.first()).toHaveAttribute("data-day", "2026-04-19");
+
+    await page.getByRole("button", { name: /April 8th, 2026/ }).click();
+    await expect(page.getByRole("button", { name: "April 05 – 11" })).toBeVisible();
+    await expect(page.getByText("Spring Party")).toBeHidden();
+  });
+
+  test("hides and shows calendars from the sidebar, remembering the choice", async ({ page, account }) => {
+    await createCollection(account, COL_TYPES.calendar, "Work", "#E91E63");
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Personal Thing", start: "20260312T100000", end: "20260312T110000" })
+    );
+    await seed(
+      account,
+      berlinEvent({ uid: "e2", summary: "Work Thing", start: "20260313T100000", end: "20260313T110000" }),
+      "Work"
+    );
+    await openCalendar(page, account);
+    const work = page.getByRole("checkbox", { name: "Work" });
+    await expect(work).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: CALENDAR })).toBeChecked();
+    await expect(page.getByText("Work Thing")).toBeVisible();
+
+    await work.click();
+    await expect(work).not.toBeChecked();
+    await expect(page.getByText("Work Thing")).toBeHidden();
+    await expect(page.getByText("Personal Thing")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText("Personal Thing")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("checkbox", { name: "Work" })).not.toBeChecked();
+    await expect(page.getByText("Work Thing")).toBeHidden();
+
+    await page.getByText("Work", { exact: true }).click();
+    await expect(page.getByRole("checkbox", { name: "Work" })).toBeChecked();
+    await expect(page.getByText("Work Thing")).toBeVisible();
+  });
+
+  test("lists read-only calendars with a lock", async ({ page, account }) => {
+    await seedReadOnlyCalendar(account, "Holidays", [
+      berlinEvent({ uid: "h1", summary: "Some Holiday", start: "20260316T090000", end: "20260316T100000" }),
+    ]);
+    await openCalendar(page, account);
+    const row = page.getByRole("listitem").filter({ hasText: "Holidays" });
+    await expect(row.getByLabel("Read-only")).toBeVisible();
+    await expect(page.getByText("Some Holiday")).toBeVisible();
+    await page.getByRole("checkbox", { name: "Holidays" }).uncheck();
+    await expect(page.getByText("Some Holiday")).toBeHidden();
   });
 
   test("shows event details", async ({ page, account }) => {
@@ -431,7 +521,7 @@ test.describe("calendar", () => {
     await pickDateTime(page, "Start", { day: 12, hour: 9, minute: 0 });
     await page.getByRole("button", { name: "Cancel" }).click();
 
-    await expect(page.getByText("March 2026")).toBeVisible();
+    await expect(page.getByRole("button", { name: "March 2026", exact: true })).toBeVisible();
     await expect(page.getByText("Never Saved")).toBeHidden();
     expect(await eventsOnServer(account)).toHaveLength(0);
   });
@@ -536,7 +626,7 @@ test.describe("calendar", () => {
     await page.getByRole("button", { name: "Delete" }).click();
     await dialog.getByRole("button", { name: "Delete" }).click();
 
-    await expect(page.getByText("March 2026")).toBeVisible();
+    await expect(page.getByRole("button", { name: "March 2026", exact: true })).toBeVisible();
     await expect(page.getByText("Obsolete")).toBeHidden();
     await expect.poll(() => eventsOnServer(account)).toHaveLength(0);
   });
@@ -553,10 +643,10 @@ test.describe("calendar", () => {
       })
     );
     await openCalendar(page, account);
-    await page.getByRole("button", { name: "Week" }).click();
+    await page.getByRole("button", { name: "Week", exact: true }).click();
     await expect(page.getByText("Standup")).toHaveCount(3);
 
-    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByText("Standup")).toHaveCount(0);
   });
 
@@ -577,7 +667,7 @@ test.describe("calendar", () => {
     await page.getByLabel("Number of events").fill("3");
     await save(page);
 
-    await page.getByRole("button", { name: "Week" }).click();
+    await page.getByRole("button", { name: "Week", exact: true }).click();
     await expect(page.getByText("Gym")).toHaveCount(3);
 
     const ics = eventWithSummary(await eventsOnServer(account), "Gym");
@@ -674,5 +764,31 @@ test.describe("calendar", () => {
     await expect(dialog.getByText(/SUMMARY:Draft/)).toBeVisible();
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toBeHidden();
+  });
+});
+
+test.describe("calendar on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the sidebar opens from a button", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Phone Event", start: "20260312T100000", end: "20260312T110000" })
+    );
+    await openCalendar(page, account);
+    await expect(page.getByRole("checkbox", { name: CALENDAR })).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+    await page.getByRole("button", { name: "Show calendars" }).click();
+    const sheet = page.getByRole("dialog", { name: "Calendars" });
+    await sheet.getByRole("checkbox", { name: CALENDAR }).uncheck();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(page.getByText("Phone Event")).toBeHidden();
+
+    await page.getByRole("button", { name: "Show calendars" }).click();
+    await sheet.getByRole("button", { name: /April 1st, 2026/ }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole("button", { name: "April 2026", exact: true })).toBeVisible();
   });
 });

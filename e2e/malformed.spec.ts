@@ -41,7 +41,7 @@ async function openCalendar(page: Page, account: TestAccount) {
   await page.clock.setFixedTime(NOW);
   await loginAndWait(page, account);
   await page.getByRole("tab", { name: "Calendar" }).click();
-  await expect(page.getByText("March 2026")).toBeVisible();
+  await expect(page.getByRole("button", { name: "March 2026", exact: true })).toBeVisible();
 }
 
 async function openCollection(page: Page, name: string) {
