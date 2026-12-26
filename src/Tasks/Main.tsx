@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { Switch, Route, useHistory } from "react-router";
+import { Switch, Route, useHistory, useLocation } from "react-router";
 
 import * as Etebase from "etebase";
 
-import { HistoryIcon, PencilIcon } from "lucide-react";
+import { HistoryIcon, ListPlusIcon, PencilIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -19,6 +19,7 @@ import Task from "./Task";
 import LoadingIndicator from "../widgets/LoadingIndicator";
 import TaskEdit from "./TaskEdit";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
+import { childrenOf } from "./hierarchy";
 
 import {
   type CachedCollection,
@@ -40,6 +41,7 @@ export default function TasksMain() {
   const [entries, setEntries] = React.useState<Map<string, Map<string, TaskType>>>();
   const [cachedCollections, setCachedCollections] = React.useState<CachedCollection[]>();
   const history = useHistory();
+  const location = useLocation();
   const etebase = useCredentials()!;
   const collections = useCollections(etebase, colType);
   const items = useItems(etebase, colType);
@@ -73,11 +75,25 @@ export default function TasksMain() {
     history.push(routeResolver.getRoute("pim.tasks"));
   }
 
+  function getEntry(navigationUid: string) {
+    const [colUid, itemUid] = navigationUid.split("|");
+    return entries!.get(colUid)?.get(itemUid);
+  }
+
+  function showItem(item: TaskType) {
+    history.push(routeResolver.getRoute("pim.tasks._id", { itemUid: getItemNavigationUid(item) }));
+  }
+
+  function addSubtask(parent: TaskType) {
+    const search = new URLSearchParams({ parent: getItemNavigationUid(parent) });
+    history.push(`${routeResolver.getRoute("pim.tasks.new")}?${search}`);
+  }
+
   function onCancel() {
     history.goBack();
   }
 
-  const flatEntries = [];
+  const flatEntries: TaskType[] = [];
   for (const col of entries.values()) {
     for (const item of col.values()) {
       flatEntries.push(item);
@@ -90,22 +106,33 @@ export default function TasksMain() {
         <TaskList
           entries={flatEntries}
           collections={cachedCollections}
-          onItemClick={(item: TaskType) =>
-            history.push(routeResolver.getRoute("pim.tasks._id", { itemUid: getItemNavigationUid(item) }))
-          }
+          onItemClick={showItem}
+          onAddSubtask={addSubtask}
           onItemSave={onItemSave}
         />
         <PimFab label="New task" onClick={() => history.push(routeResolver.getRoute("pim.tasks.new"))} />
       </Route>
-      <Route path={routeResolver.getRoute("pim.tasks.new")} exact>
-        <TaskEdit
-          collections={cachedCollections}
-          onSave={onItemSave}
-          onDelete={onItemDelete}
-          onCancel={onCancel}
-          history={history}
-        />
-      </Route>
+      <Route
+        path={routeResolver.getRoute("pim.tasks.new")}
+        exact
+        render={() => {
+          const parentNavigationUid = new URLSearchParams(location.search).get("parent");
+          const parent = parentNavigationUid ? getEntry(parentNavigationUid) : undefined;
+          return (
+            <TaskEdit
+              key={parent?.uid}
+              initialCollection={parent?.collectionUid}
+              initialParent={parent?.uid}
+              tasks={flatEntries}
+              collections={cachedCollections}
+              onSave={onItemSave}
+              onDelete={onItemDelete}
+              onCancel={onCancel}
+              history={history}
+            />
+          );
+        }}
+      />
       <Route
         path={routeResolver.getRoute("pim.tasks._id.log")}
         render={({ match }) => {
@@ -130,6 +157,8 @@ export default function TasksMain() {
 
           const collection = collections!.find((x) => x.uid === colUid)!;
           const readOnly = collection.accessLevel === Etebase.CollectionAccessLevel.ReadOnly;
+          const collectionTasks = Array.from(entries.get(colUid)!.values());
+          const parent = item.relatedTo ? collectionTasks.find((x) => x.uid === item.relatedTo) : undefined;
 
           return (
             <Switch>
@@ -138,6 +167,7 @@ export default function TasksMain() {
                   key={itemUid}
                   initialCollection={item.collectionUid}
                   item={item}
+                  tasks={flatEntries}
                   collections={cachedCollections}
                   onSave={onItemSave}
                   onDelete={onItemDelete}
@@ -157,6 +187,11 @@ export default function TasksMain() {
                     Change History
                   </Button>
 
+                  <Button variant="outline" disabled={readOnly} onClick={() => addSubtask(item)}>
+                    <ListPlusIcon />
+                    Add subtask
+                  </Button>
+
                   <Button
                     disabled={readOnly}
                     onClick={() =>
@@ -169,7 +204,12 @@ export default function TasksMain() {
                     Edit
                   </Button>
                 </div>
-                <Task item={item} />
+                <Task
+                  item={item}
+                  parent={parent}
+                  subtasks={childrenOf(collectionTasks, item.uid)}
+                  onTaskClick={showItem}
+                />
               </Route>
               <PageNotFoundRoute />
             </Switch>

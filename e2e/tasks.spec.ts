@@ -437,6 +437,149 @@ test("shows subtasks nested under their parent", async ({ page, account }) => {
   await expect(page.getByRole("heading", { name: "Book flights" })).toBeVisible();
 });
 
+function relatedTo(ical: string | undefined) {
+  return ical && unfold(ical).match(/^RELATED-TO[^:]*:(.*)$/m)?.[1];
+}
+
+/** The list of subtasks nested directly under the parent's row. */
+function nestedUnder(page: Page, parent: string) {
+  return page
+    .getByRole("listitem")
+    .filter({ has: taskInList(page, parent) })
+    .last()
+    .getByRole("list")
+    .first();
+}
+
+async function openParentPicker(page: Page) {
+  await page.getByRole("combobox", { name: "Parent task" }).click();
+  return page.getByRole("dialog").filter({ has: page.getByPlaceholder("Search tasks") });
+}
+
+test("creates a subtask from the task view", async ({ page, account }) => {
+  await seedAndOpen(page, account, [
+    ["p1", vtodo({ uid: "p1", summary: "Plan trip" })],
+    ["o1", vtodo({ uid: "o1", summary: "Unrelated" })],
+  ]);
+
+  await taskInList(page, "Plan trip").click();
+  await page.getByRole("button", { name: "Add subtask" }).click();
+  await expect(page.getByRole("heading", { name: "New Task" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("Plan trip");
+  await page.getByRole("textbox", { name: "Title" }).fill("Book flights");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page.getByRole("heading", { name: "Plan trip" })).toBeVisible();
+  const subtasks = page.getByRole("region", { name: "Subtasks" });
+  await expect(subtasks.getByRole("button", { name: "Book flights" })).toBeVisible();
+  await expect.poll(async () => relatedTo(await serverTask(account, "Book flights"))).toBe("p1");
+
+  await subtasks.getByRole("button", { name: "Book flights" }).click();
+  await expect(page.getByRole("heading", { name: "Book flights" })).toBeVisible();
+  await page.getByRole("button", { name: "Plan trip" }).click();
+  await expect(page.getByRole("heading", { name: "Plan trip" })).toBeVisible();
+
+  await openTasks(page);
+  await expect(nestedUnder(page, "Plan trip")).toContainText("Book flights");
+  await expect(nestedUnder(page, "Plan trip")).not.toContainText("Unrelated");
+});
+
+test("adds a subtask from the task list", async ({ page, account }) => {
+  await createCollection(account, COL_TYPES.tasks, "Work Tasks");
+  await addItem(account, "Work Tasks", "w1", vtodo({ uid: "w1", summary: "Write report" }));
+  await seedAndOpen(page, account, [["p1", vtodo({ uid: "p1", summary: "Plan trip" })]]);
+
+  await page.getByRole("button", { name: "Add subtask to Write report" }).click();
+  await expect(page.getByLabel("Saving to")).toContainText("Work Tasks");
+  await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("Write report");
+  await page.getByRole("textbox", { name: "Title" }).fill("Gather numbers");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(nestedUnder(page, "Write report")).toContainText("Gather numbers");
+  await expect.poll(async () => relatedTo(await serverTask(account, "Gather numbers", "Work Tasks"))).toBe("w1");
+  expect(await serverTasks(account)).toHaveLength(1);
+});
+
+test("sets and clears a task's parent in the edit form", async ({ page, account }) => {
+  await seedAndOpen(page, account, [
+    ["p1", vtodo({ uid: "p1", summary: "Plan trip" })],
+    ["c1", vtodo({ uid: "c1", summary: "Book flights" })],
+  ]);
+
+  await openEditForm(page, "Book flights");
+  await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("No parent task");
+  const picker = await openParentPicker(page);
+  await picker.getByPlaceholder("Search tasks").fill("plan");
+  await picker.getByRole("option", { name: "Plan trip" }).click();
+  await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("Plan trip");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page.getByRole("button", { name: "Plan trip" })).toBeVisible();
+  await expect.poll(async () => relatedTo(await serverTask(account, "Book flights"))).toBe("p1");
+
+  await openTasks(page);
+  await expect(nestedUnder(page, "Plan trip")).toContainText("Book flights");
+
+  await openEditForm(page, "Book flights");
+  await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("Plan trip");
+  await page.getByRole("button", { name: "Remove parent task" }).click();
+  await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("No parent task");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page.getByRole("heading", { name: "Book flights" })).toBeVisible();
+  await expect.poll(async () => (await serverTask(account, "Book flights"))?.includes("RELATED-TO")).toBe(false);
+  await openTasks(page);
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ has: taskInList(page, "Plan trip") })
+      .getByRole("list")
+  ).toHaveCount(0);
+});
+
+test("does not offer a task's descendants or other lists' tasks as its parent", async ({ page, account }) => {
+  await createCollection(account, COL_TYPES.tasks, "Work Tasks");
+  await addItem(account, "Work Tasks", "w1", vtodo({ uid: "w1", summary: "Write report" }));
+  await seedAndOpen(page, account, [
+    ["p1", vtodo({ uid: "p1", summary: "Plan trip" })],
+    ["c1", vtodo({ uid: "c1", summary: "Book flights", relatedTo: "p1" })],
+    ["c2", vtodo({ uid: "c2", summary: "Pick seats", relatedTo: "c1" })],
+    ["o1", vtodo({ uid: "o1", summary: "Unrelated" })],
+  ]);
+
+  await openEditForm(page, "Plan trip");
+  const picker = await openParentPicker(page);
+  await expect(picker.getByRole("option", { name: "Unrelated" })).toBeVisible();
+  for (const title of ["Plan trip", "Book flights", "Pick seats", "Write report"]) {
+    await expect(picker.getByRole("option", { name: title })).toHaveCount(0);
+  }
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await openTasks(page);
+  await openEditForm(page, "Pick seats");
+  const childPicker = await openParentPicker(page);
+  await expect(childPicker.getByRole("option", { name: "Plan trip" })).toBeVisible();
+  await expect(childPicker.getByRole("option", { name: "Book flights" })).toBeVisible();
+  await expect(childPicker.getByRole("option", { name: "Pick seats" })).toHaveCount(0);
+});
+
+test("clears the parent when switching a new task to another list", async ({ page, account }) => {
+  await createCollection(account, COL_TYPES.tasks, "Work Tasks");
+  await seedAndOpen(page, account, [["p1", vtodo({ uid: "p1", summary: "Plan trip" })]]);
+
+  await taskInList(page, "Plan trip").click();
+  await page.getByRole("button", { name: "Add subtask" }).click();
+  await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("Plan trip");
+  await page.getByRole("textbox", { name: "Title" }).fill("Elsewhere");
+  await selectOption(page, "Saving to", "Work Tasks");
+  await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("No parent task");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect.poll(() => serverTask(account, "Elsewhere", "Work Tasks")).toBeTruthy();
+  expect(await serverTask(account, "Elsewhere", "Work Tasks")).not.toContain("RELATED-TO");
+});
+
 test("filters by tag and due date from the sidebar", async ({ page, account }) => {
   await seedAndOpen(page, account, [
     ["t1", vtodo({ uid: "t1", summary: "Fix bug", categories: ["work"] })],

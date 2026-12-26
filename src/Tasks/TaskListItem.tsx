@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { CalendarIcon, CheckIcon, RepeatIcon } from "lucide-react";
+import { CalendarIcon, CheckIcon, ListPlusIcon, RepeatIcon } from "lucide-react";
 import { Checkbox as CheckboxPrimitive } from "radix-ui";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import type { TaskType } from "../pim-types";
@@ -17,10 +18,11 @@ interface PropsType {
   nestedItems?: React.ReactNode[];
   onClick: (task: TaskType) => void;
   onToggleComplete: (task: TaskType, completed: boolean) => void;
+  onAddSubtask?: (task: TaskType) => void;
 }
 
 export default React.memo(function TaskListItem(props: PropsType) {
-  const { entry: task, nestedItems, onClick, onToggleComplete } = props;
+  const { entry: task, nestedItems, onClick, onToggleComplete, onAddSubtask } = props;
   const title = task.title;
   const priority = priorityClasses[mapPriority(task.priority)];
   const tags = task.tags.filter((tag) => tag);
@@ -77,6 +79,18 @@ export default React.memo(function TaskListItem(props: PropsType) {
             </span>
           )}
         </button>
+        {onAddSubtask && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="-my-1 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+            aria-label={`Add subtask to ${title}`}
+            title="Add subtask"
+            onClick={() => onAddSubtask(task)}
+          >
+            <ListPlusIcon />
+          </Button>
+        )}
       </div>
       {nestedItems && nestedItems.length > 0 && <ul className="ml-4 border-l pl-3">{nestedItems}</ul>}
     </li>

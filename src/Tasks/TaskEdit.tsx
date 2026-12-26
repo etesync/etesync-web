@@ -34,11 +34,15 @@ import RRule, { type RRuleOptions } from "../widgets/RRule";
 import type { CachedCollection } from "../Pim/helpers";
 import { priorityClasses, priorityOptions } from "./priority";
 import TagInput from "./TagInput";
+import ParentTaskPicker from "./ParentTaskPicker";
+import { parentCandidates } from "./hierarchy";
 
 interface PropsType {
   collections: CachedCollection[];
   initialCollection?: string;
+  initialParent?: string;
   item?: TaskType;
+  tasks: TaskType[];
   onSave: (item: TaskType, collectionUid: string, originalItem?: TaskType) => Promise<void>;
   onDelete: (item: TaskType, collectionUid: string) => void;
   onCancel: () => void;
@@ -60,6 +64,7 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
     description: string;
     tags: string[];
     collectionUid: string;
+    parentUid?: string;
 
     error?: string;
     showDeleteDialog: boolean;
@@ -107,8 +112,10 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
       this.state.description = task.description ? task.description : "";
       this.state.timezone = task.timezone;
       this.state.tags = task.tags;
+      this.state.parentUid = task.relatedTo;
     } else {
       this.state.uid = uuid.v4();
+      this.state.parentUid = props.initialParent;
     }
 
     this.state.timezone = this.state.timezone || getCurrentTimezone();
@@ -127,6 +134,14 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
     this.handleRRuleChange = this.handleRRuleChange.bind(this);
     this.onDeleteRequest = this.onDeleteRequest.bind(this);
     this.handleCloseToast = this.handleCloseToast.bind(this);
+    this.handleCollectionChange = this.handleCollectionChange.bind(this);
+  }
+
+  public handleCollectionChange(collectionUid: string) {
+    const parentUid = this.state.parentUid;
+    const keepParent =
+      parentUid && this.props.tasks.some((x) => x.collectionUid === collectionUid && x.uid === parentUid);
+    this.setState({ collectionUid, parentUid: keepParent ? parentUid : undefined });
   }
 
   public handleChange(name: string, value: string | number | string[]) {
@@ -210,6 +225,9 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
     }
     task.location = this.state.location;
     task.description = this.state.description;
+    if (this.state.parentUid !== task.relatedTo) {
+      task.relatedTo = this.state.parentUid;
+    }
     if (this.state.timezone && this.state.includeTime) {
       const timezone = timezoneLoadFromName(this.state.timezone);
       if (timezone) {
@@ -253,6 +271,7 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
     const differentTimezone =
       this.state.timezone && this.state.timezone !== getCurrentTimezone() && timezoneLoadFromName(this.state.timezone);
     const editing = this.props.item !== undefined;
+    const candidates = parentCandidates(this.props.tasks, this.state.collectionUid, this.state.uid);
 
     return (
       <div className="flex flex-col gap-6">
@@ -284,11 +303,7 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="task-collection">Saving to</Label>
-              <Select
-                value={this.state.collectionUid}
-                disabled={editing}
-                onValueChange={(value) => this.handleChange("collectionUid", value)}
-              >
+              <Select value={this.state.collectionUid} disabled={editing} onValueChange={this.handleCollectionChange}>
                 <SelectTrigger id="task-collection" className="w-full" aria-disabled={editing || undefined}>
                   <SelectValue />
                 </SelectTrigger>
@@ -316,6 +331,16 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
                 </SelectContent>
               </Select>
             </div>
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="task-parent">Parent task</Label>
+            <ParentTaskPicker
+              id="task-parent"
+              value={this.state.parentUid}
+              candidates={candidates}
+              onChange={(parentUid) => this.setState({ parentUid })}
+            />
           </div>
 
           <div className="grid gap-2">

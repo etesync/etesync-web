@@ -3,6 +3,8 @@
 
 import * as React from "react";
 
+import * as Etebase from "etebase";
+
 import { type TaskType, type PimType, TaskStatusType } from "../pim-types";
 
 import { useSelector } from "react-redux";
@@ -92,6 +94,7 @@ interface PropsType {
   entries: TaskType[];
   collections: CachedCollection[];
   onItemClick: (entry: TaskType) => void;
+  onAddSubtask: (entry: TaskType) => void;
   onItemSave: (item: PimType, journalUid: string, originalItem?: PimType) => Promise<void>;
 }
 
@@ -103,7 +106,13 @@ export default function TaskList(props: PropsType) {
   const { filterBy, sortBy } = settings;
   const dispatch = useAppDispatch();
 
-  const { onItemClick } = props;
+  const { onItemClick, onAddSubtask } = props;
+
+  const writableCollections = new Set(
+    props.collections
+      .filter((x) => x.collection.accessLevel !== Etebase.CollectionAccessLevel.ReadOnly)
+      .map((x) => x.collection.uid)
+  );
 
   const handleToggleComplete = async (task: TaskType, completed: boolean) => {
     const clonedTask = task.clone();
@@ -179,6 +188,7 @@ export default function TaskList(props: PropsType) {
         nestedItems={subEntriesMap.get(uid)?.map(taskListItemFromTask)}
         onClick={onItemClick}
         onToggleComplete={handleToggleComplete}
+        onAddSubtask={writableCollections.has(entry.collectionUid!) ? onAddSubtask : undefined}
       />
     );
   }
