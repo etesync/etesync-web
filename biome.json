@@ -19,8 +19,12 @@
       "semicolons": "always",
       "trailingCommas": "es5",
       "arrowParentheses": "always"
-    },
-    "jsxRuntime": "reactClassic"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
   },
   "linter": {
     "rules": {

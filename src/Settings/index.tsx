@@ -125,7 +125,7 @@ function ChangePassword() {
       </Button>
       <ConfirmationDialog
         title="Change Password"
-        key={showDialog}
+        key={String(showDialog)}
         open={showDialog}
         onOk={onChangePassword}
         onCancel={() => setShowDialog(false)}

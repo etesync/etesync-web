@@ -19,6 +19,7 @@ function clickable(scope: Page | Locator, name: string) {
 async function openSideMenuEntry(page: Page, name: string) {
   await page.getByRole("button", { name: "Open menu" }).click();
   await clickable(page, name).click();
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
 }
 
 async function openCollection(page: Page, name: string) {

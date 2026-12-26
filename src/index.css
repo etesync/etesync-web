@@ -1,36 +1,110 @@
-html,
-body {
-  height: 100%;
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(0.975 0.004 85);
+  --foreground: oklch(0.21 0.01 60);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.01 60);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.01 60);
+  /* #ffc107, the EteSync amber */
+  --primary: oklch(0.844 0.172 84.9);
+  --primary-foreground: oklch(0.25 0.04 60);
+  --secondary: oklch(0.955 0.01 85);
+  --secondary-foreground: oklch(0.25 0.02 60);
+  --muted: oklch(0.955 0.008 85);
+  --muted-foreground: oklch(0.5 0.015 60);
+  --accent: oklch(0.96 0.045 90);
+  --accent-foreground: oklch(0.25 0.04 60);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.91 0.01 85);
+  --input: oklch(0.88 0.012 85);
+  --ring: oklch(0.77 0.16 75);
+  /* #00b0ff, the old secondary blue, darkened to be readable as link text */
+  --link: oklch(0.6 0.17 240);
+  --header: oklch(0.844 0.172 84.9);
+  --header-foreground: oklch(0.25 0.04 60);
 }
 
-body {
-  margin: 0;
-  padding: 0;
-  font-family: sans-serif;
-  background-color: #ffc107;
-
-  /* Chrome only at the moment, disable pull to refresh in PWA */
-  overscroll-behavior-y: contain;
+.dark {
+  --background: oklch(0.17 0.006 60);
+  --foreground: oklch(0.96 0.005 85);
+  --card: oklch(0.215 0.007 60);
+  --card-foreground: oklch(0.96 0.005 85);
+  --popover: oklch(0.235 0.008 60);
+  --popover-foreground: oklch(0.96 0.005 85);
+  --primary: oklch(0.844 0.172 84.9);
+  --primary-foreground: oklch(0.22 0.04 60);
+  --secondary: oklch(0.28 0.008 60);
+  --secondary-foreground: oklch(0.96 0.005 85);
+  --muted: oklch(0.28 0.008 60);
+  --muted-foreground: oklch(0.72 0.012 70);
+  --accent: oklch(0.32 0.04 75);
+  --accent-foreground: oklch(0.96 0.005 85);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.7 0.15 75);
+  --link: oklch(0.74 0.14 235);
+  --header: oklch(0.25 0.01 60);
+  --header-foreground: oklch(0.844 0.172 84.9);
 }
 
-body:before {
-  content: "";
-  position: absolute;
-  height: 100%;
-  width: 100%;
-  z-index: -1;
-  background-color: white;
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-header: var(--header);
+  --color-header-foreground: var(--header-foreground);
 }
 
-#root {
-  background-color: white;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
 
-  min-height: 100%;
-  background-color: #f0f0f0;
-  display: flex;
-  flex-direction: column;
-}
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
 
-a {
-  color: #00b0ff;
+  body {
+    @apply bg-background text-foreground antialiased;
+    /* Disables pull to refresh in the installed PWA */
+    overscroll-behavior-y: contain;
+  }
+
+  #root {
+    display: flex;
+    flex-direction: column;
+  }
+
+  a {
+    @apply text-link;
+  }
 }

@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import * as React from "react";
+import { CheckIcon } from "lucide-react";
 
-import ColorBox from "./ColorBox";
-import { TextField, ButtonBase } from "@material-ui/core";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 interface PropsType {
   color: string;
@@ -15,41 +16,53 @@ interface PropsType {
   onChange: (color: string) => void;
 }
 
+const colors = [
+  "#F44336",
+  "#E91E63",
+  "#673AB7",
+  "#3F51B5",
+  "#2196F3",
+  "#03A9F4",
+  "#4CAF50",
+  "#8BC34A",
+  "#FFEB3B",
+  "#FF9800",
+];
+
 export default function ColorPicker(props: PropsType) {
-  const colors = [
-    ["#F44336", "#E91E63", "#673AB7", "#3F51B5", "#2196F3"],
-    ["#03A9F4", "#4CAF50", "#8BC34A", "#FFEB3B", "#FF9800"],
-  ];
   const color = props.color;
 
   return (
-    <div>
-      {colors.map((colorGroup, idx) => (
-        <div key={idx} style={{ flex: 1, flexDirection: "row", justifyContent: "space-between" }}>
-          {colorGroup.map((colorOption) => (
-            <ButtonBase
-              style={{ margin: 5, borderRadius: 36 / 2 }}
-              key={colorOption}
-              onClick={() => props.onChange(colorOption)}
-            >
-              <ColorBox size={36} style={{ borderRadius: 36 / 2 }} color={colorOption} />
-            </ButtonBase>
-          ))}
-        </div>
-      ))}
-      <div style={{ flex: 1, alignItems: "center", flexDirection: "row", margin: 5 }}>
-        <ColorBox style={{ display: "inline-block" }} size={36} color={color} />
-        <TextField
-          id="color-picker-input"
-          style={{ marginLeft: 10, flex: 1 }}
-          error={!!props.error}
-          onChange={(event: React.FormEvent<{ value: string }>) => props.onChange(event.currentTarget.value)}
-          placeholder={props.placeholder ?? "E.g. #aabbcc"}
-          label={props.label ?? "Color"}
-          value={color}
-          helperText={props.error}
-        />
+    <div className="grid gap-3">
+      <div className="flex flex-wrap gap-2">
+        {colors.map((colorOption) => (
+          <button
+            type="button"
+            key={colorOption}
+            aria-label={colorOption}
+            title={colorOption}
+            className="flex size-9 items-center justify-center rounded-full text-white ring-offset-2 ring-offset-background outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            style={{ backgroundColor: colorOption }}
+            onClick={() => props.onChange(colorOption)}
+          >
+            {color.toUpperCase() === colorOption && <CheckIcon className="size-4 drop-shadow" />}
+          </button>
+        ))}
       </div>
+      <div className="flex items-end gap-3">
+        <div className="size-9 shrink-0 rounded-full border" style={{ backgroundColor: color || props.defaultColor }} />
+        <div className="grid flex-1 gap-2">
+          <Label htmlFor="color-picker-input">{props.label ?? "Color"}</Label>
+          <Input
+            id="color-picker-input"
+            aria-invalid={!!props.error || undefined}
+            onChange={(event) => props.onChange(event.currentTarget.value)}
+            placeholder={props.placeholder ?? "E.g. #aabbcc"}
+            value={color}
+          />
+        </div>
+      </div>
+      {props.error && <p className={cn("text-sm text-destructive")}>{props.error}</p>}
     </div>
   );
 }

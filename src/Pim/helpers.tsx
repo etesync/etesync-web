@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: © 2020 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import * as React from "react";
-import { Fab } from "@material-ui/core";
-import ContentAdd from "@material-ui/icons/Add";
+import { PlusIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 import memoize from "memoizee";
 
@@ -147,20 +147,15 @@ interface PimFabPropsType {
 }
 
 export function PimFab(props: PimFabPropsType) {
-  const style = {
-    floatingButton: {
-      margin: 0,
-      top: "auto",
-      right: 20,
-      bottom: 20,
-      left: "auto",
-      position: "fixed",
-    },
-  };
-
   return (
-    <Fab color="primary" aria-label={props.label ?? "Add"} style={style.floatingButton as any} onClick={props.onClick}>
-      <ContentAdd />
-    </Fab>
+    <Button
+      size="icon-lg"
+      aria-label={props.label ?? "Add"}
+      title={props.label ?? "Add"}
+      className="fixed right-5 bottom-5 z-40 size-14 rounded-full shadow-lg [&_svg:not([class*='size-'])]:size-6"
+      onClick={props.onClick}
+    >
+      <PlusIcon />
+    </Button>
   );
 }

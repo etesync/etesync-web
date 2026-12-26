@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, loginAndWait, test } from "./fixtures";
 import {
   addItem,
@@ -79,33 +79,17 @@ function eventWithSummary(contents: string[], summary: string) {
 
 type PickerField = "Start" | "End";
 
-/*
- * Date/time picker interaction, isolated so it is the only thing to adapt for a new picker.
- * Typing into the current picker is broken (see the fixme test), so this drives its popup.
- * The popup is expected to open on March 2026.
- */
+/** Picks a day in March 2026 (and optionally a time) using the date picker popover. */
 async function pickDateTime(page: Page, field: PickerField, d: { day: number; hour?: number; minute?: number }) {
   await page.getByRole("button", { name: `change date (${field})` }).click();
-  const picker = page
-    .getByRole("dialog")
-    .filter({ has: page.getByRole("button", { name: "OK" }) })
-    .last();
-  await expect(picker.getByText("March 2026")).toBeVisible();
-  await picker.getByRole("button", { name: String(d.day), exact: true }).click();
+  const picker = page.getByRole("dialog", { name: `Pick ${field}` });
+  await picker.getByRole("button", { name: new RegExp(`March ${d.day}(st|nd|rd|th), 2026`) }).click();
   if (d.hour !== undefined) {
-    await clickClockNumber(page, picker, d.hour === 0 ? "00" : String(d.hour));
-    await clickClockNumber(page, picker, String(d.minute ?? 0).padStart(2, "0"));
+    const time = `${String(d.hour).padStart(2, "0")}:${String(d.minute ?? 0).padStart(2, "0")}`;
+    await picker.getByLabel("Time").fill(time);
   }
-  await picker.getByRole("button", { name: "OK" }).click();
+  await picker.getByRole("button", { name: "Done" }).click();
   await expect(picker).toBeHidden();
-}
-
-async function clickClockNumber(page: Page, picker: Locator, label: string) {
-  // The clock face reacts to pointer coordinates on an overlay, so click where the number is drawn.
-  const number = picker.getByText(label, { exact: true }).last();
-  await expect(number).toBeVisible();
-  const box = (await number.boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
 async function expectDateTime(page: Page, field: PickerField, value: string) {
@@ -248,9 +232,7 @@ test.describe("calendar", () => {
     expect(ics).not.toMatch(/^COLOR[:;]/m);
   });
 
-  // Bug: DateTimePicker passes format "L LT" to @material-ui/pickers, which derives its input mask from the
-  // literal format string ("_ __"), so typed dates are mangled (e.g. "0 31").
-  test.fixme("accepts a date and time typed into the start field", async ({ page, account }) => {
+  test("accepts a date and time typed into the start field", async ({ page, account }) => {
     await openCalendar(page, account);
     await startNewEvent(page);
 

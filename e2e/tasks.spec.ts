@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { test, expect, loginAndWait } from "./fixtures";
 import { addItem, COL_TYPES, createCollection, listItemContents, type TestAccount, vtodo } from "./server";
 
@@ -112,26 +112,17 @@ async function loginWithPickerToday(page: Page, account: TestAccount) {
   await openTasks(page);
 }
 
-async function clickClockValue(page: Page, picker: Locator, value: string) {
-  const box = await picker.getByText(value, { exact: true }).boundingBox();
-  if (!box) {
-    throw new Error(`Clock value ${value} not found`);
-  }
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-}
-
-/** Picks a day of the PICKER_TODAY month (and optionally a 24h time) using the date picker popup. */
+/** Picks a day of the PICKER_TODAY month (and optionally a 24h time) using the date picker popover. */
 async function pickDate(page: Page, label: string, day: number, time?: { hour: number; minute: number }) {
   await page.getByRole("button", { name: `change date (${label})` }).click();
-  const picker = page.getByRole("dialog").last();
-  await expect(picker).toContainText("January 2030");
-  await picker.getByRole("button", { name: String(day), exact: true }).click();
+  const picker = page.getByRole("dialog", { name: `Pick ${label}` });
+  await picker.getByRole("button", { name: new RegExp(`January ${day}(st|nd|rd|th), 2030`) }).click();
   if (time) {
-    await clickClockValue(page, picker, time.hour === 0 ? "00" : String(time.hour));
-    await clickClockValue(page, picker, String(time.minute).padStart(2, "0"));
+    const value = `${String(time.hour).padStart(2, "0")}:${String(time.minute).padStart(2, "0")}`;
+    await picker.getByLabel("Time").fill(value);
   }
-  await picker.getByRole("button", { name: "OK" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await picker.getByRole("button", { name: "Done" }).click();
+  await expect(picker).toBeHidden();
 }
 
 /** Types a date into a date picker input. */
@@ -252,9 +243,7 @@ test("saves a timed due date with its timezone", async ({ page, account }) => {
   await expect.poll(() => serverTask(account, "Dentist")).toContain("DUE;TZID=Europe/Berlin:20300115T143000");
 });
 
-// BUG: the picker builds its input mask from the moment format ("L" / "L LT"), which yields a mask of
-// one or a few characters, so typed dates get mangled. Only the popup works.
-test.fixme("creates a task by typing a due date", async ({ page, loggedIn }) => {
+test("creates a task by typing a due date", async ({ page, loggedIn }) => {
   await openTasks(page);
   await openNewTaskForm(page);
   await page.getByRole("textbox", { name: "Title" }).fill("Dentist");

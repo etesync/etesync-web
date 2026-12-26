@@ -1,37 +1,35 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import * as React from "react";
+import type * as React from "react";
 import Color from "color";
 
-import { type Theme, withTheme } from "@material-ui/core/styles";
-
-export default withTheme(
-  (props: { text: string; backgroundColor?: string; children?: any; rightItem?: React.ReactNode; theme: Theme }) => {
-    const backgroundColor = props.backgroundColor ?? props.theme.palette.secondary.main;
-    const foregroundColor = props.theme.palette.getContrastText(Color(backgroundColor).rgb().string());
-    const style = {
-      header: {
-        backgroundColor,
-        color: foregroundColor,
-        padding: 15,
-        display: "flex",
-        justifyContent: "space-between",
-      },
-      headerText: {
-        marginTop: 10,
-        marginBottom: 10,
-      },
-    };
-
-    return (
-      <div style={style.header}>
-        <div>
-          <h2 style={style.headerText}>{props.text}</h2>
-          {props.children}
-        </div>
-        {props.rightItem}
-      </div>
-    );
+function isLight(color: string) {
+  try {
+    return Color(color).isLight();
+  } catch {
+    return true;
   }
-);
+}
+
+export default function PimItemHeader(props: {
+  text: string;
+  backgroundColor?: string;
+  children?: React.ReactNode;
+  rightItem?: React.ReactNode;
+}) {
+  let style: React.CSSProperties | undefined;
+  if (props.backgroundColor) {
+    style = { backgroundColor: props.backgroundColor, color: isLight(props.backgroundColor) ? "#1c1917" : "#ffffff" };
+  }
+
+  return (
+    <div className="flex items-start justify-between gap-4 bg-header p-4 text-header-foreground" style={style}>
+      <div className="min-w-0">
+        <h2 className="my-2 text-2xl font-semibold break-words">{props.text}</h2>
+        <div className="text-sm opacity-90">{props.children}</div>
+      </div>
+      {props.rightItem}
+    </div>
+  );
+}

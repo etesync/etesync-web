@@ -1,29 +1,40 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import * as React from "react";
+import type * as React from "react";
 
-import Dialog from "@material-ui/core/Dialog";
-import DialogTitle from "@material-ui/core/DialogTitle";
-import DialogContent from "@material-ui/core/DialogContent";
-import DialogActions from "@material-ui/core/DialogActions";
-import Button from "@material-ui/core/Button";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-export default React.memo((_props: any) => {
-  const { title, children, onCancel, onOk, labelOk, ...props } = _props;
+interface PropsType {
+  title: React.ReactNode;
+  open: boolean;
+  children?: React.ReactNode;
+  onCancel: () => void;
+  onOk: (() => void) | ((...args: any[]) => unknown);
+  labelOk?: string;
+  destructive?: boolean;
+}
+
+export default function ConfirmationDialog(props: PropsType) {
+  const { title, open, children, onCancel, onOk, labelOk, destructive } = props;
 
   return (
-    <Dialog onClose={onCancel} {...props}>
-      <DialogTitle>{title}</DialogTitle>
-      <DialogContent>{children}</DialogContent>
-      <DialogActions>
-        <Button color="primary" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button color="primary" onClick={onOk}>
-          {labelOk || "Confirm"}
-        </Button>
-      </DialogActions>
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onCancel()}>
+      <DialogContent showCloseButton={false} aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <div className="text-sm">{children}</div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button variant={destructive ? "destructive" : "default"} onClick={onOk}>
+            {labelOk || "Confirm"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   );
-});
+}

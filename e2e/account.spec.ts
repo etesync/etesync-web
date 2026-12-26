@@ -15,6 +15,7 @@ async function openSideMenu(page: Page) {
 async function openSideMenuEntry(page: Page, name: string) {
   await openSideMenu(page);
   await clickable(page, name).click();
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
 }
 
 async function expectRejected(field: Locator) {
@@ -165,7 +166,7 @@ test("side menu navigates between the app's sections", async ({ page, loggedIn }
     await expect(clickable(page, name)).toHaveAttribute("href", /^https?:\/\//);
   }
   await page.keyboard.press("Escape");
-  await expect(clickable(page, "Log Out")).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
 
   await openSideMenuEntry(page, "Collections");
   await expect(clickable(page, "Log Out")).toBeHidden();

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as React from "react";
-import Button from "@material-ui/core/Button";
 
+import { Button } from "@/components/ui/button";
 import Container from "./Container";
 
 export interface PagePropsType {
@@ -18,25 +18,26 @@ export function WizardNavigationBar(props: PagePropsType) {
   const last = props.currentPage === props.totalPages - 1;
 
   return (
-    <div style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", marginTop: "auto" }}>
-      <Button variant="contained" disabled={first} onClick={props.prev}>
+    <div className="mt-auto flex justify-between pt-4">
+      <Button variant="outline" disabled={first} onClick={props.prev}>
         Prev
       </Button>
-      <Button variant="contained" color="primary" disabled={!props.next} onClick={props.next}>
+      <Button disabled={!props.next} onClick={props.next}>
         {last ? "Finish" : "Next"}
       </Button>
     </div>
   );
 }
 
-interface PropsType extends React.HTMLProps<HTMLDivElement> {
+interface PropsType {
   pages: ((props: PagePropsType) => React.ReactNode)[];
   onFinish: () => void;
+  style?: React.CSSProperties;
 }
 
-export default function Wizard(inProps: PropsType) {
+export default function Wizard(props: PropsType) {
   const [currentPage, setCurrentPage] = React.useState(0);
-  const { pages, onFinish, ...props } = inProps;
+  const { pages, onFinish, style } = props;
 
   const Content = pages[currentPage];
 
@@ -45,5 +46,5 @@ export default function Wizard(inProps: PropsType) {
   const prev = !first ? () => setCurrentPage(currentPage - 1) : undefined;
   const next = !last ? () => setCurrentPage(currentPage + 1) : onFinish;
 
-  return <Container {...props}>{Content({ prev, next, currentPage, totalPages: pages.length })}</Container>;
+  return <Container style={style}>{Content({ prev, next, currentPage, totalPages: pages.length })}</Container>;
 }

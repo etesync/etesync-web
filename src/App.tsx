@@ -7,23 +7,16 @@ import { BrowserRouter } from "react-router-dom";
 import { MuiThemeProvider as ThemeProvider, createMuiTheme } from "@material-ui/core/styles"; // v1.x
 import amber from "@material-ui/core/colors/amber";
 import lightBlue from "@material-ui/core/colors/lightBlue";
-import AppBar from "@material-ui/core/AppBar";
-import Toolbar from "@material-ui/core/Toolbar";
-import Drawer from "@material-ui/core/Drawer";
-import IconButton from "@material-ui/core/IconButton";
-import Badge from "@material-ui/core/Badge";
-
-import NavigationMenu from "@material-ui/icons/Menu";
-import NavigationRefresh from "@material-ui/icons/Refresh";
-import ErrorsIcon from "@material-ui/icons/Error";
+import { CircleAlertIcon, MenuIcon, RefreshCwIcon } from "lucide-react";
 
 import "react-virtualized/styles.css"; // only needs to be imported once
 
-import "./App.css";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 
 import ConfirmationDialog from "./widgets/ConfirmationDialog";
 import { List, ListItem } from "./widgets/List";
-import withSpin from "./widgets/withSpin";
 import ErrorBoundary from "./components/ErrorBoundary";
 import SideMenu from "./SideMenu";
 import { RouteResolver } from "./routes";
@@ -100,30 +93,6 @@ export const routeResolver = new RouteResolver({
   debug: {},
 });
 
-interface AppBarPropsType {
-  toggleDrawerIcon: any;
-  iconElementRight: any;
-}
-
-function AppBarWitHistory(props: AppBarPropsType) {
-  const { toggleDrawerIcon, iconElementRight, ...rest } = props;
-  return (
-    <AppBar position="static" {...rest}>
-      <Toolbar>
-        <div style={{ marginLeft: -12, marginRight: 20 }}>{toggleDrawerIcon}</div>
-
-        <div style={{ flexGrow: 1, fontSize: "1.25em" }} id="appbar-title" />
-
-        <div style={{ marginRight: -12 }} id="appbar-buttons">
-          {iconElementRight}
-        </div>
-      </Toolbar>
-    </AppBar>
-  );
-}
-
-const IconRefreshWithSpin = withSpin(NavigationRefresh);
-
 export default function App() {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [errorsDialog, setErrorsDialog] = React.useState(false);
@@ -195,6 +164,10 @@ export default function App() {
 
   const fetching = fetchCount > 0;
 
+  React.useEffect(() => {
+    document.documentElement.classList.toggle("dark", darkMode);
+  }, [darkMode]);
+
   const muiTheme = createMuiTheme({
     palette: {
       type: darkMode ? "dark" : undefined,
@@ -208,41 +181,54 @@ export default function App() {
     },
   });
 
-  const styles: { [key: string]: React.CSSProperties } = {
-    main: {
-      backgroundColor: muiTheme.palette.background.default,
-      color: muiTheme.palette.text.primary,
-      flexGrow: 1,
-      display: "flex",
-      flexDirection: "column",
-    },
-  };
-
   return (
     <ThemeProvider theme={muiTheme}>
       <BrowserRouter>
-        <div style={styles.main} className={darkMode ? "theme-dark" : "theme-light"}>
-          <AppBarWitHistory
-            toggleDrawerIcon={
-              <IconButton onClick={toggleDrawer} aria-label="Open menu" title="Open menu">
-                <NavigationMenu />
-              </IconButton>
-            }
-            iconElementRight={
-              <>
-                {errors.size > 0 && (
-                  <IconButton onClick={() => setErrorsDialog(true)} title="Errors">
-                    <Badge badgeContent={errors.size} color="error">
-                      <ErrorsIcon />
-                    </Badge>
-                  </IconButton>
-                )}
-                <IconButton disabled={!credentials || fetching} onClick={refresh} title="Refresh">
-                  <IconRefreshWithSpin spin={fetching} />
-                </IconButton>
-              </>
-            }
-          />
+        <div className="flex min-h-full flex-1 flex-col">
+          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 bg-header px-2 text-header-foreground shadow-sm">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="hover:bg-black/10 hover:text-inherit dark:hover:bg-white/10"
+              onClick={toggleDrawer}
+              aria-label="Open menu"
+              title="Open menu"
+            >
+              <MenuIcon className="size-5" />
+            </Button>
+            <div className="min-w-0 flex-1 truncate text-lg font-medium" id="appbar-title" />
+            <div
+              className="flex items-center [&_button:hover]:bg-black/10 dark:[&_button:hover]:bg-white/10"
+              id="appbar-buttons"
+            >
+              {errors.size > 0 && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="relative hover:text-inherit"
+                  onClick={() => setErrorsDialog(true)}
+                  title="Errors"
+                  aria-label="Errors"
+                >
+                  <CircleAlertIcon className="size-5" />
+                  <span className="absolute top-0.5 right-0.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-4 text-white">
+                    {errors.size}
+                  </span>
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hover:text-inherit"
+                disabled={!credentials || fetching}
+                onClick={refresh}
+                title="Refresh"
+                aria-label="Refresh"
+              >
+                <RefreshCwIcon className={cn("size-5", fetching && "animate-spin")} />
+              </Button>
+            </div>
+          </header>
           <ConfirmationDialog
             title="Sync Errors"
             open={errorsDialog}
@@ -250,12 +236,11 @@ export default function App() {
             onCancel={() => setErrorsDialog(false)}
             onOk={() => setErrorsDialog(false)}
           >
-            <h4>Please contact developers if any of the errors below persist.</h4>
-            <List>
+            <p className="mb-2 font-medium">Please contact developers if any of the errors below persist.</p>
+            <List className="max-h-80 overflow-y-auto">
               {errors.map((error, index) => (
                 <ListItem
                   key={index}
-                  style={{ height: "unset" }}
                   onClick={() => (window as any).navigator.clipboard.writeText(`${error.message}\n\n${error.stack}`)}
                 >
                   {error.message}
@@ -264,13 +249,18 @@ export default function App() {
             </List>
           </ConfirmationDialog>
 
-          <Drawer open={drawerOpen} onClose={toggleDrawer}>
-            <SideMenu onCloseDrawerRequest={closeDrawer} />
-          </Drawer>
+          <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+            <SheetContent side="left" className="w-72 gap-0 p-0 sm:max-w-72" aria-describedby={undefined}>
+              <SheetTitle className="sr-only">Menu</SheetTitle>
+              <SideMenu onCloseDrawerRequest={closeDrawer} />
+            </SheetContent>
+          </Sheet>
 
-          <ErrorBoundary>
-            <MainRouter />
-          </ErrorBoundary>
+          <main className="flex flex-1 flex-col">
+            <ErrorBoundary>
+              <MainRouter />
+            </ErrorBoundary>
+          </main>
         </div>
       </BrowserRouter>
     </ThemeProvider>

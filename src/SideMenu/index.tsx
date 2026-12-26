@@ -3,15 +3,18 @@
 
 import * as React from "react";
 import { List, ListItem, ListSubheader, ListDivider } from "../widgets/List";
-import ActionCode from "@material-ui/icons/Code";
-import ActionHome from "@material-ui/icons/Home";
-import ActionSettings from "@material-ui/icons/Settings";
-import ActionJournals from "@material-ui/icons/LibraryBooks";
-import ActionBugReport from "@material-ui/icons/BugReport";
-import ActionQuestionAnswer from "@material-ui/icons/QuestionAnswer";
-import LogoutIcon from "@material-ui/icons/PowerSettingsNew";
-import IconImport from "@material-ui/icons/ImportExport";
-import IconInvitation from "@material-ui/icons/MailOutline";
+import {
+  BugIcon,
+  CodeIcon,
+  GlobeIcon,
+  HomeIcon,
+  ImportIcon,
+  LibraryIcon,
+  LogOutIcon,
+  MailIcon,
+  MessageCircleQuestionIcon,
+  SettingsIcon,
+} from "lucide-react";
 
 import logo from "../images/logo.svg";
 
@@ -21,7 +24,6 @@ import { store } from "../store";
 import { logout } from "../store/actions";
 
 import * as C from "../constants";
-import { useTheme } from "@material-ui/core";
 import { useCredentials } from "../credentials";
 import { useHistory } from "react-router";
 
@@ -30,7 +32,6 @@ interface PropsType {
 }
 
 export default function SideMenu(props: PropsType) {
-  const theme = useTheme();
   const etebase = useCredentials();
   const username = etebase?.user.username ?? C.appName;
   const history = useHistory();
@@ -46,7 +47,7 @@ export default function SideMenu(props: PropsType) {
       <React.Fragment>
         <ListItem
           primaryText="Collections"
-          leftIcon={<ActionJournals />}
+          leftIcon={<LibraryIcon />}
           onClick={() => {
             props.onCloseDrawerRequest();
             history.push(routeResolver.getRoute("collections"));
@@ -54,7 +55,7 @@ export default function SideMenu(props: PropsType) {
         />
         <ListItem
           primaryText="Invitations"
-          leftIcon={<IconInvitation />}
+          leftIcon={<MailIcon />}
           onClick={() => {
             props.onCloseDrawerRequest();
             history.push(routeResolver.getRoute("collections.invitations"));
@@ -62,7 +63,7 @@ export default function SideMenu(props: PropsType) {
         />
         <ListItem
           primaryText="Import"
-          leftIcon={<IconImport />}
+          leftIcon={<ImportIcon />}
           onClick={() => {
             props.onCloseDrawerRequest();
             history.push(routeResolver.getRoute("collections.import"));
@@ -70,27 +71,27 @@ export default function SideMenu(props: PropsType) {
         />
         <ListItem
           primaryText="Settings"
-          leftIcon={<ActionSettings />}
+          leftIcon={<SettingsIcon />}
           onClick={() => {
             props.onCloseDrawerRequest();
             history.push(routeResolver.getRoute("settings"));
           }}
         />
-        <ListItem primaryText="Log Out" leftIcon={<LogoutIcon />} onClick={logoutDo} />
+        <ListItem primaryText="Log Out" leftIcon={<LogOutIcon />} onClick={logoutDo} />
       </React.Fragment>
     );
   }
 
   return (
-    <div style={{ overflowX: "hidden", width: 250 }}>
-      <div className="App-drawer-header">
-        <img alt="App logo" className="App-drawer-logo" src={logo} />
-        <div style={{ color: theme.palette.secondary.contrastText }}>{username}</div>
+    <div className="flex h-full flex-col overflow-y-auto">
+      <div className="flex flex-col gap-3 bg-header p-4 text-header-foreground">
+        <img alt="App logo" className="size-14" src={logo} />
+        <div className="truncate font-medium">{username}</div>
       </div>
       <List>
         <ListItem
           primaryText="Main"
-          leftIcon={<ActionHome />}
+          leftIcon={<HomeIcon />}
           onClick={() => {
             props.onCloseDrawerRequest();
             history.push(routeResolver.getRoute("home"));
@@ -99,10 +100,10 @@ export default function SideMenu(props: PropsType) {
         {loggedInItems}
         <ListDivider />
         <ListSubheader>External Links</ListSubheader>
-        <ListItem primaryText="Website" leftIcon={<ActionHome />} href={C.homePage} />
-        <ListItem primaryText="FAQ" leftIcon={<ActionQuestionAnswer />} href={C.faq} />
-        <ListItem primaryText="Source Code" leftIcon={<ActionCode />} href={C.sourceCode} />
-        <ListItem primaryText="Report Issue" leftIcon={<ActionBugReport />} href={C.reportIssue} />
+        <ListItem primaryText="Website" leftIcon={<GlobeIcon />} href={C.homePage} />
+        <ListItem primaryText="FAQ" leftIcon={<MessageCircleQuestionIcon />} href={C.faq} />
+        <ListItem primaryText="Source Code" leftIcon={<CodeIcon />} href={C.sourceCode} />
+        <ListItem primaryText="Report Issue" leftIcon={<BugIcon />} href={C.reportIssue} />
       </List>
     </div>
   );

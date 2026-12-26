@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import * as React from "react";
+import type * as React from "react";
 import { withRouter } from "react-router";
 
 // FIXME: Should probably tie this to the history object, or at least based on the depth of the history
