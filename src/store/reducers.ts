@@ -249,7 +249,7 @@ export const settingsReducer = handleActions(
     [actions.setSettings.toString()]: (state: { key: string | null }, action: any) => ({ ...state, ...action.payload }),
   },
   {
-    locale: "en-gb",
+    locale: "en-us",
     darkModeUserSelection: "auto",
     taskSettings: {
       filterBy: null,

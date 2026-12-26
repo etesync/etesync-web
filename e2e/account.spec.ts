@@ -132,20 +132,20 @@ test("settings changes persist across reloads", async ({ page, loggedIn: _ }) =>
   await openSideMenuEntry(page, "Settings");
   const locale = selectControl(page, "Locale");
   const darkMode = selectControl(page, "Dark mode");
-  await expect(locale).toContainText("English (United Kingdom)");
+  await expect(locale).toContainText("English (United States)");
   await expect(darkMode).toContainText("Auto");
 
   await locale.click();
-  await page.getByRole("option", { name: "English (United States)" }).click();
+  await page.getByRole("option", { name: "English (United Kingdom)" }).click();
   await expect(page.getByRole("listbox")).toBeHidden();
-  await expect(locale).toContainText("English (United States)");
+  await expect(locale).toContainText("English (United Kingdom)");
   await darkMode.click();
   await page.getByRole("option", { name: "Dark", exact: true }).click();
   await expect(page.getByRole("listbox")).toBeHidden();
   await expect(darkMode).toContainText("Dark");
 
   await page.reload();
-  await expect(locale).toContainText("English (United States)", { timeout: 30_000 });
+  await expect(locale).toContainText("English (United Kingdom)", { timeout: 30_000 });
   await expect(darkMode).toContainText("Dark");
 
   await darkMode.click();
@@ -154,7 +154,22 @@ test("settings changes persist across reloads", async ({ page, loggedIn: _ }) =>
   await expect(darkMode).toContainText("Light");
   await page.reload();
   await expect(darkMode).toContainText("Light", { timeout: 30_000 });
-  await expect(locale).toContainText("English (United States)");
+  await expect(locale).toContainText("English (United Kingdom)");
+});
+
+test("the English (United Kingdom) locale formats dates the British way", async ({ page, loggedIn: _ }) => {
+  await page.getByRole("tab", { name: "Calendar" }).click();
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByLabel("Start", { exact: true })).toHaveAttribute("placeholder", "MM/DD/YYYY h:mm A");
+
+  await openSideMenuEntry(page, "Settings");
+  await selectControl(page, "Locale").click();
+  await page.getByRole("option", { name: "English (United Kingdom)" }).click();
+  await openSideMenuEntry(page, "Main");
+  await page.getByRole("tab", { name: "Calendar" }).click();
+  await expect(page.getByRole("columnheader").first()).toHaveText("Mon");
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByLabel("Start", { exact: true })).toHaveAttribute("placeholder", "DD/MM/YYYY HH:mm");
 });
 
 test("side menu navigates between the app's sections", async ({ page, loggedIn }) => {

@@ -56,11 +56,13 @@ const settingsMigrations = {
       },
     };
   },
+  // en-gb used to be the default but never took effect, so everyone has been seeing en-us formatting.
+  1: (state: any) => (state.locale === "en-gb" ? { ...state, locale: "en-us" } : state),
 };
 
 const settingsPersistConfig = {
   key: "settings",
-  version: 0,
+  version: 1,
   storage: localforage,
   migrate: createMigrate(settingsMigrations, { debug: false }),
 };

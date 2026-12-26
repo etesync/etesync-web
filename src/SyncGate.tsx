@@ -6,7 +6,7 @@ import { useSelector } from "react-redux";
 import { Route, Switch, Redirect, useHistory } from "react-router";
 
 import moment from "moment";
-import "moment/locale/en-gb";
+import "moment/dist/locale/en-gb";
 
 import { routeResolver } from "./App";
 
