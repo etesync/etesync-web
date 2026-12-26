@@ -92,6 +92,26 @@ async function setOption(page: Page, label: string, enabled: boolean) {
   await page.keyboard.press("Escape");
 }
 
+/** Waits until redux-persist has written the settings, so that a reload doesn't lose a change. */
+async function settingsPersisted(page: Page, fragment: string) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<string>((resolve) => {
+            const req = indexedDB.open("localforage");
+            req.onsuccess = () => {
+              const get = req.result.transaction("keyvaluepairs").objectStore("keyvaluepairs").get("persist:settings");
+              get.onsuccess = () => resolve(String(get.result ?? ""));
+              get.onerror = () => resolve("");
+            };
+            req.onerror = () => resolve("");
+          })
+      )
+    )
+    .toContain(fragment);
+}
+
 async function sortBy(page: Page, name: string) {
   await page.getByRole("button", { name: "Sort" }).click();
   await page.getByRole("menuitem", { name }).click();
@@ -614,7 +634,7 @@ test("filters by tag and due date from the sidebar", async ({ page, account }) =
   const sidebar = filters(page);
   await expect(sidebar.getByRole("button", { name: /^All/ })).toContainText("3");
   await expect(sidebar.getByRole("button", { name: /^work/ })).toContainText("2");
-  await expect(sidebar.getByRole("button", { name: /^Due today/ })).toContainText("1");
+  await expect(sidebar.getByRole("button", { name: /^Today/ })).toContainText("1");
 
   await sidebar.getByText("work", { exact: true }).click();
   await expect(taskInList(page, "Fix bug")).toBeVisible();
@@ -625,7 +645,7 @@ test("filters by tag and due date from the sidebar", async ({ page, account }) =
   await expect(taskInList(page, "Code review")).toBeVisible();
   await expect(taskInList(page, "Fix bug")).toHaveCount(0);
 
-  await sidebar.getByText("Due today", { exact: true }).click();
+  await sidebar.getByText("Today", { exact: true }).click();
   await expect(taskInList(page, "Groceries")).toBeVisible();
   await expect(taskInList(page, "Code review")).toHaveCount(0);
 
@@ -649,6 +669,7 @@ test("shows tasks before their start date unless hidden tasks are turned off, re
 
   await setOption(page, "Show hidden", false);
   await expect(taskInList(page, "Future task")).toHaveCount(0);
+  await settingsPersisted(page, '\\"showHidden\\":false');
 
   await page.reload();
   await expect(taskInList(page, "Started task")).toBeVisible({ timeout: 30_000 });
@@ -855,5 +876,110 @@ test.describe("layout", () => {
     await expect.poll(() => serverTask(account, "Fix the bug")).toBeTruthy();
     expect(await serverTask(account, "Buy milk")).toBeTruthy();
     expect(await serverTask(account, "Buy bread")).toBeUndefined();
+  });
+});
+
+test.describe("smart lists", () => {
+  const due = (date: string) => [`DUE;VALUE=DATE:${date}`];
+
+  async function seedSmart(page: Page, account: TestAccount) {
+    await createCollection(account, COL_TYPES.tasks, "Work Tasks", "#3F51B5");
+    await addItem(account, "Work Tasks", "w1", rawTodo("w1", "Ship release", due("20300113")));
+    await addItem(account, "Work Tasks", "w2", rawTodo("w2", "Old done thing", ["STATUS:COMPLETED"]));
+    for (const [uid, content] of [
+      ["o1", rawTodo("o1", "Renew passport", due("20300108"))],
+      ["d1", rawTodo("d1", "Water plants", due("20300110"))],
+      ["d2", rawTodo("d2", "Call plumber", due("20300111"))],
+      ["d3", rawTodo("d3", "Pay rent", due("20300125"))],
+      ["n1", rawTodo("n1", "Someday idea", ["CATEGORIES:ideas"])],
+    ]) {
+      await addItem(account, TASKS, uid, content);
+    }
+    await loginWithPickerToday(page, account);
+  }
+
+  async function expectShown(page: Page, shown: string[], hidden: string[]) {
+    for (const title of shown) {
+      await expect(taskInList(page, title)).toBeVisible();
+    }
+    for (const title of hidden) {
+      await expect(taskInList(page, title)).toHaveCount(0);
+    }
+  }
+
+  test("shows counts and the tasks of each smart list and task list", async ({ page, account }) => {
+    await seedSmart(page, account);
+    const sidebar = filters(page);
+    const counts: [RegExp, string][] = [
+      [/^All/, "6"],
+      [/^Today/, "2"],
+      [/^Upcoming/, "3"],
+      [/^Overdue/, "1"],
+      [/^My Tasks/, "5"],
+      [/^Work Tasks/, "1"],
+      [/^ideas/, "1"],
+    ];
+    for (const [name, count] of counts) {
+      await expect(sidebar.getByRole("button", { name })).toHaveText(new RegExp(`${count}$`));
+    }
+
+    await sidebar.getByRole("button", { name: /^Today/ }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Today/);
+    await expectShown(page, ["Renew passport", "Water plants"], ["Call plumber", "Ship release", "Someday idea"]);
+    await expect(page.getByRole("region", { name: /^Overdue/ })).toContainText("Renew passport");
+    await expect(page.getByRole("region", { name: /^Today/ })).toContainText("Water plants");
+
+    await sidebar.getByRole("button", { name: /^Upcoming/ }).click();
+    await expectShown(page, ["Water plants", "Call plumber", "Ship release"], ["Renew passport", "Pay rent"]);
+    await expect(page.getByRole("region", { name: /^Today/ })).toContainText("Water plants");
+    await expect(page.getByRole("region", { name: /^Tomorrow/ })).toContainText("Call plumber");
+    await expect(page.getByRole("region", { name: /^Sunday, January 13/ })).toContainText("Ship release");
+    await expectOrder(page, ["Water plants", "Call plumber", "Ship release"]);
+
+    await sidebar.getByRole("button", { name: /^Overdue/ }).click();
+    await expectShown(page, ["Renew passport"], ["Water plants", "Ship release"]);
+
+    await sidebar.getByRole("button", { name: /^Work Tasks/ }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Work Tasks/);
+    await expectShown(page, ["Ship release"], ["Renew passport", "Water plants", "Someday idea"]);
+
+    await settingsPersisted(page, "col:");
+    await page.reload();
+    await expect(taskInList(page, "Ship release")).toBeVisible({ timeout: 30_000 });
+    await expect(filters(page).getByRole("button", { name: /^Work Tasks/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(taskInList(page, "Water plants")).toHaveCount(0);
+
+    await filters(page).getByRole("button", { name: /^All/ }).click();
+    await expectShown(page, ["Ship release", "Renew passport", "Someday idea", "Pay rent"], ["Old done thing"]);
+  });
+
+  test("quick add puts new tasks in the selected list, tag or day", async ({ page, account }) => {
+    await seedSmart(page, account);
+    const sidebar = filters(page);
+    const quickAdd = page.getByLabel("Add a new task");
+
+    await sidebar.getByRole("button", { name: /^Work Tasks/ }).click();
+    await quickAdd.fill("Prepare demo");
+    await quickAdd.press("Enter");
+    await expect(taskInList(page, "Prepare demo")).toBeVisible();
+    await expect.poll(() => serverTask(account, "Prepare demo", "Work Tasks")).toBeTruthy();
+    expect(await serverTask(account, "Prepare demo")).toBeUndefined();
+
+    await sidebar.getByRole("button", { name: /^Today/ }).click();
+    await quickAdd.fill("Buy stamps");
+    await quickAdd.press("Enter");
+    await expect(taskInList(page, "Buy stamps")).toBeVisible();
+    const anyList = async (summary: string) =>
+      (await serverTask(account, summary)) ?? (await serverTask(account, summary, "Work Tasks"));
+    await expect.poll(() => anyList("Buy stamps")).toContain("DUE;VALUE=DATE:20300110");
+
+    await sidebar.getByRole("button", { name: /^ideas/ }).click();
+    await quickAdd.fill("Write a novel");
+    await quickAdd.press("Enter");
+    await expect(taskInList(page, "Write a novel")).toBeVisible();
+    await expect.poll(() => anyList("Write a novel")).toContain("CATEGORIES:ideas");
+    const ical = (await anyList("Write a novel"))!;
+    expect(ical).toMatch(/CREATED:\d{8}T\d{6}Z/);
+    expect(ical).not.toContain("DUE");
   });
 });

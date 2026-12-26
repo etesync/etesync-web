@@ -289,6 +289,11 @@ export default class TaskEdit extends React.PureComponent<PropsType> {
     }
 
     task.component.updatePropertyWithValue("last-modified", ICAL.Time.now());
+    if (!this.props.item) {
+      const utcNow = ICAL.Time.fromJSDate(new Date(), true);
+      task.component.updatePropertyWithValue("created", utcNow);
+      task.component.updatePropertyWithValue("dtstamp", utcNow);
+    }
 
     this.setState({ saving: true });
     this.props

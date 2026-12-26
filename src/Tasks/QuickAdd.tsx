@@ -14,9 +14,16 @@ import { Input } from "@/components/ui/input";
 import { TaskType, type PimType, TaskStatusType } from "../pim-types";
 import type { CachedCollection } from "../Pim/helpers";
 
+export interface QuickAddDefaults {
+  collectionUid?: string;
+  tags?: string[];
+  dueToday?: boolean;
+}
+
 interface PropsType {
   onSubmit: (item: PimType, journalUid: string, originalItem?: PimType) => void;
   defaultCollection: CachedCollection;
+  defaults?: QuickAddDefaults;
 }
 
 function QuickAdd(props: PropsType) {
@@ -37,7 +44,17 @@ function QuickAdd(props: PropsType) {
     task.uid = uuid.v4();
     task.title = title;
     task.status = TaskStatusType.NeedsAction;
-    task.lastModified = ICAL.Time.now();
+    const now = ICAL.Time.now();
+    task.lastModified = now;
+    const utcNow = ICAL.Time.fromJSDate(new Date(), true);
+    task.component.updatePropertyWithValue("created", utcNow);
+    task.component.updatePropertyWithValue("dtstamp", utcNow);
+    if (props.defaults?.tags?.length) {
+      task.tags = props.defaults.tags;
+    }
+    if (props.defaults?.dueToday) {
+      task.dueDate = ICAL.Time.fromData({ ...ICAL.Time.now().toJSON(), isDate: true });
+    }
 
     save(task, defaultCollection.collection.uid, undefined);
 

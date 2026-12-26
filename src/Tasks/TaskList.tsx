@@ -20,11 +20,12 @@ import Fuse from "fuse.js";
 import TaskListItem from "./TaskListItem";
 import Sidebar from "./Sidebar";
 import Toolbar from "./Toolbar";
-import QuickAdd from "./QuickAdd";
+import QuickAdd, { type QuickAddDefaults } from "./QuickAdd";
+import { COLLECTION_PREFIX, TAG_PREFIX, groupTasks, matchesFilter } from "./filters";
 
 import type { StoreState } from "../store";
 import { formatDate } from "../helpers";
-import type { CachedCollection } from "../Pim/helpers";
+import { type CachedCollection, defaultColor } from "../Pim/helpers";
 import { pushMessage, setSettings } from "../store/actions";
 import { useAppDispatch } from "../store";
 import { useMediaQuery } from "./useMediaQuery";
@@ -175,52 +176,79 @@ export default function TaskList(props: PropsType) {
     }
   }, [showCompleted, props.entries, searchTerm, showHidden]);
 
-  let entries;
+  const knownFilter =
+    !filterBy?.startsWith(COLLECTION_PREFIX) ||
+    props.collections.some((x) => `${COLLECTION_PREFIX}${x.collection.uid}` === filterBy);
+  const activeFilter = knownFilter ? filterBy : null;
+  const entries = potentialEntries.filter((x) => matchesFilter(x, activeFilter));
+  const sortFunction = getSortFunction(sortBy);
 
-  const tagPrefix = "tag:";
-  if (filterBy?.startsWith(tagPrefix)) {
-    const tag = filterBy.slice(tagPrefix.length);
-    entries = potentialEntries.filter((x) => x.tags.includes(tag));
-  } else if (filterBy === "today") {
-    entries = potentialEntries.filter((x) => x.dueToday);
-  } else {
-    entries = potentialEntries;
-  }
-
-  const subEntriesMap = new Map<string, TaskType[]>();
-
-  entries = entries.filter((x) => {
-    const relatedTo = x.relatedTo;
-    if (relatedTo) {
-      const cur = subEntriesMap.get(relatedTo) ?? [];
-      cur.push(x);
-      subEntriesMap.set(relatedTo, cur);
-      return false;
+  function renderTree(tasks: TaskType[]) {
+    const uids = new Set(tasks.map((x) => x.uid));
+    const childrenMap = new Map<string, TaskType[]>();
+    const roots: TaskType[] = [];
+    for (const task of tasks) {
+      const parent = task.relatedTo;
+      if (parent && parent !== task.uid && uids.has(parent)) {
+        const cur = childrenMap.get(parent) ?? [];
+        cur.push(task);
+        childrenMap.set(parent, cur);
+      } else {
+        roots.push(task);
+      }
     }
-    return true;
-  });
 
-  function taskListItemFromTask(entry: TaskType) {
-    const uid = entry.uid;
+    const rendered = new Set<string>();
+    function taskListItemFromTask(entry: TaskType): React.ReactNode {
+      const uid = entry.uid;
+      rendered.add(uid);
+      const children = (childrenMap.get(uid) ?? []).filter((x) => !rendered.has(x.uid)).sort(sortFunction);
 
-    return (
-      <TaskListItem
-        key={uid}
-        entry={entry}
-        selected={selected === `${entry.collectionUid}|${entry.itemUid}`}
-        nestedItems={subEntriesMap.get(uid)?.map(taskListItemFromTask)}
-        onClick={onItemClick}
-        onToggleComplete={handleToggleComplete}
-        onAddSubtask={writableCollections.has(entry.collectionUid!) ? onAddSubtask : undefined}
-      />
-    );
+      return (
+        <TaskListItem
+          key={`${entry.collectionUid}|${entry.itemUid}`}
+          entry={entry}
+          selected={selected === `${entry.collectionUid}|${entry.itemUid}`}
+          nestedItems={children.map(taskListItemFromTask)}
+          onClick={onItemClick}
+          onToggleComplete={handleToggleComplete}
+          onAddSubtask={writableCollections.has(entry.collectionUid!) ? onAddSubtask : undefined}
+        />
+      );
+    }
+
+    return roots.sort(sortFunction).map(taskListItemFromTask);
   }
 
-  const sortedEntries = entries.sort(getSortFunction(sortBy));
+  const groups = searchTerm ? null : groupTasks(entries, activeFilter);
 
-  const itemList = sortedEntries.map(taskListItemFromTask);
+  const counted = props.entries.filter((x) => !x.finished && (showHidden || !x.hidden));
+  const sidebar = <Sidebar tasks={counted} collections={props.collections} />;
 
-  const sidebar = <Sidebar tasks={potentialEntries} />;
+  let title = "All tasks";
+  let titleColor: string | undefined;
+  const quickAddDefaults: QuickAddDefaults = {};
+  if (activeFilter?.startsWith(COLLECTION_PREFIX)) {
+    const col = props.collections.find((x) => `${COLLECTION_PREFIX}${x.collection.uid}` === activeFilter)!;
+    title = col.metadata.name || "Untitled list";
+    titleColor = col.metadata.color || defaultColor;
+    if (writableCollections.has(col.collection.uid)) {
+      quickAddDefaults.collectionUid = col.collection.uid;
+    }
+  } else if (activeFilter?.startsWith(TAG_PREFIX)) {
+    title = `#${activeFilter.slice(TAG_PREFIX.length)}`;
+    quickAddDefaults.tags = [activeFilter.slice(TAG_PREFIX.length)];
+  } else if (activeFilter === "today") {
+    title = "Today";
+    quickAddDefaults.dueToday = true;
+  } else if (activeFilter === "upcoming") {
+    title = "Upcoming";
+  } else if (activeFilter === "overdue") {
+    title = "Overdue";
+  }
+  const quickAddCollection =
+    props.collections.find((x) => x.collection.uid === quickAddDefaults.collectionUid) ??
+    props.collections.find((x) => writableCollections.has(x.collection.uid));
 
   return (
     <>
@@ -253,6 +281,17 @@ export default function TaskList(props: PropsType) {
             setShowHidden={setShowHidden}
             sidebarVisible={wide && !sidebarHidden}
             onToggleSidebar={toggleSidebar}
+            title={
+              <h1 className="flex min-w-0 items-center gap-2.5 text-xl font-semibold">
+                {titleColor && (
+                  <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: titleColor }} aria-hidden />
+                )}
+                <span className="truncate">{title}</span>
+                <span className="text-sm font-normal text-muted-foreground tabular-nums">
+                  {entries.filter((x) => !x.finished).length}
+                </span>
+              </h1>
+            }
           >
             <Button className="hidden md:inline-flex" onClick={props.onNewTask}>
               <PlusIcon />
@@ -260,12 +299,30 @@ export default function TaskList(props: PropsType) {
             </Button>
           </Toolbar>
 
-          {props.collections?.[0] && <QuickAdd onSubmit={props.onItemSave} defaultCollection={props.collections[0]} />}
+          {quickAddCollection && (
+            <QuickAdd onSubmit={props.onItemSave} defaultCollection={quickAddCollection} defaults={quickAddDefaults} />
+          )}
 
-          {itemList.length > 0 ? (
-            <ul className="flex flex-col">{itemList}</ul>
-          ) : (
+          {entries.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">No tasks</p>
+          ) : groups ? (
+            groups.map((group) => (
+              <section key={group.key} aria-labelledby={`task-group-${group.key}`} className="flex flex-col">
+                <h2
+                  id={`task-group-${group.key}`}
+                  className={cn(
+                    "flex items-baseline gap-2 border-b px-2 pt-3 pb-1.5 text-sm font-semibold",
+                    group.key === "overdue" && "text-destructive"
+                  )}
+                >
+                  {group.label}
+                  <span className="text-xs font-normal text-muted-foreground tabular-nums">{group.tasks.length}</span>
+                </h2>
+                <ul className="flex flex-col pt-1">{renderTree(group.tasks)}</ul>
+              </section>
+            ))
+          ) : (
+            <ul className="flex flex-col">{renderTree(entries)}</ul>
           )}
         </div>
       </div>

@@ -47,6 +47,7 @@ interface PropsType {
   setSearchTerm: (term: string) => void;
   sidebarVisible: boolean;
   onToggleSidebar: () => void;
+  title: React.ReactNode;
   children?: React.ReactNode;
 }
 
@@ -74,61 +75,66 @@ export default function Toolbar(props: PropsType) {
   };
 
   return (
-    <div className="flex items-center gap-2">
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={props.sidebarVisible ? "Hide lists" : "Show lists"}
-        title={props.sidebarVisible ? "Hide lists" : "Show lists"}
-        onClick={props.onToggleSidebar}
-      >
-        {props.sidebarVisible ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
-      </Button>
-      <div className="relative min-w-0 flex-1">
-        <SearchIcon
-          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <Input
-          type="search"
-          placeholder="Search"
-          aria-label="Search tasks"
-          className="pl-8"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
+    <div className="flex flex-col gap-3">
+      <div className="flex min-h-9 items-center gap-2">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={props.sidebarVisible ? "Hide lists" : "Show lists"}
+          title={props.sidebarVisible ? "Hide lists" : "Show lists"}
+          onClick={props.onToggleSidebar}
+        >
+          {props.sidebarVisible ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
+        </Button>
+        <div className="min-w-0 flex-1">{props.title}</div>
+        {props.children}
       </div>
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <SearchIcon
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            type="search"
+            placeholder="Search"
+            aria-label="Search tasks"
+            className="pl-8"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" title="Sort" aria-label="Sort">
-            <ArrowDownUpIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuLabel>Sort by</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {sortOptions.map((option) => (
-            <DropdownMenuItem key={option.name} onSelect={() => handleSortChange(option.name)}>
-              <CheckIcon className={cn(sortBy !== option.name && "invisible")} aria-hidden />
-              {option.label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" title="Sort" aria-label="Sort">
+              <ArrowDownUpIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-44">
+            <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {sortOptions.map((option) => (
+              <DropdownMenuItem key={option.name} onSelect={() => handleSortChange(option.name)}>
+                <CheckIcon className={cn(sortBy !== option.name && "invisible")} aria-hidden />
+                {option.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" title="Options" aria-label="Options">
-            <SlidersHorizontalIcon />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="flex w-60 flex-col gap-4">
-          <OptionSwitch label="Show completed" checked={showCompleted} onCheckedChange={setShowCompleted} />
-          <OptionSwitch label="Show hidden" checked={showHidden} onCheckedChange={setShowHidden} />
-        </PopoverContent>
-      </Popover>
-      {props.children}
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="ghost" size="icon" title="Options" aria-label="Options">
+              <SlidersHorizontalIcon />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="flex w-60 flex-col gap-4">
+            <OptionSwitch label="Show completed" checked={showCompleted} onCheckedChange={setShowCompleted} />
+            <OptionSwitch label="Show hidden" checked={showHidden} onCheckedChange={setShowHidden} />
+          </PopoverContent>
+        </Popover>
+      </div>
     </div>
   );
 }
