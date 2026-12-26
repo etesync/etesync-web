@@ -256,6 +256,7 @@ export const settingsReducer = handleActions(
     taskSettings: {
       filterBy: null,
       sortBy: "smart",
+      showHidden: true,
     },
   }
 );

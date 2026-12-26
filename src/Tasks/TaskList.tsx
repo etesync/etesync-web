@@ -19,7 +19,7 @@ import QuickAdd from "./QuickAdd";
 import type { StoreState } from "../store";
 import { formatDate } from "../helpers";
 import type { CachedCollection } from "../Pim/helpers";
-import { pushMessage } from "../store/actions";
+import { pushMessage, setSettings } from "../store/actions";
 import { useAppDispatch } from "../store";
 
 function sortCompleted(a: TaskType, b: TaskType) {
@@ -100,10 +100,11 @@ interface PropsType {
 
 export default function TaskList(props: PropsType) {
   const [showCompleted, setShowCompleted] = React.useState(false);
-  const [showHidden, setShowHidden] = React.useState(false);
   const [searchTerm, setSearchTerm] = React.useState("");
   const settings = useSelector((state: StoreState) => state.settings.taskSettings);
   const { filterBy, sortBy } = settings;
+  const showHidden = settings.showHidden ?? true;
+  const setShowHidden = (value: boolean) => dispatch(setSettings({ taskSettings: { ...settings, showHidden: value } }));
   const dispatch = useAppDispatch();
 
   const { onItemClick, onAddSubtask } = props;

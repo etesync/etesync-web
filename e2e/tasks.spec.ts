@@ -611,20 +611,27 @@ test("filters by tag and due date from the sidebar", async ({ page, account }) =
   }
 });
 
-test("hides tasks until their start date unless hidden tasks are shown", async ({ page, account }) => {
+test("shows tasks before their start date unless hidden tasks are turned off, remembering the choice", async ({
+  page,
+  account,
+}) => {
   await seedAndOpen(page, account, [
     ["t1", rawTodo("t1", "Future task", [`DTSTART:${icalStamp(daysFromNow(30))}`])],
     ["t2", rawTodo("t2", "Started task", [`DTSTART:${icalStamp(daysFromNow(-1))}`])],
   ]);
 
   await expect(taskInList(page, "Started task")).toBeVisible();
-  await expect(taskInList(page, "Future task")).toHaveCount(0);
-
-  await setOption(page, "Show hidden", true);
   await expect(taskInList(page, "Future task")).toBeVisible();
 
   await setOption(page, "Show hidden", false);
   await expect(taskInList(page, "Future task")).toHaveCount(0);
+
+  await page.reload();
+  await expect(taskInList(page, "Started task")).toBeVisible({ timeout: 30_000 });
+  await expect(taskInList(page, "Future task")).toHaveCount(0);
+
+  await setOption(page, "Show hidden", true);
+  await expect(taskInList(page, "Future task")).toBeVisible();
 });
 
 test("sorts tasks by the chosen order", async ({ page, account }) => {
