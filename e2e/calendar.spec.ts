@@ -338,6 +338,123 @@ test.describe("calendar", () => {
     await expect(page.getByText(/bob@example\.com/)).toBeVisible();
   });
 
+  test("clicking an event opens a preview next to it", async ({ page, account }) => {
+    await createCollection(account, COL_TYPES.calendar, "Work", "#E91E63");
+    await seed(
+      account,
+      berlinEvent({
+        uid: "e1",
+        summary: "Retro",
+        start: "20260311T140000",
+        end: "20260311T150000",
+        location: "Room 7",
+        description: "What went well",
+        rrule: "FREQ=WEEKLY;BYDAY=WE;COUNT=4",
+      }),
+      "Work"
+    );
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+
+    const event = page.locator(".rbc-event", { hasText: "Retro" });
+    await event.click();
+    const preview = page.getByRole("dialog", { name: "Retro" });
+    await expect(preview).toBeVisible();
+    await expect(page).toHaveURL(/\/pim\/events\/[^/]+$/);
+    await expect(preview.getByText("Wednesday, March 11, 2026 2:00 PM - 3:00 PM")).toBeVisible();
+    await expect(preview.getByText("Every week on Wednesday, 4 times")).toBeVisible();
+    await expect(preview.getByText("Work", { exact: true })).toBeVisible();
+    await expect(preview.getByText("Room 7")).toBeVisible();
+    await expect(preview.getByText("What went well")).toBeVisible();
+
+    const eventBox = (await event.boundingBox())!;
+    const previewBox = (await preview.boundingBox())!;
+    expect(previewBox.x).toBeGreaterThanOrEqual(eventBox.x + eventBox.width - 1);
+    expect(previewBox.y).toBeLessThanOrEqual(eventBox.y + eventBox.height);
+    expect(previewBox.y + previewBox.height).toBeGreaterThanOrEqual(eventBox.y);
+
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeHidden();
+    await expect(page).toHaveURL(/\/pim\/events$/);
+
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page.locator(".rbc-event", { hasText: "Retro" }).click();
+    await expect(preview.getByText("Wednesday, March 18, 2026 2:00 PM - 3:00 PM")).toBeVisible();
+    await preview.getByRole("button", { name: "Close" }).click();
+    await expect(preview).toBeHidden();
+  });
+
+  test("clicking another event while a preview is open switches to it", async ({ page, account }) => {
+    await seed(account, berlinEvent({ uid: "e1", summary: "First", start: "20260312T100000", end: "20260312T110000" }));
+    await seed(
+      account,
+      berlinEvent({ uid: "e2", summary: "Second", start: "20260313T100000", end: "20260313T110000" })
+    );
+    await openCalendar(page, account);
+    await page.getByText("First").click();
+    await expect(page.getByRole("dialog", { name: "First" })).toBeVisible();
+    await page.getByText("Second").click();
+    await expect(page.getByRole("dialog", { name: "Second" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "First" })).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Second" })).toBeHidden();
+    await expect(page).toHaveURL(/\/pim\/events$/);
+  });
+
+  test("deletes an event from its preview after confirmation", async ({ page, account }) => {
+    await seed(account, berlinEvent({ uid: "e1", summary: "Gone", start: "20260312T100000", end: "20260312T110000" }));
+    await openCalendar(page, account);
+    await openEvent(page, "Gone");
+    const preview = page.getByRole("dialog", { name: "Gone" });
+
+    await preview.getByRole("button", { name: "Delete" }).click();
+    const confirm = page.getByRole("dialog", { name: "Delete Confirmation" });
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirm).toBeHidden();
+    await expect(preview).toBeVisible();
+
+    await preview.getByRole("button", { name: "Delete" }).click();
+    await confirm.getByRole("button", { name: "Delete" }).click();
+    await expect(preview).toBeHidden();
+    await expect(page.getByText("Gone")).toBeHidden();
+    await expect.poll(() => eventsOnServer(account)).toHaveLength(0);
+  });
+
+  test("the preview of a read-only event has no edit or delete", async ({ page, account }) => {
+    await seedReadOnlyCalendar(account, "Holidays", [
+      berlinEvent({ uid: "h1", summary: "Some Holiday", start: "20260316T090000", end: "20260316T100000" }),
+    ]);
+    await openCalendar(page, account);
+    await openEvent(page, "Some Holiday");
+    const preview = page.getByRole("dialog", { name: "Some Holiday" });
+    await expect(preview.getByText("Holidays", { exact: true })).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Duplicate" })).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Edit" })).toHaveCount(0);
+    await expect(preview.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  });
+
+  test("opening an event's address directly shows it over the calendar", async ({ page, account }) => {
+    const item = await addItem(
+      account,
+      CALENDAR,
+      "e1",
+      berlinEvent({ uid: "e1", summary: "Far Away", start: "20260715T100000", end: "20260715T110000" })
+    );
+    const col = await findCollection(account, CALENDAR);
+    await page.clock.setFixedTime(NOW);
+    await loginAndWait(page, account);
+    await page.goto(`/pim/events/${col.uid}|${item.uid}`);
+
+    const preview = page.getByRole("dialog", { name: "Far Away" });
+    await expect(preview).toBeVisible({ timeout: 30_000 });
+    await expect(preview.getByText("Wednesday, July 15, 2026 10:00 AM - 11:00 AM")).toBeVisible();
+    await preview.getByRole("button", { name: "Close" }).click();
+    await expect(preview).toBeHidden();
+    await expect(page.getByRole("button", { name: "July 2026", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/pim\/events$/);
+    await expect(page.locator(".rbc-event", { hasText: "Far Away" })).toBeVisible();
+  });
+
   test("events without a COLOR property show up and open (ical.js 1.5 regression)", async ({ page, account }) => {
     await seed(
       account,
@@ -769,6 +886,26 @@ test.describe("calendar", () => {
 
 test.describe("calendar on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the event preview is a bottom sheet", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Phone Event", start: "20260312T100000", end: "20260312T110000" })
+    );
+    await openCalendar(page, account);
+    await page.getByText("Phone Event").click();
+    const sheet = page.getByRole("dialog", { name: "Phone Event" });
+    await expect(sheet).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = (await sheet.boundingBox())!;
+        return [box.x, box.width, Math.round(box.y + box.height)];
+      })
+      .toEqual([0, 390, 844]);
+    await expect(sheet.getByRole("button", { name: "Edit" })).toBeVisible();
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toBeHidden();
+  });
 
   test("the sidebar opens from a button", async ({ page, account }) => {
     await seed(

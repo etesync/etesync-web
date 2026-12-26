@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import * as React from "react";
 import * as Etebase from "etebase";
 import Color from "color";
 import moment from "moment";
@@ -46,4 +47,17 @@ export function visibleRange(date: Date, view: View): { from: Date; to: Date } {
     default:
       return { from: m.clone().startOf("month").toDate(), to: m.clone().endOf("month").toDate() };
   }
+}
+
+const phoneQuery = "(max-width: 639px)";
+
+export function useIsPhone() {
+  const [isPhone, setIsPhone] = React.useState(() => window.matchMedia(phoneQuery).matches);
+  React.useEffect(() => {
+    const query = window.matchMedia(phoneQuery);
+    const onChange = () => setIsPhone(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  return isPhone;
 }

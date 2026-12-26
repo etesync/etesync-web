@@ -2,13 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { Switch, Route, useHistory } from "react-router";
-
-import * as Etebase from "etebase";
-
+import { Switch, Route, useHistory, useLocation, useRouteMatch } from "react-router";
 import { useSelector } from "react-redux";
 import type { View } from "react-big-calendar";
-import { CopyIcon, HistoryIcon, PanelLeftIcon, PencilIcon } from "lucide-react";
+import { PanelLeftIcon } from "lucide-react";
+import ICAL from "ical.js";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -19,7 +17,7 @@ import { useItems, useCollections } from "../etebase-helpers";
 import { routeResolver } from "../App";
 import Calendar, { ToolbarStartContext } from "./Calendar";
 import CalendarSidebar from "./Sidebar";
-import Event from "./Event";
+import EventPreview, { type AnchorRect } from "./Event";
 import LoadingIndicator from "../widgets/LoadingIndicator";
 import EventEdit from "./EventEdit";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
@@ -37,6 +35,7 @@ import {
 import ItemChangeHistory from "../Pim/ItemChangeHistory";
 import { type StoreState, useAppDispatch } from "../store";
 import { setSettings } from "../store/actions";
+import { isWritable } from "./helpers";
 
 const colType = "etebase.vevent";
 
@@ -47,10 +46,33 @@ const decryptItems = getDecryptItemsFunction(colType, EventType.parse);
 let lastDate: Date | undefined;
 const emptyHidden: string[] = [];
 
+export interface PreviewLocationState {
+  fromCalendar?: boolean;
+  anchor?: AnchorRect;
+  occurrenceStart?: number;
+}
+
+/** Returns the occurrence of a (possibly repeating) event that starts at the given time. */
+function occurrenceOf(item: EventType, occurrenceStart?: number) {
+  if (occurrenceStart === undefined || !item.isRecurring() || occurrenceStart === item.startDate.toJSDate().getTime()) {
+    return item;
+  }
+  const ret = item.clone();
+  const shift = occurrenceStart - item.startDate.toJSDate().getTime();
+  const start = ret.startDate.clone();
+  const end = ret.endDate.clone();
+  start.addDuration(ICAL.Duration.fromSeconds(shift / 1000));
+  end.addDuration(ICAL.Duration.fromSeconds(shift / 1000));
+  ret.startDate = start;
+  ret.endDate = end;
+  return ret;
+}
+
 export default function CalendarsMain() {
   const [entries, setEntries] = React.useState<Map<string, Map<string, EventType>>>();
   const [cachedCollections, setCachedCollections] = React.useState<CachedCollection[]>();
   const history = useHistory();
+  const location = useLocation<PreviewLocationState | undefined>();
   const etebase = useCredentials()!;
   const collections = useCollections(etebase, colType);
   const items = useItems(etebase, colType);
@@ -59,6 +81,11 @@ export default function CalendarsMain() {
   const hidden = useSelector((state: StoreState) => state.settings.calendarHidden) ?? emptyHidden;
   const [date, setDateState] = React.useState(() => lastDate ?? new Date());
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
+  const previewMatch = useRouteMatch<{ itemUid: string }>({
+    path: routeResolver.getRoute("pim.events._id"),
+    exact: true,
+  });
+  const previewUid = previewMatch && previewMatch.params.itemUid !== "new" ? previewMatch.params.itemUid : undefined;
 
   function setDate(newDate: Date) {
     lastDate = newDate;
@@ -99,8 +126,29 @@ export default function CalendarsMain() {
     return ret;
   }, [entries, hidden]);
 
+  const previewItem = React.useMemo(() => {
+    if (!previewUid || !entries) {
+      return undefined;
+    }
+    const [colUid, itemUid] = previewUid.split("|");
+    return entries.get(colUid)?.get(itemUid);
+  }, [previewUid, entries]);
+
+  // Show the event's date when its page is opened directly.
+  const shownDirectly = React.useRef<string>(undefined);
+  React.useEffect(() => {
+    if (previewItem && !location.state?.fromCalendar && shownDirectly.current !== previewUid) {
+      shownDirectly.current = previewUid;
+      setDate(previewItem.startDate.toJSDate());
+    }
+  }, [previewItem]);
+
   if (!entries || !cachedCollections) {
     return <LoadingIndicator />;
+  }
+
+  function findCollection(uid: string) {
+    return cachedCollections!.find((x) => x.collection.uid === uid);
   }
 
   async function onItemSave(item: PimType, collectionUid: string, originalItem?: PimType): Promise<void> {
@@ -112,11 +160,35 @@ export default function CalendarsMain() {
     const collection = collections!.find((x) => x.uid === collectionUid)!;
     await itemDelete(etebase, collection, items!, item, collectionUid);
 
-    history.push(routeResolver.getRoute("pim.events"));
+    history.replace(routeResolver.getRoute("pim.events"));
   }
 
   function onCancel() {
     history.goBack();
+  }
+
+  function closePreview() {
+    if (location.state?.fromCalendar) {
+      history.goBack();
+    } else {
+      history.replace(routeResolver.getRoute("pim.events"));
+    }
+  }
+
+  function openPreview(item: EventType, e: React.SyntheticEvent) {
+    const rect = (e.currentTarget ?? e.target) as Element | null;
+    const box = rect?.getBoundingClientRect?.();
+    const state: PreviewLocationState = {
+      fromCalendar: true,
+      anchor: box ? { x: box.x, y: box.y, width: box.width, height: box.height } : undefined,
+      occurrenceStart: item.startDate.toJSDate().getTime(),
+    };
+    const route = routeResolver.getRoute("pim.events._id", { itemUid: getItemNavigationUid(item) });
+    if (previewUid) {
+      history.replace(route, state);
+    } else {
+      history.push(route, state);
+    }
   }
 
   function toggleCollection(uid: string, visible: boolean) {
@@ -135,58 +207,85 @@ export default function CalendarsMain() {
     onToggleCollection: toggleCollection,
   };
 
+  function renderPreview() {
+    if (!previewUid) {
+      return null;
+    }
+    const collection = previewItem && findCollection(previewItem.collectionUid!);
+    if (!previewItem || !collection) {
+      return <PageNotFound />;
+    }
+    const navUid = getItemNavigationUid(previewItem);
+    return (
+      <EventPreview
+        key={previewUid}
+        item={occurrenceOf(previewItem, location.state?.occurrenceStart)}
+        collection={collection}
+        readOnly={!isWritable(collection)}
+        anchor={location.state?.anchor}
+        onClose={closePreview}
+        onEdit={() => history.push(routeResolver.getRoute("pim.events._id.edit", { itemUid: navUid }))}
+        onDuplicate={() => history.push(routeResolver.getRoute("pim.events._id.duplicate", { itemUid: navUid }))}
+        onHistory={() => history.push(routeResolver.getRoute("pim.events._id.log", { itemUid: navUid }))}
+        onDelete={() => onItemDelete(previewItem, previewItem.collectionUid!)}
+      />
+    );
+  }
+
+  const calendarView = (
+    <>
+      <div className="flex gap-6">
+        <CalendarSidebar {...sidebarProps} onDateChange={setDate} className="hidden w-60 shrink-0 lg:flex" />
+        <ToolbarStartContext.Provider
+          value={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-label="Show calendars"
+              title="Show calendars"
+              onClick={() => setSidebarOpen(true)}
+            >
+              <PanelLeftIcon />
+            </Button>
+          }
+        >
+          <Calendar
+            entries={flatEntries}
+            date={date}
+            view={view}
+            onNavigate={setDate}
+            onView={(newView) => dispatch(setSettings({ calendarView: newView }))}
+            onItemClick={openPreview}
+            onSlotClick={(start?: Date, end?: Date) =>
+              history.push(routeResolver.getRoute("pim.events.new"), { start, end })
+            }
+          />
+        </ToolbarStartContext.Provider>
+      </div>
+      <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+        <SheetContent side="left" className="w-80 overflow-y-auto" aria-describedby={undefined}>
+          <SheetHeader className="pb-0">
+            <SheetTitle>Calendars</SheetTitle>
+          </SheetHeader>
+          <CalendarSidebar
+            {...sidebarProps}
+            onDateChange={(newDate) => {
+              setDate(newDate);
+              setSidebarOpen(false);
+            }}
+            className="px-4 pb-4"
+          />
+        </SheetContent>
+      </Sheet>
+      <PimFab onClick={() => history.push(routeResolver.getRoute("pim.events.new"))} />
+      {renderPreview()}
+    </>
+  );
+
   return (
     <Switch>
-      <Route path={routeResolver.getRoute("pim.events")} exact>
-        <div className="flex gap-6">
-          <CalendarSidebar {...sidebarProps} onDateChange={setDate} className="hidden w-60 shrink-0 lg:flex" />
-          <ToolbarStartContext.Provider
-            value={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="lg:hidden"
-                aria-label="Show calendars"
-                title="Show calendars"
-                onClick={() => setSidebarOpen(true)}
-              >
-                <PanelLeftIcon />
-              </Button>
-            }
-          >
-            <Calendar
-              entries={flatEntries}
-              date={date}
-              view={view}
-              onNavigate={setDate}
-              onView={(newView) => dispatch(setSettings({ calendarView: newView }))}
-              onItemClick={(item: EventType) =>
-                history.push(routeResolver.getRoute("pim.events._id", { itemUid: getItemNavigationUid(item) }))
-              }
-              onSlotClick={(start?: Date, end?: Date) =>
-                history.push(routeResolver.getRoute("pim.events.new"), { start, end })
-              }
-            />
-          </ToolbarStartContext.Provider>
-        </div>
-        <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
-          <SheetContent side="left" className="w-80 overflow-y-auto" aria-describedby={undefined}>
-            <SheetHeader className="pb-0">
-              <SheetTitle>Calendars</SheetTitle>
-            </SheetHeader>
-            <CalendarSidebar
-              {...sidebarProps}
-              onDateChange={(newDate) => {
-                setDate(newDate);
-                setSidebarOpen(false);
-              }}
-              className="px-4 pb-4"
-            />
-          </SheetContent>
-        </Sheet>
-        <PimFab onClick={() => history.push(routeResolver.getRoute("pim.events.new"))} />
-      </Route>
       <Route path={routeResolver.getRoute("pim.events.new")} exact>
         <EventEdit
           collections={cachedCollections}
@@ -201,7 +300,7 @@ export default function CalendarsMain() {
         render={({ match }) => {
           // We have this path outside because we don't want the item existing check
           const [colUid, itemUid] = match.params.itemUid!.split("|");
-          const cachedCollection = cachedCollections!.find((x) => x.collection.uid === colUid)!;
+          const cachedCollection = findCollection(colUid);
           if (!cachedCollection) {
             return <PageNotFound />;
           }
@@ -210,90 +309,33 @@ export default function CalendarsMain() {
         }}
       />
       <Route
-        path={routeResolver.getRoute("pim.events._id")}
+        path={[routeResolver.getRoute("pim.events._id.edit"), routeResolver.getRoute("pim.events._id.duplicate")]}
+        exact
         render={({ match }) => {
-          const [colUid, itemUid] = match.params.itemUid!.split("|");
+          const [colUid, itemUid] = (match.params as { itemUid: string }).itemUid.split("|");
           const item = entries.get(colUid)?.get(itemUid);
           if (!item) {
             return <PageNotFound />;
           }
-
-          const collection = collections!.find((x) => x.uid === colUid)!;
-          const readOnly = collection.accessLevel === Etebase.CollectionAccessLevel.ReadOnly;
-
+          const duplicate = match.path === routeResolver.getRoute("pim.events._id.duplicate");
           return (
-            <Switch>
-              <Route path={routeResolver.getRoute("pim.events._id.edit")} exact>
-                <EventEdit
-                  key={itemUid}
-                  initialCollection={item.collectionUid}
-                  item={item}
-                  collections={cachedCollections}
-                  onSave={onItemSave}
-                  onDelete={onItemDelete}
-                  onCancel={onCancel}
-                  history={history}
-                />
-              </Route>
-              <Route path={routeResolver.getRoute("pim.events._id.duplicate")} exact>
-                <EventEdit
-                  key={itemUid}
-                  initialCollection={item.collectionUid}
-                  item={item}
-                  collections={cachedCollections}
-                  onSave={onItemSave}
-                  onDelete={onItemDelete}
-                  onCancel={onCancel}
-                  history={history}
-                  duplicate
-                />
-              </Route>
-              <Route path={routeResolver.getRoute("pim.events._id")} exact>
-                <div className="mb-4 flex flex-wrap justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      history.push(
-                        routeResolver.getRoute("pim.events._id.log", { itemUid: getItemNavigationUid(item) })
-                      )
-                    }
-                  >
-                    <HistoryIcon />
-                    Change History
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    disabled={readOnly}
-                    onClick={() =>
-                      history.push(
-                        routeResolver.getRoute("pim.events._id.duplicate", { itemUid: getItemNavigationUid(item) })
-                      )
-                    }
-                  >
-                    <CopyIcon />
-                    Duplicate
-                  </Button>
-
-                  <Button
-                    disabled={readOnly}
-                    onClick={() =>
-                      history.push(
-                        routeResolver.getRoute("pim.events._id.edit", { itemUid: getItemNavigationUid(item) })
-                      )
-                    }
-                  >
-                    <PencilIcon />
-                    Edit
-                  </Button>
-                </div>
-                <Event item={item} />
-              </Route>
-              <PageNotFoundRoute />
-            </Switch>
+            <EventEdit
+              key={`${itemUid}${duplicate}`}
+              initialCollection={item.collectionUid}
+              item={item}
+              collections={cachedCollections}
+              onSave={onItemSave}
+              onDelete={onItemDelete}
+              onCancel={onCancel}
+              history={history}
+              duplicate={duplicate}
+            />
           );
         }}
       />
+      <Route path={[routeResolver.getRoute("pim.events"), routeResolver.getRoute("pim.events._id")]} exact>
+        {calendarView}
+      </Route>
       <PageNotFoundRoute />
     </Switch>
   );

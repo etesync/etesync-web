@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { store } from "../store";
 import { appendError } from "../store/actions";
 
-import type { EventType } from "../pim-types";
+import { EventType } from "../pim-types";
 import MonthYearPicker from "./MonthYearPicker";
 import { AGENDA_LENGTH, textColorFor } from "./helpers";
 
@@ -183,6 +183,13 @@ export default function Calendar(props: PropsType) {
   const { onSlotClick } = props;
   const entries = expandEntries(props.entries);
 
+  // The time grid passes copies of the events (without the class' getters), so map them back.
+  function original(event: EventType) {
+    return event instanceof EventType
+      ? event
+      : (entries.find((x) => x.component === (event as EventType).component) ?? event);
+  }
+
   return (
     <div className="etesync-calendar h-[calc(100vh-230px)] min-h-[500px] w-full min-w-0">
       <BigCalendar
@@ -190,7 +197,7 @@ export default function Calendar(props: PropsType) {
         localizer={calendarLocalizer}
         events={entries}
         selectable
-        onSelectEvent={props.onItemClick}
+        onSelectEvent={(event, e) => props.onItemClick(original(event), e)}
         onSelectSlot={(slotInfo) => onSlotClick?.(slotInfo.start, slotInfo.end)}
         formats={formats}
         components={components}
