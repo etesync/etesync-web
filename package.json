@@ -9,7 +9,7 @@
     "cmdk": "^1.1.1",
     "color": "^3.2.1",
     "date-fns": "^4.4.0",
-    "etebase": "^0.44.1",
+    "etebase": "^0.45.0",
     "fuse.js": "^5.0.9-beta",
     "ical.js": "^2.2.1",
     "immutable": "^4.0.0-rc.12",
