@@ -104,9 +104,7 @@ test.describe("address book list", () => {
     }
   });
 
-  // Bug: the search term is passed to `new RegExp()` unescaped, so typing a regex special character such as "+"
-  // throws during render and the address book crashes.
-  test.fixme("search treats special characters literally", async ({ page, account }) => {
+  test("search treats special characters literally", async ({ page, account }) => {
     await addItem(account, CONTACTS, "cpp", vcard({ uid: "cpp", fn: "C++ Meetup" }));
     await addItem(account, CONTACTS, "alice", vcard({ uid: "alice", fn: "Alice Smith" }));
     await openAddressBook(page, account);
