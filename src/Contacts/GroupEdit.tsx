@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
+import { CircleAlertIcon } from "lucide-react";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -17,7 +19,7 @@ import { ContactType } from "../pim-types";
 
 import type { History } from "history";
 
-import { CollectionSelect, FormActions } from "./form";
+import { CollectionSelect, errorMessage, FormActions } from "./form";
 
 interface PropsType {
   collections: CachedCollection[];
@@ -44,9 +46,14 @@ export default function GroupEdit(props: PropsType) {
   );
   const [showError, setShowError] = React.useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [saveError, setSaveError] = React.useState<string>();
 
-  function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) {
+      return;
+    }
 
     const nameUsed = groupNames(allGroups, collectionUid).has(fn);
     if (nameUsed && (!item || fn !== item.fn)) {
@@ -64,9 +71,16 @@ export default function GroupEdit(props: PropsType) {
     comp.updatePropertyWithValue("kind", "group");
     comp.updatePropertyWithValue("fn", fn.trim());
 
-    props.onSave(group, collectionUid, item).then(() => {
-      props.history.goBack();
-    });
+    setSaving(true);
+    setSaveError(undefined);
+    try {
+      await props.onSave(group, collectionUid, item);
+    } catch (err) {
+      setSaveError(`Could not save the group: ${errorMessage(err)}`);
+      setSaving(false);
+      return;
+    }
+    props.history.goBack();
   }
 
   return (
@@ -96,10 +110,18 @@ export default function GroupEdit(props: PropsType) {
           </p>
         </div>
 
+        {saveError && (
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertDescription>{saveError}</AlertDescription>
+          </Alert>
+        )}
+
         <FormActions
           onCancel={props.onCancel}
           onDelete={item ? () => setShowDeleteDialog(true) : undefined}
           saveDisabled={fn.length === 0}
+          saving={saving}
         />
       </form>
 

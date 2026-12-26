@@ -488,6 +488,56 @@ test.describe("groups", () => {
     expect(group).toContain("MEMBER:urn:uuid:bob");
   });
 
+  test("reports a failed group update after saving the contact", async ({ page, account }) => {
+    await seedContacts(account);
+    await addItem(account, CONTACTS, "friends", groupCard({ uid: "friends", fn: "Friends", members: ["alice"] }));
+    await openAddressBook(page, account);
+    await openContact(page, "Bob Jones");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await field(page, "Last name").fill("Jonas");
+    await page.getByLabel("Groups").click();
+    await page.getByRole("option", { name: "Friends" }).click();
+    await page.keyboard.press("Escape");
+
+    let batches = 0;
+    await page.route(/\/item\/batch\//, async (route) => {
+      batches++;
+      if (batches === 1) {
+        await route.continue();
+      } else {
+        await route.fulfill({ status: 500, body: "Simulated failure" });
+      }
+    });
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page.getByRole("heading", { name: "Bob Jonas", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Errors" }).click();
+    await expect(page.getByRole("dialog")).toContainText('Could not update group "Friends"');
+    await serverCard(account, (c) => /^FN:Bob Jonas\r?$/m.test(c));
+    const group = (await serverCards(account)).find((c) => c.includes("FN:Friends"))!;
+    expect(group).not.toContain("urn:uuid:bob");
+  });
+
+  test("keeps the form open when saving a contact fails", async ({ page, account }) => {
+    await seedContacts(account);
+    await openAddressBook(page, account);
+    await openContact(page, "Bob Jones");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await field(page, "Last name").fill("Jonas");
+
+    await page.route(/\/item\/batch\//, (route) => route.fulfill({ status: 500, body: "Simulated failure" }));
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page.getByRole("alert")).toContainText("Could not save the contact");
+    await expect(page.getByRole("heading", { name: "Edit Contact" })).toBeVisible();
+    await expect(field(page, "Last name")).toHaveValue("Jonas");
+
+    await page.unroute(/\/item\/batch\//);
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: "Bob Jonas", exact: true })).toBeVisible();
+    await serverCard(account, (c) => /^FN:Bob Jonas\r?$/m.test(c));
+  });
+
   test("renames and deletes a group", async ({ page, account }) => {
     await seedContacts(account);
     await addItem(account, CONTACTS, "friends", groupCard({ uid: "friends", fn: "Friends", members: ["alice"] }));

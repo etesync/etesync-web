@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { PlusIcon, XIcon } from "lucide-react";
+import { CircleAlertIcon, PlusIcon, XIcon } from "lucide-react";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 
 import ConfirmationDialog from "../widgets/ConfirmationDialog";
+import { store } from "../store";
+import { appendError } from "../store/actions";
 
 import type { CachedCollection } from "../Pim/helpers";
 
@@ -22,7 +25,7 @@ import { ContactType } from "../pim-types";
 import type { History } from "history";
 
 import GroupsInput from "./GroupsInput";
-import { CollectionSelect, FormActions, FormSection } from "./form";
+import { CollectionSelect, errorMessage, FormActions, FormSection } from "./form";
 
 const telTypes = ["Home", "Work", "Cell", "Other"];
 const emailTypes = telTypes;
@@ -287,6 +290,8 @@ export default function ContactEdit(props: PropsType) {
   );
   const [selectedGroups, setSelectedGroups] = React.useState<string[]>(originalGroups);
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string>();
 
   function setNamePart(part: keyof NameState) {
     return (value: string) => setName((prev) => ({ ...prev, [part]: value }));
@@ -302,26 +307,30 @@ export default function ContactEdit(props: PropsType) {
     setSelectedGroups([]);
   }
 
-  function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) {
+      return;
+    }
 
     const contact = item ? item.clone() : new ContactType(new ICAL.Component(["vcard", [], []]));
 
     const comp = contact.comp;
     addMetadata(contact, uid, false);
 
+    const groupSaves: { group: ContactType; original?: ContactType }[] = [];
     for (const group of selectedGroups) {
       if (!groupsOfCollection[group]) {
         const newGroup = new ContactType(new ICAL.Component(["vcard", [], []]));
         addMetadata(newGroup, uuid.v4(), true);
         newGroup.comp.updatePropertyWithValue("fn", group.trim());
         newGroup.comp.updatePropertyWithValue("member", `urn:uuid:${uid}`);
-        props.onSave(newGroup, collectionUid, undefined);
+        groupSaves.push({ group: newGroup });
       } else if (!originalGroups.includes(group)) {
         const oldGroup = groupsOfCollection[group];
         const updatedGroup = oldGroup.clone();
         updatedGroup.comp.addPropertyWithValue("member", `urn:uuid:${uid}`);
-        props.onSave(updatedGroup, collectionUid, oldGroup);
+        groupSaves.push({ group: updatedGroup, original: oldGroup });
       }
     }
 
@@ -333,7 +342,7 @@ export default function ContactEdit(props: PropsType) {
       for (const member of members) {
         updatedGroup.comp.addPropertyWithValue("member", `urn:uuid:${member}`);
       }
-      props.onSave(updatedGroup, collectionUid, deletedGroup);
+      groupSaves.push({ group: updatedGroup, original: deletedGroup });
     }
 
     const lastName = name.lastName.trim();
@@ -386,9 +395,31 @@ export default function ContactEdit(props: PropsType) {
     setProperty("title", title);
     setProperty("note", note);
 
-    props.onSave(contact, collectionUid, item).then(() => {
-      props.history.goBack();
-    });
+    setSaving(true);
+    setError(undefined);
+    try {
+      await props.onSave(contact, collectionUid, item);
+    } catch (err) {
+      setError(`Could not save the contact: ${errorMessage(err)}`);
+      setSaving(false);
+      return;
+    }
+
+    // The contact is saved at this point, so a failed group update is reported but doesn't keep the form open:
+    // saving a new contact again would create a duplicate.
+    const groupErrors: Error[] = [];
+    for (const { group, original } of groupSaves) {
+      try {
+        await props.onSave(group, collectionUid, original);
+      } catch (err) {
+        groupErrors.push(new Error(`Could not update group "${group.fn}": ${errorMessage(err)}`));
+      }
+    }
+    if (groupErrors.length > 0) {
+      store.dispatch(appendError(groupErrors));
+    }
+
+    props.history.goBack();
   }
 
   return (
@@ -500,7 +531,18 @@ export default function ContactEdit(props: PropsType) {
           </div>
         </FormSection>
 
-        <FormActions onCancel={props.onCancel} onDelete={item ? () => setShowDeleteDialog(true) : undefined} />
+        {error && (
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <FormActions
+          onCancel={props.onCancel}
+          onDelete={item ? () => setShowDeleteDialog(true) : undefined}
+          saving={saving}
+        />
       </form>
 
       <ConfirmationDialog
