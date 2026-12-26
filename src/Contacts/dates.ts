@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type ICAL from "ical.js";
+import ICAL from "ical.js";
 import moment from "moment";
 
 export interface ContactDate {
@@ -89,8 +89,40 @@ export function formatContactDate(date: ContactDate) {
   );
 }
 
-/** The properties shown as the anniversary. */
+const pad = (num: number, len = 2) => num.toString().padStart(len, "0");
+
+export function isVCard3(comp: ICAL.Component) {
+  return comp.getFirstPropertyValue("version") === "3.0";
+}
+
+/** The properties the form edits as the anniversary, in order of preference. */
 export const anniversaryProps = ["anniversary", "x-anniversary"];
+
+/**
+ * Replaces the date stored in `propNames` with `date`, written in the form that's valid for the contact's vCard
+ * version: vCard 4 supports year-less dates natively, vCard 3 only through the iOS X-APPLE-OMIT-YEAR convention.
+ */
+export function setContactDate(comp: ICAL.Component, propNames: string[], date: ContactDate | undefined) {
+  for (const name of propNames) {
+    comp.removeAllProperties(name);
+  }
+  if (!date) {
+    return;
+  }
+
+  const monthDay = `${pad(date.month)}-${pad(date.day)}`;
+  if (!isVCard3(comp)) {
+    const value = date.year !== undefined ? `${pad(date.year, 4)}-${monthDay}` : `--${monthDay}`;
+    comp.addProperty(new ICAL.Property([propNames[0], {}, "date-and-or-time", value]));
+    return;
+  }
+
+  const name = propNames[propNames.length - 1];
+  const omitYear = "1604";
+  const params = date.year === undefined ? { "x-apple-omit-year": omitYear } : {};
+  const value = `${date.year !== undefined ? pad(date.year, 4) : omitYear}-${monthDay}`;
+  comp.addProperty(new ICAL.Property([name, params, name === "bday" ? "date" : "unknown", value]));
+}
 
 function readableAppleLabel(label: string) {
   const match = /^_\$!<(.*)>!\$_$/.exec(label);

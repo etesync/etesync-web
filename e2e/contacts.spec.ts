@@ -581,11 +581,133 @@ function dateRow(page: Page, label: string) {
   return datesSection(page).getByRole("listitem").filter({ hasText: label });
 }
 
+async function fillDate(page: Page, label: string, date: { month: string; day: string; year: string }) {
+  await page.getByRole("combobox", { name: `${label} month` }).click();
+  await page.getByRole("option", { name: date.month, exact: true }).click();
+  await field(page, `${label} day`).fill(date.day);
+  await field(page, `${label} year`).fill(date.year);
+}
+
 function cardLines(card: string) {
   return card.split(/\r?\n/);
 }
 
 test.describe("contact dates", () => {
+  test("adds a birthday and a year-less anniversary to a new contact", async ({ page, account }) => {
+    await openAddressBook(page, account);
+    await page.getByRole("button", { name: "New contact" }).click();
+    await field(page, "First name").fill("Dana");
+    await fillDate(page, "Birthday", { month: "January", day: "15", year: "1990" });
+    await fillDate(page, "Anniversary", { month: "April", day: "12", year: "" });
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await openContact(page, "Dana");
+    await expect(dateRow(page, "Birthday")).toContainText("January 15, 1990");
+    await expect(dateRow(page, "Anniversary")).toContainText("April 12");
+    await expect(dateRow(page, "Anniversary")).not.toContainText(/\d{4}/);
+
+    const saved = cardLines(await serverCard(account, (c) => /^FN:Dana\r?$/m.test(c)));
+    expect(saved[1]).toBe("VERSION:4.0");
+    expect(saved).toContain("BDAY:19900115");
+    expect(saved).toContain("ANNIVERSARY:--0412");
+  });
+
+  test("changes and removes dates of an existing contact", async ({ page, account }) => {
+    await addItem(
+      account,
+      CONTACTS,
+      "erin",
+      rawCard("erin", "Erin", "4.0", "BDAY:19900115", "ANNIVERSARY:20100601", "X-ANNIVERSARY:2010-06-01")
+    );
+    await openAddressBook(page, account);
+    await openContact(page, "Erin");
+    await page.getByRole("button", { name: "Edit" }).click();
+
+    await expect(page.getByRole("combobox", { name: "Birthday month" })).toHaveText("January");
+    await expect(field(page, "Birthday day")).toHaveValue("15");
+    await expect(field(page, "Birthday year")).toHaveValue("1990");
+    await field(page, "Birthday day").fill("16");
+    await field(page, "Birthday year").fill("1991");
+    await page.getByRole("button", { name: "Remove anniversary" }).click();
+    await expect(field(page, "Anniversary day")).toHaveValue("");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page.getByRole("heading", { name: "Erin", exact: true })).toBeVisible();
+    await expect(dateRow(page, "Birthday")).toContainText("January 16, 1991");
+    await expect(dateRow(page, "Anniversary")).toHaveCount(0);
+    const saved = await serverCard(account, (c) => c.includes("BDAY:19910116"));
+    expect(saved).not.toMatch(/ANNIVERSARY/);
+  });
+
+  test("rejects an invalid date", async ({ page, account }) => {
+    await openAddressBook(page, account);
+    await page.getByRole("button", { name: "New contact" }).click();
+    await field(page, "First name").fill("Fay");
+    await fillDate(page, "Birthday", { month: "February", day: "30", year: "" });
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("alert")).toContainText("Birthday is not a valid date");
+    await expect(page.getByRole("heading", { name: "New Contact" })).toBeVisible();
+
+    await field(page, "Birthday day").fill("29");
+    await page.getByRole("button", { name: "Save" }).click();
+    await openContact(page, "Fay");
+    await expect(dateRow(page, "Birthday")).toContainText("February 29");
+    await serverCard(account, (c) => cardLines(c).includes("BDAY:--0229"));
+  });
+
+  test("keeps year-less dates unchanged when editing something else", async ({ page, account }) => {
+    const v3 = ["BDAY;X-APPLE-OMIT-YEAR=1604:1604-03-15", "X-ANNIVERSARY:--0506"];
+    const v4 = ["BDAY:--0315", "ANNIVERSARY:--0506"];
+    await addItem(account, CONTACTS, "ios", rawCard("ios", "Ivy Phone", "3.0", ...v3));
+    await addItem(account, CONTACTS, "v4", rawCard("v4", "Vera Four", "4.0", ...v4));
+    await openAddressBook(page, account);
+
+    // ical.js writes vCard 3 dates in the basic format, which is equally valid.
+    const v3Saved = ["BDAY;X-APPLE-OMIT-YEAR=1604;VALUE=DATE:16040315", "X-ANNIVERSARY:--0506"];
+    for (const [name, lines] of [
+      ["Ivy Phone", v3Saved],
+      ["Vera Four", v4],
+    ] as const) {
+      await openContact(page, name);
+      await expect(dateRow(page, "Birthday")).toHaveText(/^March 15\s*Birthday$/);
+      await expect(dateRow(page, "Anniversary")).toHaveText(/^May 6\s*Anniversary$/);
+      await page.getByRole("button", { name: "Edit" }).click();
+      await expect(page.getByRole("combobox", { name: "Birthday month" })).toHaveText("March");
+      await expect(field(page, "Birthday day")).toHaveValue("15");
+      await expect(field(page, "Birthday year")).toHaveValue("");
+      await field(page, "Organization").fill(`${name} Inc`);
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page.getByText(`${name} Inc`)).toBeVisible();
+
+      const saved = cardLines(await serverCard(account, (c) => c.includes(`ORG:${name} Inc`)));
+      for (const line of lines) {
+        expect(saved).toContain(line);
+      }
+      await page.getByRole("tab", { name: "Address Book" }).click();
+    }
+  });
+
+  test("edits a year-less birthday of a vCard 3 contact in the iOS format", async ({ page, account }) => {
+    await addItem(
+      account,
+      CONTACTS,
+      "ios",
+      rawCard("ios", "Ivy Phone", "3.0", "BDAY;X-APPLE-OMIT-YEAR=1604:1604-03-15")
+    );
+    await openAddressBook(page, account);
+    await openContact(page, "Ivy Phone");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await field(page, "Birthday day").fill("16");
+    await fillDate(page, "Anniversary", { month: "June", day: "1", year: "2010" });
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(dateRow(page, "Birthday")).toHaveText(/^March 16\s*Birthday$/);
+    const saved = cardLines(await serverCard(account, (c) => c.includes("16040316")));
+    expect(saved[1]).toBe("VERSION:3.0");
+    expect(saved).toContain("BDAY;X-APPLE-OMIT-YEAR=1604;VALUE=DATE:16040316");
+    expect(saved).toContain("X-ANNIVERSARY:2010-06-01");
+  });
+
   test("shows Apple custom dates with their labels and keeps them on save", async ({ page, account }) => {
     await addItem(
       account,
@@ -665,5 +787,17 @@ test.describe("contact dates", () => {
       await page.getByRole("tab", { name: "Address Book" }).click();
     }
     await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  });
+
+  test("keeps a text anniversary unless it's edited", async ({ page, account }) => {
+    await addItem(account, CONTACTS, "t", rawCard("t", "Tess", "4.0", "ANNIVERSARY;VALUE=text:Summer of 2010"));
+    await openAddressBook(page, account);
+    await openContact(page, "Tess");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByText("Currently stored as “Summer of 2010”.")).toBeVisible();
+    await field(page, "Organization").fill("Keep Co");
+    await page.getByRole("button", { name: "Save" }).click();
+    const saved = cardLines(await serverCard(account, (c) => c.includes("ORG:Keep Co")));
+    expect(saved).toContain("ANNIVERSARY;VALUE=TEXT:Summer of 2010");
   });
 });

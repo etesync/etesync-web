@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { ContactType } from "../pim-types";
-import { contactDates, parseContactDate } from "./dates";
+import { contactDates, parseContactDate, setContactDate } from "./dates";
 
 function card(version: string, ...lines: string[]) {
   return ContactType.parse(["BEGIN:VCARD", `VERSION:${version}`, "FN:Test", ...lines, "END:VCARD"].join("\r\n"));
@@ -42,6 +42,25 @@ it("pairs Apple custom dates with their labels", () => {
     { label: "Wedding", date: { month: 3, day: 4 }, raw: "1604-03-04" },
     { label: "Other", date: { year: 2020, month: 1, day: 1 }, raw: "2020-01-01" },
   ]);
+});
+
+it("writes dates valid for the contact's version", () => {
+  const v4 = card("4.0", "ANNIVERSARY:20000101", "X-ANNIVERSARY:2000-01-01").comp;
+  setContactDate(v4, ["bday"], { month: 2, day: 29 });
+  setContactDate(v4, ["anniversary", "x-anniversary"], { year: 2001, month: 2, day: 3 });
+  expect(v4.toString()).toContain("\r\nBDAY:--0229\r\n");
+  expect(v4.toString()).toContain("\r\nANNIVERSARY:20010203\r\n");
+  expect(v4.toString()).not.toContain("X-ANNIVERSARY");
+
+  const v3 = card("3.0", "BDAY:1990-01-15").comp;
+  setContactDate(v3, ["bday"], { month: 2, day: 29 });
+  setContactDate(v3, ["anniversary", "x-anniversary"], { year: 2001, month: 2, day: 3 });
+  expect(v3.toString()).toMatch(/\r\nBDAY;X-APPLE-OMIT-YEAR=1604;VALUE=DATE:16040229\r\n/);
+  expect(v3.toString()).toContain("\r\nX-ANNIVERSARY:2001-02-03\r\n");
+  expect(v3.toString()).not.toMatch(/^ANNIVERSARY/m);
+
+  setContactDate(v3, ["bday"], undefined);
+  expect(v3.toString()).not.toContain("BDAY");
 });
 
 it("parses vCard 4 contacts whose VERSION isn't the first property as vCard 4", () => {

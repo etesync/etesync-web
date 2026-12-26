@@ -19,12 +19,14 @@ import type { CachedCollection } from "../Pim/helpers";
 
 import * as uuid from "uuid";
 import ICAL from "ical.js";
+import moment from "moment";
 
 import { ContactType } from "../pim-types";
 
 import type { History } from "history";
 
 import GroupsInput from "./GroupsInput";
+import { anniversaryProps, type ContactDate, isValidDate, parseContactDate, setContactDate } from "./dates";
 import { CollectionSelect, errorMessage, FormActions, FormSection } from "./form";
 
 const telTypes = ["Home", "Work", "Cell", "Other"];
@@ -166,6 +168,111 @@ function TextField(props: {
   );
 }
 
+interface DateState {
+  month: string;
+  day: string;
+  year: string;
+  /** The stored value when the form couldn't parse it, kept unless the field is edited. */
+  unparsed?: string;
+  changed: boolean;
+}
+
+function initialDate(item: ContactType | undefined, propNames: string[]): DateState {
+  const state: DateState = { month: "", day: "", year: "", changed: false };
+  const prop = propNames.map((name) => item?.comp.getFirstProperty(name)).find((x) => x);
+  if (!prop) {
+    return state;
+  }
+  const date = parseContactDate(prop);
+  if (!date) {
+    return { ...state, unparsed: String(prop.toJSON()[3] ?? "") };
+  }
+  return { ...state, month: String(date.month), day: String(date.day), year: date.year?.toString() ?? "" };
+}
+
+/** Returns null for an empty field and undefined for an invalid one. */
+function dateFromState(state: DateState): ContactDate | null | undefined {
+  const day = state.day.trim();
+  const year = state.year.trim();
+  if (state.month === "" && day === "" && year === "") {
+    return null;
+  }
+  if (!/^\d{1,2}$/.test(day) || (year !== "" && !/^\d{4}$/.test(year))) {
+    return undefined;
+  }
+  const date: ContactDate = { month: Number(state.month), day: Number(day) };
+  if (year !== "") {
+    date.year = Number(year);
+  }
+  return isValidDate(date) ? date : undefined;
+}
+
+function DateField(props: { id: string; label: string; value: DateState; onChange: (value: DateState) => void }) {
+  const { id, label, value } = props;
+  const lower = label.toLowerCase();
+  const months = React.useMemo(() => {
+    const format = new Intl.DateTimeFormat(moment.locale(), { month: "long" });
+    return Array.from({ length: 12 }, (_x, i) => format.format(new Date(2000, i, 1)));
+  }, []);
+  const empty = value.month === "" && value.day === "" && value.year === "" && value.unparsed === undefined;
+
+  function update(part: Partial<DateState>) {
+    props.onChange({ ...value, ...part, unparsed: undefined, changed: true });
+  }
+
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-sm leading-none font-medium">{label}</legend>
+      <div className="flex items-start gap-2">
+        <Select value={value.month} onValueChange={(month) => update({ month })}>
+          <SelectTrigger id={id} className="min-w-0 flex-1" aria-label={`${label} month`}>
+            <SelectValue placeholder="Month" />
+          </SelectTrigger>
+          <SelectContent>
+            {months.map((name, idx) => (
+              <SelectItem key={name} value={String(idx + 1)}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Input
+          className="w-16 shrink-0"
+          inputMode="numeric"
+          aria-label={`${label} day`}
+          placeholder="Day"
+          value={value.day}
+          onChange={(e) => update({ day: e.target.value })}
+        />
+        <Input
+          className="w-20 shrink-0"
+          inputMode="numeric"
+          aria-label={`${label} year`}
+          placeholder="Year"
+          title="Optional"
+          value={value.year}
+          onChange={(e) => update({ year: e.target.value })}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="shrink-0 text-muted-foreground"
+          aria-label={`Remove ${lower}`}
+          title={`Remove ${lower}`}
+          disabled={empty}
+          onClick={() => update({ month: "", day: "", year: "" })}
+        >
+          <XIcon />
+        </Button>
+      </div>
+      {value.unparsed !== undefined && (
+        <p className="mt-1 text-sm text-muted-foreground">Currently stored as “{value.unparsed}”.</p>
+      )}
+    </fieldset>
+  );
+}
+
 interface PropsType {
   collections: CachedCollection[];
   initialCollection?: string;
@@ -252,8 +359,17 @@ function collectionGroups(allGroups: ContactType[], collectionUid: string) {
 
 function addMetadata(item: ContactType, uid: string, isGroup: boolean) {
   const comp = item.comp;
+  // ical.js reads and writes vCard 4 syntax only when VERSION:4.0 is the first property, as RFC 6350 requires, and
+  // vCard 3 syntax otherwise. Keep the version the existing values were parsed as so they're written back validly.
+  const isNew = comp.getAllProperties().length === 0;
+  const version = isNew || comp.getFirstPropertyValue("version") === "4.0" ? "4.0" : "3.0";
+  const props = comp.getAllProperties().filter((prop) => prop.name !== "version");
+  comp.removeAllProperties();
+  comp.addPropertyWithValue("version", version);
+  for (const prop of props) {
+    comp.addProperty(prop);
+  }
   comp.updatePropertyWithValue("prodid", "-//iCal.js EteSync Web");
-  comp.updatePropertyWithValue("version", "4.0");
   comp.updatePropertyWithValue("uid", uid);
   comp.updatePropertyWithValue("rev", ICAL.Time.now());
   if (isGroup) {
@@ -279,6 +395,8 @@ export default function ContactEdit(props: PropsType) {
   const [org, setOrg] = React.useState(() => (item ? propToString(item.comp, "org") : ""));
   const [title, setTitle] = React.useState(() => (item ? propToString(item.comp, "title") : ""));
   const [note, setNote] = React.useState(() => (item ? propToString(item.comp, "note") : ""));
+  const [birthday, setBirthday] = React.useState(() => initialDate(item, ["bday"]));
+  const [anniversary, setAnniversary] = React.useState(() => initialDate(item, anniversaryProps));
   const [collectionUid, setCollectionUid] = React.useState(
     () => props.initialCollection ?? collections[0]?.collection.uid ?? ""
   );
@@ -311,6 +429,17 @@ export default function ContactEdit(props: PropsType) {
     e.preventDefault();
     if (saving) {
       return;
+    }
+
+    const dates: [string, DateState, string[]][] = [
+      ["Birthday", birthday, ["bday"]],
+      ["Anniversary", anniversary, anniversaryProps],
+    ];
+    for (const [label, state] of dates) {
+      if (state.changed && dateFromState(state) === undefined) {
+        setError(`${label} is not a valid date. Choose a month and day, and optionally a four-digit year.`);
+        return;
+      }
     }
 
     const contact = item ? item.clone() : new ContactType(new ICAL.Component(["vcard", [], []]));
@@ -394,6 +523,12 @@ export default function ContactEdit(props: PropsType) {
     setProperty("org", org);
     setProperty("title", title);
     setProperty("note", note);
+
+    for (const [, state, propNames] of dates) {
+      if (state.changed) {
+        setContactDate(comp, propNames, dateFromState(state) ?? undefined);
+      }
+    }
 
     setSaving(true);
     setError(undefined);
@@ -508,6 +643,13 @@ export default function ContactEdit(props: PropsType) {
             </FormSection>
           );
         })}
+
+        <FormSection title="Dates">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <DateField id="contact-birthday" label="Birthday" value={birthday} onChange={setBirthday} />
+            <DateField id="contact-anniversary" label="Anniversary" value={anniversary} onChange={setAnniversary} />
+          </div>
+        </FormSection>
 
         <FormSection title="Work">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
