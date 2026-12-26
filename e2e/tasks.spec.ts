@@ -373,9 +373,7 @@ test("completing a recurring task via edit creates the next occurrence", async (
   await expect(taskCheckbox(page, "Weekly review")).not.toBeChecked();
 });
 
-// BUG: the list checkbox shows a "rescheduled" message but never saves the next occurrence
-// (regressed in the etebase migration; TaskEdit still saves it).
-test.fixme("completing a recurring task from the list creates the next occurrence", async ({ page, account }) => {
+test("completing a recurring task from the list creates the next occurrence", async ({ page, account }) => {
   await seedAndOpen(page, account, [["r1", recurringTodo]]);
 
   await taskCheckbox(page, "Weekly review").click();
