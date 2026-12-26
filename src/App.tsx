@@ -4,12 +4,7 @@
 import * as React from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { BrowserRouter } from "react-router-dom";
-import { MuiThemeProvider as ThemeProvider, createMuiTheme } from "@material-ui/core/styles"; // v1.x
-import amber from "@material-ui/core/colors/amber";
-import lightBlue from "@material-ui/core/colors/lightBlue";
 import { CircleAlertIcon, MenuIcon, RefreshCwIcon } from "lucide-react";
-
-import "react-virtualized/styles.css"; // only needs to be imported once
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -168,101 +163,86 @@ export default function App() {
     document.documentElement.classList.toggle("dark", darkMode);
   }, [darkMode]);
 
-  const muiTheme = createMuiTheme({
-    palette: {
-      type: darkMode ? "dark" : undefined,
-      primary: amber,
-      secondary: {
-        light: lightBlue.A200,
-        main: lightBlue.A400,
-        dark: lightBlue.A700,
-        contrastText: "#fff",
-      },
-    },
-  });
-
   return (
-    <ThemeProvider theme={muiTheme}>
-      <BrowserRouter>
-        <div className="flex min-h-full flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 bg-header px-2 text-header-foreground shadow-sm">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="hover:bg-black/10 hover:text-inherit dark:hover:bg-white/10"
-              onClick={toggleDrawer}
-              aria-label="Open menu"
-              title="Open menu"
-            >
-              <MenuIcon className="size-5" />
-            </Button>
-            <div className="min-w-0 flex-1 truncate text-lg font-medium" id="appbar-title" />
-            <div
-              className="flex items-center [&_button:hover]:bg-black/10 dark:[&_button:hover]:bg-white/10"
-              id="appbar-buttons"
-            >
-              {errors.size > 0 && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="relative hover:text-inherit"
-                  onClick={() => setErrorsDialog(true)}
-                  title="Errors"
-                  aria-label="Errors"
-                >
-                  <CircleAlertIcon className="size-5" />
-                  <span className="absolute top-0.5 right-0.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-4 text-white">
-                    {errors.size}
-                  </span>
-                </Button>
-              )}
+    <BrowserRouter>
+      <div className="flex min-h-full flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 bg-header px-2 text-header-foreground shadow-sm">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="hover:bg-black/10 hover:text-inherit dark:hover:bg-white/10"
+            onClick={toggleDrawer}
+            aria-label="Open menu"
+            title="Open menu"
+          >
+            <MenuIcon className="size-5" />
+          </Button>
+          <div className="min-w-0 flex-1 truncate text-lg font-medium" id="appbar-title" />
+          <div
+            className="flex items-center [&_button:hover]:bg-black/10 dark:[&_button:hover]:bg-white/10"
+            id="appbar-buttons"
+          >
+            {errors.size > 0 && (
               <Button
                 variant="ghost"
                 size="icon"
-                className="hover:text-inherit"
-                disabled={!credentials || fetching}
-                onClick={refresh}
-                title="Refresh"
-                aria-label="Refresh"
+                className="relative hover:text-inherit"
+                onClick={() => setErrorsDialog(true)}
+                title="Errors"
+                aria-label="Errors"
               >
-                <RefreshCwIcon className={cn("size-5", fetching && "animate-spin")} />
+                <CircleAlertIcon className="size-5" />
+                <span className="absolute top-0.5 right-0.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-4 text-white">
+                  {errors.size}
+                </span>
               </Button>
-            </div>
-          </header>
-          <ConfirmationDialog
-            title="Sync Errors"
-            open={errorsDialog}
-            labelOk="OK"
-            onCancel={() => setErrorsDialog(false)}
-            onOk={() => setErrorsDialog(false)}
-          >
-            <p className="mb-2 font-medium">Please contact developers if any of the errors below persist.</p>
-            <List className="max-h-80 overflow-y-auto">
-              {errors.map((error, index) => (
-                <ListItem
-                  key={index}
-                  onClick={() => (window as any).navigator.clipboard.writeText(`${error.message}\n\n${error.stack}`)}
-                >
-                  {error.message}
-                </ListItem>
-              ))}
-            </List>
-          </ConfirmationDialog>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="hover:text-inherit"
+              disabled={!credentials || fetching}
+              onClick={refresh}
+              title="Refresh"
+              aria-label="Refresh"
+            >
+              <RefreshCwIcon className={cn("size-5", fetching && "animate-spin")} />
+            </Button>
+          </div>
+        </header>
+        <ConfirmationDialog
+          title="Sync Errors"
+          open={errorsDialog}
+          labelOk="OK"
+          onCancel={() => setErrorsDialog(false)}
+          onOk={() => setErrorsDialog(false)}
+        >
+          <p className="mb-2 font-medium">Please contact developers if any of the errors below persist.</p>
+          <List className="max-h-80 overflow-y-auto">
+            {errors.map((error, index) => (
+              <ListItem
+                key={index}
+                onClick={() => (window as any).navigator.clipboard.writeText(`${error.message}\n\n${error.stack}`)}
+              >
+                {error.message}
+              </ListItem>
+            ))}
+          </List>
+        </ConfirmationDialog>
 
-          <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-            <SheetContent side="left" className="w-72 gap-0 p-0 sm:max-w-72" aria-describedby={undefined}>
-              <SheetTitle className="sr-only">Menu</SheetTitle>
-              <SideMenu onCloseDrawerRequest={closeDrawer} />
-            </SheetContent>
-          </Sheet>
+        <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+          <SheetContent side="left" className="w-72 gap-0 p-0 sm:max-w-72" aria-describedby={undefined}>
+            <SheetTitle className="sr-only">Menu</SheetTitle>
+            <SideMenu onCloseDrawerRequest={closeDrawer} />
+          </SheetContent>
+        </Sheet>
 
-          <main className="flex flex-1 flex-col">
-            <ErrorBoundary>
-              <MainRouter />
-            </ErrorBoundary>
-          </main>
-        </div>
-      </BrowserRouter>
-    </ThemeProvider>
+        <main className="flex flex-1 flex-col">
+          <ErrorBoundary>
+            <MainRouter />
+          </ErrorBoundary>
+        </main>
+      </div>
+    </BrowserRouter>
   );
 }
