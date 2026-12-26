@@ -145,7 +145,7 @@ export default function App() {
   const [darkModeBrowserPreference, setDarkModeBrowserPreference] = React.useState(
     Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches)
   );
-  const handleBrowserDarkModePreferenceChange = React.useCallback((e) => {
+  const handleBrowserDarkModePreferenceChange = React.useCallback((e: MediaQueryListEvent) => {
     setDarkModeBrowserPreference(e.matches);
   }, []);
   React.useEffect(() => {

@@ -61,7 +61,7 @@ function GlobalMessages() {
   );
 }
 
-function PrivateRoute(props: Omit<RouteProps, "render">) {
+function PrivateRoute(props: Omit<RouteProps, "render" | "children"> & { children?: React.ReactNode }) {
   const credentials = useCredentials();
   const { children, ...rest } = props;
 
