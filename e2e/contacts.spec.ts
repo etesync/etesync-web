@@ -990,7 +990,7 @@ test.describe("contact photos", () => {
     await addItem(account, CONTACTS, "none", rawCard("none", "Nora None", "4.0"));
     await openAddressBook(page, account);
 
-    const row = (name: string) => contactList(page).getByRole("button", { name });
+    const row = (name: string) => contactList(page).getByRole("listitem").filter({ hasText: name });
     await expect(row("Tara Three").locator("img")).toHaveAttribute("src", `data:image/jpeg;base64,${jpeg}`);
     await expect(row("Fiona Four").locator("img")).toHaveAttribute("src", `data:image/jpeg;base64,${jpeg}`);
     await expect(row("Pat Url").locator("img")).toHaveAttribute("src", "https://photos.example/pat.png");
@@ -1028,7 +1028,7 @@ test.describe("contact photos", () => {
 
     await expect(page.getByRole("heading", { name: "Phoebe", exact: true })).toBeVisible();
     await expect(panel(page).locator("img").first()).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
-    await expect(contactList(page).getByRole("button", { name: "Phoebe" }).locator("img")).toBeVisible();
+    await expect(contactList(page).getByRole("listitem").filter({ hasText: "Phoebe" }).locator("img")).toBeVisible();
 
     const saved = await serverCard(account, (c) => /^FN:Phoebe\r?$/m.test(c));
     const line = photoLine(saved)!;
@@ -1308,5 +1308,133 @@ test.describe("search", () => {
     await search.press("Escape");
     await expect(rows).toHaveCount(4);
     await expect(list.locator("mark")).toHaveCount(0);
+  });
+});
+
+function checkbox(page: Page, name: string) {
+  return contactList(page).getByRole("checkbox", { name: `Select ${name}` });
+}
+
+async function seedFive(account: TestAccount) {
+  for (const [uid, fn] of [
+    ["alice", "Alice Smith"],
+    ["bob", "Bob Jones"],
+    ["carol", "Carol White"],
+    ["dave", "Dave Brown"],
+    ["erin", "Erin Green"],
+  ]) {
+    await addItem(account, CONTACTS, uid, vcard({ uid, fn }));
+  }
+}
+
+test.describe("multi-select", () => {
+  test("shows checkboxes on hover, selects ranges with shift-click and deletes after confirmation", async ({
+    page,
+    account,
+  }) => {
+    await seedFive(account);
+    await openAddressBook(page, account);
+    const list = contactList(page);
+
+    await expect(checkbox(page, "Bob Jones")).toBeHidden();
+    await list.getByRole("button", { name: "Bob Jones" }).hover();
+    await expect(checkbox(page, "Bob Jones")).toBeVisible();
+    await checkbox(page, "Bob Jones").click();
+    await expect(checkbox(page, "Bob Jones")).toBeChecked();
+    await expect(checkbox(page, "Erin Green")).toBeVisible();
+    const bar = page.getByRole("toolbar", { name: "Selected contacts" });
+    await expect(bar).toContainText("1 selected");
+
+    await checkbox(page, "Dave Brown").click({ modifiers: ["Shift"] });
+    for (const name of ["Bob Jones", "Carol White", "Dave Brown"]) {
+      await expect(checkbox(page, name)).toBeChecked();
+    }
+    await expect(checkbox(page, "Alice Smith")).not.toBeChecked();
+    await expect(bar).toContainText("3 selected");
+
+    await checkbox(page, "Carol White").focus();
+    await page.keyboard.press("Space");
+    await expect(checkbox(page, "Carol White")).not.toBeChecked();
+    await expect(bar).toContainText("2 selected");
+
+    await bar.getByRole("button", { name: "Delete selected" }).click();
+    const dialog = page.getByRole("dialog", { name: "Delete 2 contacts?" });
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await serverCards(account)).toHaveLength(5);
+
+    await bar.getByRole("button", { name: "Delete selected" }).click();
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Deleted 2 contacts" })).toBeVisible();
+    await expect(bar).toBeHidden();
+    await expect(list.getByRole("button")).toHaveText([/Alice Smith/, /Carol White/, /Erin Green/]);
+    await expect
+      .poll(async () => (await serverCards(account)).map((c) => c.match(/^FN:(.*)$/m)![1].trim()).sort())
+      .toEqual(["Alice Smith", "Carol White", "Erin Green"]);
+  });
+
+  test("selects all visible contacts and clears the selection", async ({ page, account }) => {
+    await seedFive(account);
+    await openAddressBook(page, account);
+    await page.getByRole("textbox", { name: "Search" }).fill("r");
+    await contactList(page).getByRole("button", { name: "Carol White" }).hover();
+    await checkbox(page, "Carol White").click();
+    const bar = page.getByRole("toolbar", { name: "Selected contacts" });
+    await bar.getByRole("button", { name: "Select all" }).click();
+    await expect(bar).toContainText("3 selected");
+    for (const name of ["Carol White", "Dave Brown", "Erin Green"]) {
+      await expect(checkbox(page, name)).toBeChecked();
+    }
+    await bar.getByRole("button", { name: "Clear selection" }).click();
+    await expect(bar).toBeHidden();
+    await expect(page.getByRole("textbox", { name: "Search" })).toHaveValue("r");
+    await expect(checkbox(page, "Carol White")).toBeHidden();
+  });
+
+  test("adds the selection to a group, skipping contacts from other address books", async ({ page, account }) => {
+    await seedFive(account);
+    await addItem(account, CONTACTS, "friends", groupCard({ uid: "friends", fn: "Friends", members: ["alice"] }));
+    await createCollection(account, COL_TYPES.contacts, "Work Contacts");
+    await addItem(account, "Work Contacts", "wendy", vcard({ uid: "wendy", fn: "Wendy Work" }));
+    await openAddressBook(page, account);
+
+    await contactList(page).getByRole("button", { name: "Alice Smith" }).hover();
+    await checkbox(page, "Alice Smith").click();
+    await checkbox(page, "Carol White").click({ modifiers: ["Shift"] });
+    await checkbox(page, "Wendy Work").click();
+    const bar = page.getByRole("toolbar", { name: "Selected contacts" });
+    await expect(bar).toContainText("4 selected");
+
+    await bar.getByRole("button", { name: "Add to group" }).click();
+    await page.getByRole("menuitem", { name: "Friends (My Contacts)" }).click();
+    const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Added 2 contacts to Friends" });
+    await expect(toast).toBeVisible();
+    await expect(toast).toContainText("1 contact already in it");
+    await expect(toast).toContainText("1 contact in other address books can't join it");
+    await expect(bar).toBeHidden();
+
+    const group = await serverCard(account, (c) => c.includes("FN:Friends") && c.includes("urn:uuid:carol"));
+    for (const uid of ["alice", "bob", "carol"]) {
+      expect(group.match(new RegExp(`MEMBER:urn:uuid:${uid}\\r?$`, "gm"))).toHaveLength(1);
+    }
+    expect(group).not.toContain("wendy");
+    await groupList(page).getByText("Friends", { exact: true }).click();
+    await expect(contactList(page).getByRole("button")).toHaveText([/Alice Smith/, /Bob Jones/, /Carol White/]);
+  });
+});
+
+test.describe("multi-select on touch screens", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("starts selecting by tapping an avatar", async ({ page, account }) => {
+    await seedFive(account);
+    await openAddressBook(page, account);
+    const row = contactList(page).getByRole("listitem").filter({ hasText: "Bob Jones" });
+    await row.getByText("BJ", { exact: true }).tap();
+    await expect(checkbox(page, "Bob Jones")).toBeChecked();
+    await expect(page.getByRole("toolbar", { name: "Selected contacts" })).toContainText("1 selected");
+    await expect(page.getByRole("heading", { name: "Bob Jones" })).toBeHidden();
+    await checkbox(page, "Dave Brown").tap();
+    await expect(page.getByRole("toolbar", { name: "Selected contacts" })).toContainText("2 selected");
   });
 });

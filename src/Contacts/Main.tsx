@@ -18,7 +18,10 @@ import {
 
 import { ContactType } from "../pim-types";
 import { useCredentials } from "../credentials";
-import { useItems, useCollections } from "../etebase-helpers";
+import { useItems, useCollections, getCollectionManager } from "../etebase-helpers";
+import { asyncDispatch } from "../store";
+import { itemBatch } from "../store/actions";
+import { toast } from "sonner";
 import { routeResolver } from "../App";
 import SearchableAddressBook from "./SearchableAddressBook";
 import Sidebar from "./Sidebar";
@@ -47,6 +50,10 @@ const colType = "etebase.vcard";
 
 const decryptCollections = getDecryptCollectionsFunction(colType);
 const decryptItems = getDecryptItemsFunction(colType, ContactType.parse);
+
+function plural(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
 
 type Entries = Map<string, Map<string, ContactType>>;
 
@@ -96,6 +103,8 @@ export default function ContactsMain() {
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filterByGroup, setFilterByGroup] = React.useState<string>();
   const [deleting, setDeleting] = React.useState<ContactType>();
+  const [checked, setChecked] = React.useState<Set<string>>(() => new Set());
+  const [deletingChecked, setDeletingChecked] = React.useState(false);
   const history = useHistory();
   const etebase = useCredentials()!;
   const collections = useCollections(etebase, colType);
@@ -137,6 +146,21 @@ export default function ContactsMain() {
   }, [entries]);
 
   const allGroups = React.useMemo(() => flatEntries.filter((x) => x.group), [flatEntries]);
+
+  React.useEffect(() => {
+    if (!entries || checked.size === 0) {
+      return;
+    }
+    const existing = new Set(
+      Array.from(checked).filter((id) => {
+        const [colUid, itemUid] = id.split("|");
+        return entries.get(colUid)?.has(itemUid);
+      })
+    );
+    if (existing.size !== checked.size) {
+      setChecked(existing);
+    }
+  }, [entries]);
 
   if (!entries || !cachedCollections) {
     return <LoadingIndicator className="mx-auto mt-10" />;
@@ -189,6 +213,95 @@ export default function ContactsMain() {
 
     history.replace(listRoute);
   }
+
+  function isReadOnly(colUid: string) {
+    return collections!.find((x) => x.uid === colUid)?.accessLevel === Etebase.CollectionAccessLevel.ReadOnly;
+  }
+
+  function checkedContacts() {
+    return Array.from(checked)
+      .map((id) => {
+        const [colUid, itemUid] = id.split("|");
+        return entries!.get(colUid)?.get(itemUid);
+      })
+      .filter((x): x is ContactType => !!x);
+  }
+
+  async function deleteChecked() {
+    const contacts = checkedContacts();
+    const writable = contacts.filter((x) => !isReadOnly(x.collectionUid!));
+    const byCollection = new Map<string, ContactType[]>();
+    for (const contact of writable) {
+      byCollection.set(contact.collectionUid!, [...(byCollection.get(contact.collectionUid!) ?? []), contact]);
+    }
+    let deleted = 0;
+    try {
+      for (const [colUid, list] of byCollection) {
+        const collection = collections!.find((x) => x.uid === colUid)!;
+        const itemMgr = getCollectionManager(etebase).getItemManager(collection);
+        const eteItems = list.map((contact) => {
+          const eteItem = items!.get(colUid)!.get(contact.itemUid!)!;
+          const meta = eteItem.getMeta();
+          meta.mtime = Date.now();
+          eteItem.setMeta(meta);
+          eteItem.delete(true);
+          return eteItem;
+        });
+        await asyncDispatch(itemBatch(collection, itemMgr, eteItems));
+        deleted += list.length;
+      }
+    } catch (e) {
+      toast.error(`Could not delete the contacts: ${e instanceof Error ? e.message : e}`);
+    }
+    setChecked(new Set());
+    const skipped = contacts.length - writable.length;
+    if (deleted > 0) {
+      toast.success(`Deleted ${plural(deleted, "contact")}`);
+    }
+    if (skipped > 0) {
+      toast.warning(`${plural(skipped, "contact")} in read-only address books weren't deleted`);
+    }
+    const open = history.location.pathname.split("/")[3];
+    if (open && writable.some((x) => getItemNavigationUid(x) === decodeURIComponent(open))) {
+      history.replace(listRoute);
+    }
+  }
+
+  async function addCheckedToGroup(group: ContactType) {
+    const contacts = checkedContacts();
+    const inCollection = contacts.filter((x) => x.collectionUid === group.collectionUid);
+    const added = inCollection.filter((x) => !group.members.includes(x.uid));
+    if (added.length > 0) {
+      const updated = group.clone();
+      for (const contact of added) {
+        updated.comp.addPropertyWithValue("member", `urn:uuid:${contact.uid}`);
+      }
+      try {
+        await onItemSave(updated, group.collectionUid!, group);
+      } catch (e) {
+        toast.error(`Could not update group "${group.fn}": ${e instanceof Error ? e.message : e}`);
+        return;
+      }
+    }
+    const messages = [`Added ${plural(added.length, "contact")} to ${group.fn}.`];
+    const already = inCollection.length - added.length;
+    if (already > 0) {
+      messages.push(`${plural(already, "contact")} already in it.`);
+    }
+    const other = contacts.length - inCollection.length;
+    if (other > 0) {
+      messages.push(`${plural(other, "contact")} in other address books can't join it.`);
+    }
+    (other > 0 ? toast.warning : toast.success)(messages.join(" "));
+    setChecked(new Set());
+  }
+
+  const groupOptions = allGroups
+    .map((group) => ({
+      group,
+      label: cachedCollections.length > 1 ? `${group.fn} (${collectionName(group.collectionUid!)})` : group.fn,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 
   function itemRoute(item: ContactType, edit = false) {
     const name = edit ? `pim.contacts._id.edit.${item.group ? "group" : "contact"}` : "pim.contacts._id";
@@ -373,6 +486,11 @@ export default function ContactsMain() {
                     onItemClick={showItem}
                     onNewContactClick={newContact}
                     onNewGroupClick={newGroup}
+                    checked={checked}
+                    setChecked={setChecked}
+                    groupOptions={groupOptions}
+                    onAddCheckedToGroup={addCheckedToGroup}
+                    onDeleteChecked={() => setDeletingChecked(true)}
                   />
                 </div>
                 {panel ?? (
@@ -413,6 +531,20 @@ export default function ContactsMain() {
         onCancel={() => setDeleting(undefined)}
       >
         Are you sure you would like to delete this {deleting?.group ? "group" : "contact"}?
+      </ConfirmationDialog>
+
+      <ConfirmationDialog
+        title={`Delete ${plural(checked.size, "contact")}?`}
+        labelOk="Delete"
+        destructive
+        open={deletingChecked}
+        onOk={async () => {
+          setDeletingChecked(false);
+          await deleteChecked();
+        }}
+        onCancel={() => setDeletingChecked(false)}
+      >
+        The selected contacts will be deleted from your address books. This can't be undone.
       </ConfirmationDialog>
     </>
   );

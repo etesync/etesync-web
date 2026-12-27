@@ -12,6 +12,8 @@ import Sidebar from "./Sidebar";
 import Toolbar from "./Toolbar";
 import AddressBook from "./AddressBook";
 import { matchContact, parseQuery } from "./search";
+import SelectionBar, { type GroupOption } from "./SelectionBar";
+import { getItemNavigationUid } from "../Pim/helpers";
 
 interface PropsType {
   entries: ContactType[];
@@ -23,6 +25,11 @@ interface PropsType {
   onItemClick: (contact: ContactType) => void;
   onNewContactClick: () => void;
   onNewGroupClick: () => void;
+  checked: Set<string>;
+  setChecked: (checked: Set<string>) => void;
+  groupOptions: GroupOption[];
+  onAddCheckedToGroup: (group: ContactType) => void;
+  onDeleteChecked: () => void;
 }
 
 function EmptyState(props: { icon: React.ReactNode; title: string; description?: string }) {
@@ -39,6 +46,7 @@ function EmptyState(props: { icon: React.ReactNode; title: string; description?:
 
 export default function SearchableAddressBook(props: PropsType) {
   const { entries, selected, searchQuery, setSearchQuery, filterByGroup, setFilterByGroup, onItemClick } = props;
+  const { checked, setChecked } = props;
 
   const groups = React.useMemo(() => entries.filter((x) => x.group), [entries]);
   const contacts = React.useMemo(() => entries.filter((x) => !x.group), [entries]);
@@ -80,7 +88,20 @@ export default function SearchableAddressBook(props: PropsType) {
   return (
     <>
       <div className="flex items-center gap-2 border-b p-3">
-        <Toolbar searchTerm={searchQuery} setSearchTerm={setSearchQuery} />
+        {checked.size > 0 ? (
+          <SelectionBar
+            count={checked.size}
+            groups={props.groupOptions}
+            onClear={() => setChecked(new Set())}
+            onSelectAll={() =>
+              setChecked(new Set([...checked, ...contacts.filter(filterFunc).map(getItemNavigationUid)]))
+            }
+            onAddToGroup={props.onAddCheckedToGroup}
+            onDelete={props.onDeleteChecked}
+          />
+        ) : (
+          <Toolbar searchTerm={searchQuery} setSearchTerm={setSearchQuery} />
+        )}
         <Button
           size="icon"
           className="hidden shrink-0 md:inline-flex"
@@ -107,6 +128,18 @@ export default function SearchableAddressBook(props: PropsType) {
           entries={contacts}
           filter={filterFunc}
           query={query}
+          checked={checked}
+          onCheckedChange={(ids, value) => {
+            const next = new Set(checked);
+            for (const id of ids) {
+              if (value) {
+                next.add(id);
+              } else {
+                next.delete(id);
+              }
+            }
+            setChecked(next);
+          }}
           selected={selected}
           onItemClick={onItemClick}
           emptyState={emptyState}

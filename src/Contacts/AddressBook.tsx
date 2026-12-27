@@ -6,6 +6,8 @@ import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/rea
 
 import { cn } from "@/lib/utils";
 
+import { Checkbox } from "@/components/ui/checkbox";
+
 import { Avatar } from "../widgets/Avatar";
 import { getItemNavigationUid } from "../Pim/helpers";
 import { photoUrl } from "./photo";
@@ -59,10 +61,14 @@ interface PropsType {
   selected?: string;
   query?: Query;
   emptyState?: React.ReactNode;
+  checked?: Set<string>;
+  onCheckedChange?: (navigationUids: string[], checked: boolean) => void;
 }
 
 export default function AddressBook(props: PropsType) {
-  const { entries, filter, onItemClick, emptyState, selected, query } = props;
+  const { entries, filter, onItemClick, emptyState, selected, query, checked, onCheckedChange } = props;
+  const checkAnchor = React.useRef<string>(undefined);
+  const selecting = !!checked && checked.size > 0;
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const activeHeader = React.useRef(0);
 
@@ -141,6 +147,21 @@ export default function AddressBook(props: PropsType) {
     }
   }, [selected]);
 
+  function toggleChecked(entry: ContactType, range: boolean) {
+    const id = getItemNavigationUid(entry);
+    if (range && checkAnchor.current && checkAnchor.current !== id) {
+      const order = rows.flatMap((row) => (row.type === "contact" ? [getItemNavigationUid(row.entry)] : []));
+      const from = order.indexOf(checkAnchor.current);
+      const to = order.indexOf(id);
+      if (from >= 0 && to >= 0) {
+        onCheckedChange?.(order.slice(Math.min(from, to), Math.max(from, to) + 1), true);
+        return;
+      }
+    }
+    checkAnchor.current = id;
+    onCheckedChange?.([id], !checked?.has(id));
+  }
+
   const letters = React.useMemo(() => {
     const extra = Array.from(headers.keys()).filter((x) => x !== OTHER && !LATIN.includes(x));
     return [...LATIN, ...extra, OTHER];
@@ -172,20 +193,29 @@ export default function AddressBook(props: PropsType) {
             }
 
             const entry = row.entry;
-            const isSelected = selected === getItemNavigationUid(entry);
+            const navigationUid = getItemNavigationUid(entry);
+            const isSelected = selected === navigationUid;
+            const isChecked = !!checked?.has(navigationUid);
             const match = query && matchContact(entry, query);
             return (
-              <li key={item.key} className="left-0 w-full" style={position}>
+              <li key={item.key} className="group/row left-0 w-full" style={position}>
                 <button
                   type="button"
                   aria-current={isSelected ? "true" : undefined}
                   className={cn(
-                    "flex h-full w-full items-center gap-3 px-4 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset",
-                    isSelected && "bg-primary/15 hover:bg-primary/20"
+                    "flex h-full w-full items-center gap-3 py-0 pr-4 pl-17 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset",
+                    isSelected && "bg-primary/15 hover:bg-primary/20",
+                    isChecked && "bg-primary/10"
                   )}
-                  onClick={() => onItemClick(entry)}
+                  onClick={(e) => {
+                    if (selecting && e.shiftKey) {
+                      e.preventDefault();
+                      toggleChecked(entry, true);
+                    } else {
+                      onItemClick(entry);
+                    }
+                  }}
                 >
-                  <Avatar name={entry.fn} seed={entry.uid} src={photoUrl(entry)} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate">{match?.field === "name" ? <Highlight match={match} /> : entry.fn}</span>
                     {match && match.field !== "name" && (
@@ -195,6 +225,33 @@ export default function AddressBook(props: PropsType) {
                     )}
                   </span>
                 </button>
+                <span className="absolute top-1/2 left-4 flex size-10 -translate-y-1/2 items-center justify-center">
+                  {/* biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: a tap shortcut for touch screens, which can't hover to reveal the checkbox; the checkbox is the accessible control */}
+                  <span
+                    className={cn(
+                      "pointer-events-none flex",
+                      onCheckedChange && "[@media(hover:none)]:pointer-events-auto",
+                      onCheckedChange && (selecting ? "hidden" : "group-focus-within/row:hidden group-hover/row:hidden")
+                    )}
+                    onClick={() => toggleChecked(entry, false)}
+                  >
+                    <Avatar name={entry.fn} seed={entry.uid} src={photoUrl(entry)} />
+                  </span>
+                  {onCheckedChange && (
+                    <Checkbox
+                      aria-label={`Select ${entry.fn}`}
+                      checked={isChecked}
+                      className={cn(
+                        "size-5 bg-background",
+                        !selecting && "hidden group-focus-within/row:flex group-hover/row:flex"
+                      )}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        toggleChecked(entry, e.shiftKey);
+                      }}
+                    />
+                  )}
+                </span>
               </li>
             );
           })}
