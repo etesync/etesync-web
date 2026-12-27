@@ -231,6 +231,7 @@ export default React.memo(function TaskListItem(props: PropsType) {
   const priority = priorityClasses[mapPriority(task.priority)];
   const tags = task.tags.filter((tag) => tag);
   const due = task.dueDate;
+  const description = task.description?.replace(/\s+/g, " ").trim();
 
   function finishRename(newTitle?: string) {
     setRenaming(false);
@@ -315,6 +316,11 @@ export default React.memo(function TaskListItem(props: PropsType) {
             </span>
           ) : (
             <span className={cn("break-words", task.finished && "text-muted-foreground line-through")}>{title}</span>
+          )}
+          {description && (
+            <span className="truncate text-sm text-muted-foreground" title={task.description}>
+              {description}
+            </span>
           )}
           {(due || task.rrule || tags.length > 0 || progress) && (
             <span className="flex flex-wrap items-center gap-1.5">

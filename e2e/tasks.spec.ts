@@ -1333,3 +1333,26 @@ test("clears the completed tasks of the current view after confirmation", async 
   await expect(taskInList(page, "Current report")).toBeVisible();
   await expect(taskInList(page, "Call mom")).toBeVisible();
 });
+
+test("previews the description on one line under the title", async ({ page, account }) => {
+  const long = "Bring the old passport, two photos and the form. ".repeat(6).trim();
+  await seedAndOpen(page, account, [
+    ["t1", rawTodo("t1", "Renew passport", [`DESCRIPTION:First line\\nsecond line`])],
+    ["t2", vtodo({ uid: "t2", summary: "Long notes", description: long })],
+    ["t3", vtodo({ uid: "t3", summary: "No notes" })],
+  ]);
+
+  const renew = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Open Renew passport" }) });
+  await expect(renew.getByText("First line second line", { exact: true })).toBeVisible();
+
+  const preview = page.getByText(long, { exact: true });
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveCSS("text-overflow", "ellipsis");
+  await expect(preview).toHaveCSS("white-space", "nowrap");
+  const lineHeight = Number.parseFloat(await preview.evaluate((el) => getComputedStyle(el).lineHeight));
+  expect((await preview.boundingBox())!.height).toBeLessThanOrEqual(lineHeight + 1);
+
+  const box = (await preview.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(titleField(page)).toHaveValue("Long notes");
+});
