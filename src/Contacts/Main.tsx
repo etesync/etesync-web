@@ -43,6 +43,7 @@ import GroupEdit from "./GroupEdit";
 import ContactPanel, { EmptyPanel } from "./Panel";
 import { downloadVcf } from "./export";
 import MoveDialog from "./MoveDialog";
+import { upcomingDates } from "./birthdays";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
 import { cn } from "@/lib/utils";
 
@@ -131,6 +132,7 @@ export default function ContactsMain() {
   const [checked, setChecked] = React.useState<Set<string>>(() => new Set());
   const [deletingChecked, setDeletingChecked] = React.useState(false);
   const [moving, setMoving] = React.useState<ContactType>();
+  const [showBirthdays, setShowBirthdays] = React.useState(false);
   const history = useHistory();
   const etebase = useCredentials()!;
   const collections = useCollections(etebase, colType);
@@ -172,6 +174,8 @@ export default function ContactsMain() {
   }, [entries]);
 
   const allGroups = React.useMemo(() => flatEntries.filter((x) => x.group), [flatEntries]);
+  const today = new Date().toDateString();
+  const upcoming = React.useMemo(() => upcomingDates(flatEntries, new Date()), [flatEntries, today]);
 
   React.useEffect(() => {
     if (!entries || checked.size === 0) {
@@ -547,6 +551,9 @@ export default function ContactsMain() {
                     setFilterByGroup={setFilterByGroup}
                     newGroup={newGroup}
                     editGroup={showItem}
+                    showBirthdays={showBirthdays}
+                    setShowBirthdays={setShowBirthdays}
+                    birthdayCount={upcoming.length}
                   />
                 </aside>
                 <div
@@ -569,6 +576,9 @@ export default function ContactsMain() {
                     setChecked={setChecked}
                     groupOptions={groupOptions}
                     onAddCheckedToGroup={addCheckedToGroup}
+                    showBirthdays={showBirthdays}
+                    setShowBirthdays={setShowBirthdays}
+                    upcoming={upcoming}
                     onDeleteChecked={() => setDeletingChecked(true)}
                     onExportChecked={() => {
                       const contacts = checkedContacts();

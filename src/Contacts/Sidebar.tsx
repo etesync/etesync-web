@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { PencilIcon, PlusIcon, TagIcon, UsersIcon } from "lucide-react";
+import { CakeIcon, PencilIcon, PlusIcon, TagIcon, UsersIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -65,10 +65,18 @@ interface PropsType {
   editGroup: (group: ContactType) => void;
   /** A single scrolling row of chips, for narrow screens. */
   compact?: boolean;
+  showBirthdays: boolean;
+  setShowBirthdays: (show: boolean) => void;
+  birthdayCount: number;
 }
 
 export default React.memo(function Sidebar(props: PropsType) {
-  const { groups, contactCount, filterByGroup, setFilterByGroup, newGroup, editGroup, compact } = props;
+  const { groups, contactCount, filterByGroup, newGroup, editGroup, compact, showBirthdays, setShowBirthdays } = props;
+
+  function setFilterByGroup(group: string | undefined) {
+    setShowBirthdays(false);
+    props.setFilterByGroup(group);
+  }
 
   const sortedGroups = React.useMemo(() => [...groups].sort((a, b) => a.fn.localeCompare(b.fn)), [groups]);
 
@@ -85,8 +93,19 @@ export default React.memo(function Sidebar(props: PropsType) {
           label="All"
           icon={<UsersIcon />}
           count={contactCount}
-          selected={filterByGroup === undefined}
+          selected={filterByGroup === undefined && !showBirthdays}
           onSelect={() => setFilterByGroup(undefined)}
+          compact={compact}
+        />
+        <SidebarItem
+          label="Birthdays"
+          icon={<CakeIcon />}
+          count={props.birthdayCount}
+          selected={showBirthdays}
+          onSelect={() => {
+            props.setFilterByGroup(undefined);
+            setShowBirthdays(true);
+          }}
           compact={compact}
         />
         {sortedGroups.map((group) => (
@@ -95,7 +114,7 @@ export default React.memo(function Sidebar(props: PropsType) {
             label={group.fn}
             icon={<TagIcon />}
             count={group.members.length}
-            selected={group.uid === filterByGroup}
+            selected={group.uid === filterByGroup && !showBirthdays}
             onSelect={() => setFilterByGroup(group.uid)}
             onEdit={() => editGroup(group)}
             compact={compact}

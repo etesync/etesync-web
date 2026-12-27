@@ -1698,3 +1698,91 @@ test.describe("moving contacts", () => {
     await expect(page.getByRole("menuitem", { name: "Move to another address book" })).toBeDisabled();
   });
 });
+
+function berlinDate(offsetDays: number) {
+  const [y, m, d] = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  })
+    .format(new Date())
+    .split("-")
+    .map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d + offsetDays));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    year: date.getUTCFullYear(),
+    monthDay: `${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}`,
+    label: new Intl.DateTimeFormat("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(date),
+  };
+}
+
+test.describe("upcoming birthdays", () => {
+  test("lists birthdays and anniversaries in the next 30 days, soonest first", async ({ page, account }) => {
+    const today = berlinDate(0);
+    const tomorrow = berlinDate(1);
+    const soon = berlinDate(3);
+    const later = berlinDate(10);
+    await addItem(
+      account,
+      CONTACTS,
+      "tina",
+      rawCard("tina", "Tina Today", "4.0", `BDAY:${today.year - 30}${today.monthDay}`)
+    );
+    await addItem(
+      account,
+      CONTACTS,
+      "ivy",
+      rawCard("ivy", "Ivy Phone", "3.0", `BDAY;X-APPLE-OMIT-YEAR=1604:1604${tomorrow.monthDay}`)
+    );
+    await addItem(account, CONTACTS, "yuri", rawCard("yuri", "Yuri Yearless", "4.0", `BDAY:--${soon.monthDay}`));
+    await addItem(
+      account,
+      CONTACTS,
+      "anna",
+      rawCard("anna", "Anna Wed", "4.0", `ANNIVERSARY:${later.year - 5}${later.monthDay}`)
+    );
+    await addItem(account, CONTACTS, "far", rawCard("far", "Fred Far", "4.0", `BDAY:1990${berlinDate(40).monthDay}`));
+    await addItem(account, CONTACTS, "past", rawCard("past", "Pam Past", "4.0", `BDAY:1990${berlinDate(-2).monthDay}`));
+    await openAddressBook(page, account);
+
+    const entry = groupList(page).getByRole("button", { name: /^Birthdays/ });
+    await expect(entry).toContainText("4");
+    await entry.click();
+    await expect(entry).toHaveAttribute("aria-current", "true");
+    const list = page.getByRole("list", { name: "Upcoming birthdays" });
+    await expect(list.getByRole("button")).toHaveText([
+      new RegExp(`^TTTina Today.*Birthday · Turns 30.*Today${today.label}$`),
+      new RegExp(`^IPIvy Phone.*Birthday.*Tomorrow${tomorrow.label}$`),
+      new RegExp(`^YYYuri Yearless.*Birthday.*In 3 days${soon.label}$`),
+      new RegExp(`^AWAnna Wed.*Anniversary · 5 years.*In 10 days${later.label}$`),
+    ]);
+    await expect(list).not.toContainText("Fred Far");
+    await expect(list).not.toContainText("Pam Past");
+
+    await list.getByRole("button", { name: /Anna Wed/ }).click();
+    await expect(page.getByRole("heading", { name: "Anna Wed", exact: true })).toBeVisible();
+    await expect(list).toBeVisible();
+
+    await groupList(page).getByRole("button", { name: /^All/ }).click();
+    await expect(list).toBeHidden();
+    await expect(contactList(page).getByText("Fred Far")).toBeVisible();
+  });
+
+  test("shows an empty state when nothing is coming up", async ({ page, account }) => {
+    await addItem(account, CONTACTS, "alice", vcard({ uid: "alice", fn: "Alice Smith" }));
+    await openAddressBook(page, account);
+    await groupList(page)
+      .getByRole("button", { name: /^Birthdays/ })
+      .click();
+    await expect(page.getByText("Nothing coming up")).toBeVisible();
+    await page.getByRole("textbox", { name: "Search" }).fill("ali");
+    await expect(contactList(page).getByText("Alice Smith")).toBeVisible();
+  });
+});

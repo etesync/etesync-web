@@ -12,6 +12,8 @@ import Sidebar from "./Sidebar";
 import Toolbar from "./Toolbar";
 import AddressBook from "./AddressBook";
 import { matchContact, parseQuery } from "./search";
+import BirthdayList from "./BirthdayList";
+import type { UpcomingDate } from "./birthdays";
 import SelectionBar, { type GroupOption } from "./SelectionBar";
 import { getItemNavigationUid } from "../Pim/helpers";
 
@@ -32,6 +34,9 @@ interface PropsType {
   onDeleteChecked: () => void;
   onExportChecked: () => void;
   menu?: React.ReactNode;
+  showBirthdays: boolean;
+  setShowBirthdays: (show: boolean) => void;
+  upcoming: UpcomingDate[];
 }
 
 function EmptyState(props: { icon: React.ReactNode; title: string; description?: string }) {
@@ -103,7 +108,15 @@ export default function SearchableAddressBook(props: PropsType) {
             onExport={props.onExportChecked}
           />
         ) : (
-          <Toolbar searchTerm={searchQuery} setSearchTerm={setSearchQuery} />
+          <Toolbar
+            searchTerm={searchQuery}
+            setSearchTerm={(term) => {
+              setSearchQuery(term);
+              if (term) {
+                props.setShowBirthdays(false);
+              }
+            }}
+          />
         )}
         <Button
           size="icon"
@@ -125,29 +138,36 @@ export default function SearchableAddressBook(props: PropsType) {
           newGroup={props.onNewGroupClick}
           editGroup={onItemClick}
           compact
+          showBirthdays={props.showBirthdays}
+          setShowBirthdays={props.setShowBirthdays}
+          birthdayCount={props.upcoming.length}
         />
       </div>
       <div className="min-h-0 flex-1">
-        <AddressBook
-          entries={contacts}
-          filter={filterFunc}
-          query={query}
-          checked={checked}
-          onCheckedChange={(ids, value) => {
-            const next = new Set(checked);
-            for (const id of ids) {
-              if (value) {
-                next.add(id);
-              } else {
-                next.delete(id);
+        {props.showBirthdays ? (
+          <BirthdayList upcoming={props.upcoming} selected={selected} onItemClick={onItemClick} />
+        ) : (
+          <AddressBook
+            entries={contacts}
+            filter={filterFunc}
+            query={query}
+            checked={checked}
+            onCheckedChange={(ids, value) => {
+              const next = new Set(checked);
+              for (const id of ids) {
+                if (value) {
+                  next.add(id);
+                } else {
+                  next.delete(id);
+                }
               }
-            }
-            setChecked(next);
-          }}
-          selected={selected}
-          onItemClick={onItemClick}
-          emptyState={emptyState}
-        />
+              setChecked(next);
+            }}
+            selected={selected}
+            onItemClick={onItemClick}
+            emptyState={emptyState}
+          />
+        )}
       </div>
     </>
   );
