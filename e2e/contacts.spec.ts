@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { test, expect, loginAndWait } from "./fixtures";
+import type * as Etebase from "etebase";
+import { test, expect, login, loginAndWait } from "./fixtures";
 import {
   addItem,
   createCollection,
@@ -1105,5 +1106,94 @@ test.describe("contact photos", () => {
       expect(cardLines(saved)[1]).toBe(`VERSION:${version}`);
       expect(photoLine(saved)).toBe(expected);
     }
+  });
+});
+
+async function addItems(account: TestAccount, collectionName: string, cards: [string, string][]) {
+  const col = await findCollection(account, collectionName);
+  const itemMgr = account.etebase.getCollectionManager().getItemManager(col);
+  for (let i = 0; i < cards.length; i += 250) {
+    const items: Etebase.Item[] = [];
+    for (const [uid, content] of cards.slice(i, i + 250)) {
+      items.push(await itemMgr.create({ name: uid, mtime: Date.now() }, content));
+    }
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await itemMgr.batch(items);
+        break;
+      } catch (e) {
+        if (attempt >= 5) {
+          throw e;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
+      }
+    }
+  }
+}
+
+test.describe("A-Z list", () => {
+  test("files contacts under letter headers", async ({ page, account }) => {
+    for (const [uid, fn] of [
+      ["zed", "Zed Zulu"],
+      ["emile", "Émile Zola"],
+      ["pizza", "123 Pizza"],
+      ["bob", "bob Jones"],
+      ["alice", "Alice Smith"],
+      ["eve", "Eve Adams"],
+    ]) {
+      await addItem(account, CONTACTS, uid, vcard({ uid, fn }));
+    }
+    await openAddressBook(page, account);
+    const list = contactList(page);
+    await expect(list.getByRole("heading")).toHaveText(["A", "B", "E", "Z", "#"]);
+    await expect(list.getByRole("button")).toHaveText([
+      /Alice Smith/,
+      /bob Jones/,
+      /Émile Zola/,
+      /Eve Adams/,
+      /Zed Zulu/,
+      /123 Pizza/,
+    ]);
+    await expect(page.getByRole("button", { name: "Jump to C" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Jump to E" })).toBeEnabled();
+  });
+
+  test("jumps to a letter and keeps its header in view, even with thousands of contacts", async ({ page, account }) => {
+    test.setTimeout(240_000);
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const cards: [string, string][] = [];
+    for (let i = 0; i < 2000; i++) {
+      const uid = `bulk${i}`;
+      const fn = `${letters[i % 26]}${String(i).padStart(4, "0")} Person`;
+      cards.push([uid, vcard({ uid, fn, tel: `+1555${String(i).padStart(7, "0")}` })]);
+    }
+    await addItems(account, CONTACTS, cards);
+    await login(page, account);
+    await page.getByRole("tab", { name: "Address Book" }).click({ timeout: 120_000 });
+    const list = contactList(page);
+    await expect(list.getByText("A0000 Person", { exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(groupList(page).getByRole("button", { name: /^All/ })).toContainText("2000");
+    expect(await list.getByRole("listitem").count()).toBeLessThan(60);
+
+    await page.getByRole("button", { name: "Jump to M" }).click();
+    const mHeader = list.getByRole("heading", { name: "M", exact: true });
+    await expect(mHeader).toBeVisible();
+    await expect(list.getByText("M0012 Person", { exact: true })).toBeVisible();
+    await expect(list.getByText("A0000 Person", { exact: true })).toHaveCount(0);
+
+    const scroller = list.locator("..");
+    await scroller.evaluate((el) => el.scrollBy(0, 400));
+    await expect(list.getByText("M0012 Person", { exact: true })).not.toBeInViewport();
+    const listTop = (await scroller.boundingBox())!.y;
+    await expect.poll(async () => Math.abs((await mHeader.boundingBox())!.y - listTop)).toBeLessThan(2);
+    expect(await list.getByRole("listitem").count()).toBeLessThan(60);
+
+    await page.getByRole("button", { name: "Jump to Z" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(list.getByText("Z0025 Person", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Jump to other" })).toBeDisabled();
+
+    await list.getByText("Z0025 Person", { exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Z0025 Person", exact: true })).toBeVisible();
   });
 });
