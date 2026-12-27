@@ -195,3 +195,8 @@
 .etesync-calendar .rbc-agenda-view table.rbc-agenda-table {
   border: none;
 }
+
+.etesync-calendar .rbc-event.etesync-draft-event {
+  opacity: 0.75;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+}

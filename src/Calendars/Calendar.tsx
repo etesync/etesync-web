@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { Calendar as BigCalendar, momentLocalizer, type ToolbarProps, type View } from "react-big-calendar";
+import {
+  Calendar as BigCalendar,
+  momentLocalizer,
+  type SlotInfo,
+  type ToolbarProps,
+  type View,
+} from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import moment from "moment";
 import ICAL from "ical.js";
@@ -17,6 +23,7 @@ import { appendError } from "../store/actions";
 import { EventType } from "../pim-types";
 import MonthYearPicker from "./MonthYearPicker";
 import { AGENDA_LENGTH, textColorFor } from "./helpers";
+import type { AnchorRect } from "./Event";
 
 import "./Calendar.css";
 
@@ -73,6 +80,7 @@ const expandEntries = memoize(
 function eventPropGetter(event: EventType) {
   const backgroundColor = event.collectionColor;
   return {
+    className: event.itemUid ? undefined : "etesync-draft-event",
     style: backgroundColor ? { backgroundColor, color: textColorFor(backgroundColor) } : undefined,
   };
 }
@@ -176,12 +184,31 @@ interface PropsType {
   onNavigate: (date: Date) => void;
   onView: (view: View) => void;
   onItemClick: (event: EventType, e: React.SyntheticEvent) => void;
-  onSlotClick?: (start: Date, end: Date) => void;
+  onSlotClick?: (slot: { start: Date; end: Date; allDay: boolean; anchor: AnchorRect }) => void;
+  draft?: EventType;
+}
+
+function isMidnight(date: Date) {
+  return date.getHours() === 0 && date.getMinutes() === 0;
 }
 
 export default function Calendar(props: PropsType) {
-  const { onSlotClick } = props;
-  const entries = expandEntries(props.entries);
+  const { onSlotClick, draft } = props;
+  const expanded = expandEntries(props.entries);
+  const entries = React.useMemo(() => (draft ? [...expanded, draft] : expanded), [expanded, draft]);
+  const lastPointer = React.useRef<{ x: number; y: number }>(undefined);
+
+  function slotSelected(slotInfo: SlotInfo) {
+    const { start, end } = slotInfo;
+    const allDay = props.view === "month" || (isMidnight(start) && isMidnight(end) && end > start);
+    const pointer = lastPointer.current ?? { x: window.innerWidth / 2, y: window.innerHeight / 3 };
+    const bounds = slotInfo.bounds;
+    const anchor =
+      slotInfo.action === "select" && bounds
+        ? { x: bounds.left, y: bounds.top, width: bounds.right - bounds.left, height: bounds.bottom - bounds.top }
+        : { x: pointer.x, y: pointer.y, width: 0, height: 0 };
+    onSlotClick?.({ start, end, allDay, anchor });
+  }
 
   // The time grid passes copies of the events (without the class' getters), so map them back.
   function original(event: EventType) {
@@ -191,14 +218,24 @@ export default function Calendar(props: PropsType) {
   }
 
   return (
-    <div className="etesync-calendar h-[calc(100vh-230px)] min-h-[500px] w-full min-w-0">
+    <div
+      className="etesync-calendar h-[calc(100vh-230px)] min-h-[500px] w-full min-w-0"
+      onPointerUpCapture={(e) => {
+        lastPointer.current = { x: e.clientX, y: e.clientY };
+      }}
+    >
       <BigCalendar
         scrollToTime={scrollToTime}
         localizer={calendarLocalizer}
         events={entries}
         selectable
-        onSelectEvent={(event, e) => props.onItemClick(original(event), e)}
-        onSelectSlot={(slotInfo) => onSlotClick?.(slotInfo.start, slotInfo.end)}
+        onSelectEvent={(event, e) => {
+          const item = original(event);
+          if (item.itemUid) {
+            props.onItemClick(item, e);
+          }
+        }}
+        onSelectSlot={slotSelected}
         formats={formats}
         components={components}
         eventPropGetter={props.view === "agenda" ? agendaEventPropGetter : eventPropGetter}

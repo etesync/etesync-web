@@ -7,6 +7,7 @@ import { useSelector } from "react-redux";
 import type { View } from "react-big-calendar";
 import { PanelLeftIcon } from "lucide-react";
 import ICAL from "ical.js";
+import * as uuid from "uuid";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -35,7 +36,9 @@ import {
 import ItemChangeHistory from "../Pim/ItemChangeHistory";
 import { type StoreState, useAppDispatch } from "../store";
 import { setSettings } from "../store/actions";
-import { isWritable } from "./helpers";
+import { collectionColor, icalTimeAt, isWritable } from "./helpers";
+import QuickCreate, { type Slot } from "./QuickCreate";
+import { getCurrentTimezone } from "../helpers";
 
 const colType = "etebase.vevent";
 
@@ -81,6 +84,8 @@ export default function CalendarsMain() {
   const hidden = useSelector((state: StoreState) => state.settings.calendarHidden) ?? emptyHidden;
   const [date, setDateState] = React.useState(() => lastDate ?? new Date());
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
+  const [slot, setSlot] = React.useState<Slot>();
+  const [quickCollection, setQuickCollection] = React.useState<string>();
   const previewMatch = useRouteMatch<{ itemUid: string }>({
     path: routeResolver.getRoute("pim.events._id"),
     exact: true,
@@ -143,6 +148,26 @@ export default function CalendarsMain() {
     }
   }, [previewItem]);
 
+  const writableCollections = React.useMemo(() => cachedCollections?.filter(isWritable) ?? [], [cachedCollections]);
+  const defaultCollectionUid = writableCollections[0]?.collection.uid;
+  const quickCollectionUid =
+    quickCollection && writableCollections.some((x) => x.collection.uid === quickCollection)
+      ? quickCollection
+      : defaultCollectionUid;
+
+  const draft = React.useMemo(() => {
+    if (!slot) {
+      return undefined;
+    }
+    const ret = new EventType();
+    ret.summary = "(No title)";
+    ret.startDate = icalTimeAt(slot.start, slot.allDay, null);
+    ret.endDate = icalTimeAt(slot.end, slot.allDay, null);
+    const col = writableCollections.find((x) => x.collection.uid === quickCollectionUid);
+    ret.collectionColor = col ? collectionColor(col) : defaultColor;
+    return ret;
+  }, [slot, quickCollectionUid, writableCollections]);
+
   if (!entries || !cachedCollections) {
     return <LoadingIndicator />;
   }
@@ -189,6 +214,40 @@ export default function CalendarsMain() {
     } else {
       history.push(route, state);
     }
+  }
+
+  function openQuickCreate(newSlot: Slot) {
+    if (writableCollections.length === 0) {
+      return;
+    }
+    if (previewUid) {
+      history.replace(routeResolver.getRoute("pim.events"));
+    }
+    setSlot(newSlot);
+  }
+
+  async function quickSave(title: string) {
+    const event = new EventType();
+    const timezone = getCurrentTimezone();
+    event.uid = uuid.v4();
+    event.summary = title;
+    event.startDate = icalTimeAt(slot!.start, slot!.allDay, timezone);
+    event.endDate = icalTimeAt(slot!.end, slot!.allDay, timezone);
+    event.component.updatePropertyWithValue("last-modified", ICAL.Time.now());
+    await onItemSave(event, quickCollectionUid!);
+    setSlot(undefined);
+  }
+
+  function quickMoreOptions(title: string) {
+    const end = slot!.allDay ? new Date(slot!.end.getTime() - 24 * 60 * 60 * 1000) : slot!.end;
+    history.push(routeResolver.getRoute("pim.events.new"), {
+      start: slot!.start,
+      end,
+      allDay: slot!.allDay,
+      title,
+      collectionUid: quickCollectionUid,
+    });
+    setSlot(undefined);
   }
 
   function toggleCollection(uid: string, visible: boolean) {
@@ -258,9 +317,8 @@ export default function CalendarsMain() {
             onNavigate={setDate}
             onView={(newView) => dispatch(setSettings({ calendarView: newView }))}
             onItemClick={openPreview}
-            onSlotClick={(start?: Date, end?: Date) =>
-              history.push(routeResolver.getRoute("pim.events.new"), { start, end })
-            }
+            onSlotClick={openQuickCreate}
+            draft={draft}
           />
         </ToolbarStartContext.Provider>
       </div>
@@ -281,6 +339,18 @@ export default function CalendarsMain() {
       </Sheet>
       <PimFab onClick={() => history.push(routeResolver.getRoute("pim.events.new"))} />
       {renderPreview()}
+      {slot && (
+        <QuickCreate
+          key={`${slot.start.getTime()}-${slot.end.getTime()}`}
+          slot={slot}
+          collections={writableCollections}
+          collectionUid={quickCollectionUid!}
+          onCollectionChange={setQuickCollection}
+          onSave={quickSave}
+          onMoreOptions={quickMoreOptions}
+          onClose={() => setSlot(undefined)}
+        />
+      )}
     </>
   );
 

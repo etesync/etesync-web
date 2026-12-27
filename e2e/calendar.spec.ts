@@ -142,7 +142,7 @@ async function openEvent(page: Page, summary: string) {
 /** Clicks an empty spot in the day/week time grid, just right of the given time label. */
 async function clickEmptySlot(page: Page, timeLabel: string) {
   const box = (await page.getByText(timeLabel, { exact: true }).boundingBox())!;
-  await page.mouse.click(box.x + box.width + 200, box.y + box.height / 2 + 5);
+  await page.mouse.click(box.x + box.width + 100, box.y + box.height / 2 + 5);
 }
 
 test.describe("calendar", () => {
@@ -565,23 +565,122 @@ test.describe("calendar", () => {
     expect(ics).toContain("DTEND;VALUE=DATE:20260317");
   });
 
-  test("clicking an empty slot starts a new event at that time", async ({ page, account }) => {
+  test("clicking an empty slot quick-creates an event at that time", async ({ page, account }) => {
     await openCalendar(page, account);
     await page.getByRole("button", { name: "Day", exact: true }).click();
     await expect(page.getByText("2:00 PM", { exact: true })).toBeVisible();
 
     await clickEmptySlot(page, "2:00 PM");
-    await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
-    await expectDateTime(page, "Start", "03/11/2026 2:00 PM");
-    await expectDateTime(page, "End", "03/11/2026 2:30 PM");
+    const quick = page.getByRole("dialog", { name: "New event" });
+    await expect(quick.getByText("Wednesday, March 11 · 2:00 PM – 2:30 PM")).toBeVisible();
+    await expect(quick.getByRole("combobox", { name: "Calendar" })).toHaveText(CALENDAR);
+    await expect(page.locator(".etesync-draft-event")).toBeVisible();
+    await expect(quick.getByLabel("Title")).toBeFocused();
+    await page.keyboard.type("Slot Event");
+    await page.keyboard.press("Enter");
+    await expect(quick).toBeHidden();
+    await expect(page.locator(".rbc-event", { hasText: "Slot Event" })).toBeVisible();
+    await expect(page.locator(".etesync-draft-event")).toHaveCount(0);
 
-    await page.getByPlaceholder("Enter title").fill("Slot Event");
-    await save(page);
-    await expect(page.getByText("Slot Event")).toBeVisible();
-
+    await expect.poll(async () => (await eventsOnServer(account)).length).toBe(1);
     const ics = eventWithSummary(await eventsOnServer(account), "Slot Event");
     expect(ics).toContain("DTSTART;TZID=Europe/Berlin:20260311T140000");
     expect(ics).toContain("DTEND;TZID=Europe/Berlin:20260311T143000");
+  });
+
+  test("dragging across empty time quick-creates an event for that range in the chosen calendar", async ({
+    page,
+    account,
+  }) => {
+    await createCollection(account, COL_TYPES.calendar, "Work", "#E91E63");
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+    const from = (await page.getByText("9:00 AM", { exact: true }).boundingBox())!;
+    const to = (await page.getByText("11:00 AM", { exact: true }).boundingBox())!;
+    const x = from.x + from.width + 200;
+    await page.mouse.move(x, from.y + 2);
+    await page.mouse.down();
+    await page.mouse.move(x, to.y - 5, { steps: 10 });
+    await page.mouse.up();
+
+    const quick = page.getByRole("dialog", { name: "New event" });
+    await expect(quick.getByText("Wednesday, March 11 · 9:00 AM – 11:00 AM")).toBeVisible();
+    await quick.getByLabel("Title").fill("Workshop");
+    await quick.getByRole("combobox", { name: "Calendar" }).click();
+    await page.getByRole("option", { name: "Work" }).click();
+    await expect(quick.getByRole("combobox", { name: "Calendar" })).toHaveText("Work");
+    await quick.getByRole("button", { name: "Save" }).click();
+    await expect(quick).toBeHidden();
+
+    await expect.poll(async () => (await eventsOnServer(account, "Work")).length).toBe(1);
+    const ics = eventWithSummary(await eventsOnServer(account, "Work"), "Workshop");
+    expect(ics).toContain("DTSTART;TZID=Europe/Berlin:20260311T090000");
+    expect(ics).toContain("DTEND;TZID=Europe/Berlin:20260311T110000");
+    expect(await eventsOnServer(account)).toHaveLength(0);
+  });
+
+  test("clicking a day in the month view quick-creates an all-day event", async ({ page, account }) => {
+    await openCalendar(page, account);
+    const cell = page.locator(".rbc-month-row").nth(2).locator(".rbc-day-bg").nth(4);
+    await cell.click({ position: { x: 40, y: 60 } });
+    const quick = page.getByRole("dialog", { name: "New event" });
+    await expect(quick.getByText("Thursday, March 19 · All day")).toBeVisible();
+    await quick.getByLabel("Title").fill("Day Off");
+    await quick.getByLabel("Title").press("Enter");
+    await expect(page.getByText("Day Off")).toBeVisible();
+
+    await expect.poll(async () => (await eventsOnServer(account)).length).toBe(1);
+    const ics = eventWithSummary(await eventsOnServer(account), "Day Off");
+    expect(ics).toMatch(/^DTSTART;VALUE=DATE:20260319$/m);
+    expect(ics).toMatch(/^DTEND;VALUE=DATE:20260320$/m);
+  });
+
+  test("escape discards a quick-created event", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+    await clickEmptySlot(page, "2:00 PM");
+    const quick = page.getByRole("dialog", { name: "New event" });
+    await quick.getByLabel("Title").fill("Nope");
+    await page.keyboard.press("Escape");
+    await expect(quick).toBeHidden();
+    await expect(page.locator(".etesync-draft-event")).toHaveCount(0);
+    await expect(page.getByText("Nope")).toHaveCount(0);
+    expect(await eventsOnServer(account)).toHaveLength(0);
+  });
+
+  test("more options opens the full editor with what was typed", async ({ page, account }) => {
+    await createCollection(account, COL_TYPES.calendar, "Work", "#E91E63");
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+    await clickEmptySlot(page, "2:00 PM");
+    const quick = page.getByRole("dialog", { name: "New event" });
+    await quick.getByLabel("Title").fill("Detailed");
+    await quick.getByRole("combobox", { name: "Calendar" }).click();
+    await page.getByRole("option", { name: "Work" }).click();
+    await quick.getByRole("button", { name: "More options" }).click();
+
+    await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
+    await expect(page.getByPlaceholder("Enter title")).toHaveValue("Detailed");
+    await expectDateTime(page, "Start", "03/11/2026 2:00 PM");
+    await expectDateTime(page, "End", "03/11/2026 2:30 PM");
+    await expect(page.getByLabel("Saving to")).toHaveText("Work");
+    await page.getByPlaceholder("Add location").fill("Lab");
+    await save(page);
+
+    await expect.poll(async () => (await eventsOnServer(account, "Work")).length).toBe(1);
+    const ics = eventWithSummary(await eventsOnServer(account, "Work"), "Detailed");
+    expect(ics).toContain("DTSTART;TZID=Europe/Berlin:20260311T140000");
+    expect(ics).toContain("LOCATION:Lab");
+  });
+
+  test("more options from the month view opens an all-day event in the editor", async ({ page, account }) => {
+    await openCalendar(page, account);
+    const cell = page.locator(".rbc-month-row").nth(2).locator(".rbc-day-bg").nth(4);
+    await cell.click({ position: { x: 40, y: 60 } });
+    await page.getByRole("dialog", { name: "New event" }).getByRole("button", { name: "More options" }).click();
+    await expect(page.getByRole("checkbox", { name: "All Day" })).toBeChecked();
+    await expectDateTime(page, "Start", "03/19/2026");
+    await expectDateTime(page, "End", "03/19/2026");
   });
 
   test("edits an event's title and time", async ({ page, account }) => {
@@ -905,6 +1004,21 @@ test.describe("calendar on a phone", () => {
     await expect(sheet.getByRole("button", { name: "Edit" })).toBeVisible();
     await sheet.getByRole("button", { name: "Close" }).click();
     await expect(sheet).toBeHidden();
+  });
+
+  test("quick create is a bottom sheet", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+    await clickEmptySlot(page, "2:00 PM");
+    const sheet = page.getByRole("dialog", { name: "New event" });
+    await expect(sheet).toBeInViewport({ ratio: 1 });
+    await sheet.getByLabel("Title").fill("On The Go");
+    await sheet.getByLabel("Title").press("Enter");
+    await expect(sheet).toBeHidden();
+    await expect.poll(async () => (await eventsOnServer(account)).length).toBe(1);
+    expect(eventWithSummary(await eventsOnServer(account), "On The Go")).toContain(
+      "DTSTART;TZID=Europe/Berlin:20260311T140000"
+    );
   });
 
   test("the sidebar opens from a button", async ({ page, account }) => {

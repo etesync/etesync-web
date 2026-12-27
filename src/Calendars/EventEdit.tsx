@@ -30,6 +30,14 @@ import RRule, { type RRuleOptions } from "../widgets/RRule";
 import type { History } from "history";
 import type { CachedCollection } from "../Pim/helpers";
 
+export interface NewEventLocationState {
+  start?: Date;
+  end?: Date;
+  allDay?: boolean;
+  title?: string;
+  collectionUid?: string;
+}
+
 interface PropsType {
   collections: CachedCollection[];
   initialCollection?: string;
@@ -72,17 +80,12 @@ export default class EventEdit extends React.PureComponent<PropsType> {
       showDeleteDialog: false,
     };
 
-    const locState = this.props.history.location.state as EventType;
-    if (locState) {
-      // FIXME: Hack to determine if all day. Should be passed as a proper state.
-      this.state.allDay =
-        locState.start &&
-        locState.start.getHours() === 0 &&
-        locState.start.getMinutes() === 0 &&
-        locState.start.getHours() === locState.end.getHours() &&
-        locState.start.getMinutes() === locState.end.getMinutes();
-      this.state.start = locState.start ? locState.start : undefined;
-      this.state.end = locState.end ? locState.end : undefined;
+    const locState = this.props.history.location.state as NewEventLocationState | undefined;
+    if (locState && !this.props.item) {
+      this.state.allDay = !!locState.allDay;
+      this.state.start = locState.start;
+      this.state.end = locState.end;
+      this.state.title = locState.title ?? "";
     }
 
     if (this.props.item !== undefined) {
@@ -123,6 +126,8 @@ export default class EventEdit extends React.PureComponent<PropsType> {
 
     if (props.initialCollection) {
       this.state.collectionUid = props.initialCollection;
+    } else if (locState?.collectionUid && props.collections.some((x) => x.collection.uid === locState.collectionUid)) {
+      this.state.collectionUid = locState.collectionUid;
     } else if (props.collections[0]) {
       this.state.collectionUid = props.collections[0].collection.uid;
     }

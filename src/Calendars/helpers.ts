@@ -6,8 +6,10 @@ import * as Etebase from "etebase";
 import Color from "color";
 import moment from "moment";
 import type { View } from "react-big-calendar";
+import ICAL from "ical.js";
 
 import { type CachedCollection, defaultColor } from "../Pim/helpers";
+import { timezoneLoadFromName } from "../pim-types";
 
 export function textColorFor(background: string) {
   try {
@@ -60,4 +62,37 @@ export function useIsPhone() {
     return () => query.removeEventListener("change", onChange);
   }, []);
   return isPhone;
+}
+
+/** The given moment as an iCalendar time in the timezone (all-day: the local date of it). */
+export function icalTimeAt(date: Date, allDay: boolean, timezone: string | null) {
+  if (allDay) {
+    return ICAL.Time.fromData({
+      year: date.getFullYear(),
+      month: date.getMonth() + 1,
+      day: date.getDate(),
+      isDate: true,
+    });
+  }
+  const zone = timezoneLoadFromName(timezone);
+  if (!zone) {
+    return ICAL.Time.fromJSDate(date, false);
+  }
+  return ICAL.Time.fromJSDate(date, true).convertToZone(zone);
+}
+
+export function formatSlot(start: Date, end: Date, allDay: boolean) {
+  const mStart = moment(start);
+  const mEnd = moment(end);
+  if (allDay) {
+    const last = mEnd.clone().subtract(1, "day");
+    if (!last.isAfter(mStart, "day")) {
+      return `${mStart.format("dddd, MMMM D")} · All day`;
+    }
+    return `${mStart.format("ddd, MMM D")} – ${last.format("ddd, MMM D")} · All day`;
+  }
+  if (mStart.isSame(mEnd, "day")) {
+    return `${mStart.format("dddd, MMMM D")} · ${mStart.format("LT")} – ${mEnd.format("LT")}`;
+  }
+  return `${mStart.format("ddd, MMM D, LT")} – ${mEnd.format("ddd, MMM D, LT")}`;
 }
