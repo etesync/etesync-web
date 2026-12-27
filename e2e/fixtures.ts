@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Page, type Route } from "@playwright/test";
 import { createAccount, serverUrl, type TestAccount } from "./server";
 
 export async function login(page: Page, account: Pick<TestAccount, "username" | "password">) {
@@ -16,14 +16,24 @@ export async function loginAndWait(page: Page, account: Pick<TestAccount, "usern
 
 // The SQLite test server fails concurrent writes ("database is locked" / 500), while the app legitimately sends some
 // writes in parallel (e.g. a contact and its groups), so writes from the browser are sent to the server one at a time.
+// Reads can hit the same lock, so they, like writes, are retried, which the app would otherwise show as a failure.
 let writeQueue = Promise.resolve();
+
+async function fetchWithRetry(route: Route) {
+  let response = await route.fetch();
+  for (let i = 1; i < 4 && response.status() === 500; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 200 * i));
+    response = await route.fetch();
+  }
+  await route.fulfill({ response });
+}
 
 export async function serializeServerWrites(page: Page) {
   await page.route(
     (url) => url.href.startsWith(serverUrl),
     async (route) => {
       if (route.request().method() === "GET") {
-        await route.continue();
+        await fetchWithRetry(route);
         return;
       }
       const previous = writeQueue;
@@ -33,13 +43,7 @@ export async function serializeServerWrites(page: Page) {
       });
       await previous;
       try {
-        let response = await route.fetch();
-        // The same transient SQLite failures as in server.ts, which the app would show as a failed save.
-        for (let i = 1; i < 4 && response.status() === 500; i++) {
-          await new Promise((resolve) => setTimeout(resolve, 200 * i));
-          response = await route.fetch();
-        }
-        await route.fulfill({ response });
+        await fetchWithRetry(route);
       } finally {
         release();
       }
