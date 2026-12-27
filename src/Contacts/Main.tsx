@@ -6,7 +6,15 @@ import { Switch, Route, useHistory } from "react-router";
 
 import * as Etebase from "etebase";
 
-import { DownloadIcon, EllipsisVerticalIcon, HistoryIcon, PencilIcon, Trash2Icon, UserRoundIcon } from "lucide-react";
+import {
+  DownloadIcon,
+  EllipsisVerticalIcon,
+  FolderInputIcon,
+  HistoryIcon,
+  PencilIcon,
+  Trash2Icon,
+  UserRoundIcon,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +42,7 @@ import ContactEdit from "./ContactEdit";
 import GroupEdit from "./GroupEdit";
 import ContactPanel, { EmptyPanel } from "./Panel";
 import { downloadVcf } from "./export";
+import MoveDialog from "./MoveDialog";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +72,7 @@ function ViewActions(props: {
   item: ContactType;
   readOnly: boolean;
   onExport: () => void;
+  onMove?: () => void;
   onEdit: () => void;
   onHistory: () => void;
   onDelete: () => void;
@@ -96,6 +106,12 @@ function ViewActions(props: {
               Export as vCard
             </DropdownMenuItem>
           )}
+          {!props.item.group && (
+            <DropdownMenuItem disabled={props.readOnly || !props.onMove} onSelect={props.onMove}>
+              <FolderInputIcon />
+              Move to another address book
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem variant="destructive" disabled={props.readOnly} onSelect={props.onDelete}>
             <Trash2Icon />
             Delete {noun}
@@ -114,6 +130,7 @@ export default function ContactsMain() {
   const [deleting, setDeleting] = React.useState<ContactType>();
   const [checked, setChecked] = React.useState<Set<string>>(() => new Set());
   const [deletingChecked, setDeletingChecked] = React.useState(false);
+  const [moving, setMoving] = React.useState<ContactType>();
   const history = useHistory();
   const etebase = useCredentials()!;
   const collections = useCollections(etebase, colType);
@@ -312,6 +329,57 @@ export default function ContactsMain() {
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
 
+  function moveTargets(item: ContactType) {
+    return cachedCollections!
+      .filter((x) => x.collection.uid !== item.collectionUid && !isReadOnly(x.collection.uid))
+      .map((x) => ({ uid: x.collection.uid, name: x.metadata.name ?? "" }));
+  }
+
+  function groupsOf(item: ContactType) {
+    return allGroups.filter((g) => g.collectionUid === item.collectionUid && g.members.includes(item.uid));
+  }
+
+  /**
+   * Groups are per address book, so memberships in the old one's groups are dropped. The copy is created before the
+   * original is deleted, so a failure never loses the contact.
+   */
+  async function moveContact(item: ContactType, targetUid: string) {
+    const sourceUid = item.collectionUid!;
+    const source = collections!.find((x) => x.uid === sourceUid)!;
+    const groups = groupsOf(item);
+    const moved = await onItemSave(item.clone(), targetUid);
+    await itemDelete(etebase, source, items!, item, sourceUid);
+
+    const failed: string[] = [];
+    for (const group of groups) {
+      const updated = group.clone();
+      const members = updated.members.filter((uid) => uid !== item.uid);
+      updated.comp.removeAllProperties("member");
+      for (const member of members) {
+        updated.comp.addPropertyWithValue("member", `urn:uuid:${member}`);
+      }
+      try {
+        await onItemSave(updated, sourceUid, group);
+      } catch {
+        failed.push(group.fn);
+      }
+    }
+
+    setMoving(undefined);
+    const removed = groups.map((g) => g.fn).filter((x) => !failed.includes(x));
+    const messages = [`Moved ${item.fn || "the contact"} to ${collectionName(targetUid)}.`];
+    if (removed.length > 0) {
+      messages.push(
+        `Removed from ${plural(removed.length, "group")} in ${collectionName(sourceUid)}: ${removed.join(", ")}.`
+      );
+    }
+    if (failed.length > 0) {
+      messages.push(`Could not update ${failed.join(", ")}.`);
+    }
+    (failed.length > 0 ? toast.warning : toast.success)(messages.join(" "), { duration: 8000 });
+    history.replace(moved?.itemUid ? itemRoute(moved) : listRoute);
+  }
+
   function itemRoute(item: ContactType, edit = false) {
     const name = edit ? `pim.contacts._id.edit.${item.group ? "group" : "contact"}` : "pim.contacts._id";
     return routeResolver.getRoute(name, { itemUid: getItemNavigationUid(item) });
@@ -397,6 +465,7 @@ export default function ContactsMain() {
             onHistory={() => history.push(routeResolver.getRoute("pim.contacts._id.log", { itemUid: navigationUid }))}
             onDelete={() => setDeleting(item)}
             onExport={() => downloadVcf([item], item.fn)}
+            onMove={moveTargets(item).length > 0 ? () => setMoving(item) : undefined}
           />
         }
       >
@@ -580,6 +649,14 @@ export default function ContactsMain() {
       >
         Are you sure you would like to delete this {deleting?.group ? "group" : "contact"}?
       </ConfirmationDialog>
+
+      <MoveDialog
+        contact={moving}
+        targets={moving ? moveTargets(moving) : []}
+        groups={moving ? groupsOf(moving) : []}
+        onCancel={() => setMoving(undefined)}
+        onMove={moveContact}
+      />
 
       <ConfirmationDialog
         title={`Delete ${plural(checked.size, "contact")}?`}

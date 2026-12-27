@@ -1637,3 +1637,64 @@ test.describe("edit form fields", () => {
     }
   });
 });
+
+// https://github.com/etesync/etesync-web/issues/243
+test.describe("moving contacts", () => {
+  test("moves a contact to another address book, keeping its UID and dropping old groups", async ({
+    page,
+    account,
+  }) => {
+    const card = rawCard("alice", "Alice Smith", "4.0", "EMAIL;TYPE=home:alice@example.com", "TEL;TYPE=cell:+15550001");
+    await addItem(account, CONTACTS, "alice", card);
+    await addItem(account, CONTACTS, "bob", vcard({ uid: "bob", fn: "Bob Jones" }));
+    await addItem(
+      account,
+      CONTACTS,
+      "friends",
+      groupCard({ uid: "friends", fn: "Friends", members: ["alice", "bob"] })
+    );
+    await createCollection(account, COL_TYPES.contacts, "Work Contacts");
+    await createCollection(account, COL_TYPES.contacts, "Family");
+    await openAddressBook(page, account);
+    await openContact(page, "Alice Smith");
+    const before = page.url();
+
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Move to another address book" }).click();
+    const dialog = page.getByRole("dialog", { name: "Move to another address book" });
+    await expect(dialog.getByRole("radio")).toHaveCount(2);
+    await expect(dialog).toContainText("will be removed from “Friends”");
+    await dialog.getByText("Work Contacts", { exact: true }).click();
+    await expect(dialog.getByRole("radio", { name: "Work Contacts" })).toBeChecked();
+    await dialog.getByRole("button", { name: "Move" }).click();
+
+    const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Moved Alice Smith to Work Contacts." });
+    await expect(toast).toContainText("Removed from 1 group in My Contacts: Friends.");
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Alice Smith", exact: true })).toBeVisible();
+    await expect(panel(page)).toContainText("Work Contacts");
+    expect(page.url()).not.toBe(before);
+
+    const moved = await serverCard(account, (c) => c.includes("UID:alice"), "Work Contacts");
+    for (const line of ["FN:Alice Smith", "EMAIL;TYPE=home:alice@example.com", "TEL;TYPE=cell:+15550001"]) {
+      expect(cardLines(moved)).toContain(line);
+    }
+    await expect.poll(async () => (await serverCards(account)).some((c) => c.includes("UID:alice"))).toBe(false);
+    const group = await serverCard(account, (c) => c.includes("FN:Friends") && !c.includes("urn:uuid:alice"));
+    expect(group).toContain("MEMBER:urn:uuid:bob");
+    expect(await serverCards(account, "Family")).toHaveLength(0);
+
+    await panel(page).getByRole("button", { name: "Close", exact: true }).click();
+    await expect(contactList(page).getByText("Alice Smith")).toHaveCount(1);
+    await groupList(page).getByText("Friends", { exact: true }).click();
+    await expect(contactList(page).getByRole("button")).toHaveText([/Bob Jones/]);
+  });
+
+  test("can't move when there's no other address book", async ({ page, account }) => {
+    await addItem(account, CONTACTS, "alice", vcard({ uid: "alice", fn: "Alice Smith" }));
+    await openAddressBook(page, account);
+    await openContact(page, "Alice Smith");
+    await page.getByRole("button", { name: "More actions" }).click();
+    await expect(page.getByRole("menuitem", { name: "Move to another address book" })).toBeDisabled();
+  });
+});
