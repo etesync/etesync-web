@@ -8,6 +8,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -35,6 +41,7 @@ const telTypes = ["Home", "Work", "Cell", "Other"];
 const emailTypes = telTypes;
 const addressTypes = ["Home", "Work", "Other"];
 const imppTypes = ["Jabber", "Hangouts", "Other"];
+const urlTypes = ["Home", "Work", "Other"];
 
 interface ValueType {
   type: string;
@@ -45,7 +52,7 @@ function newValue(type = "home"): ValueType {
   return { type, value: "" };
 }
 
-type MultiField = "phone" | "email" | "address" | "impp";
+type MultiField = "phone" | "email" | "address" | "url" | "impp";
 
 interface MultiFieldConfig {
   title: string;
@@ -74,7 +81,6 @@ const multiFields: Record<MultiField, MultiFieldConfig> = {
     defaultType: "home",
     inputType: "email",
   },
-  impp: { title: "Instant messaging", label: "IMPP", noun: "IMPP address", types: imppTypes, defaultType: "jabber" },
   address: {
     title: "Addresses",
     label: "Address",
@@ -83,6 +89,60 @@ const multiFields: Record<MultiField, MultiFieldConfig> = {
     defaultType: "home",
     multiline: true,
   },
+  url: { title: "Websites", label: "Website", noun: "website", types: urlTypes, defaultType: "home", inputType: "url" },
+  impp: { title: "Instant messaging", label: "IMPP", noun: "IMPP address", types: imppTypes, defaultType: "jabber" },
+};
+
+const multiFieldProps: Record<MultiField, string> = {
+  phone: "tel",
+  email: "email",
+  address: "adr",
+  url: "url",
+  impp: "impp",
+};
+
+type OptionalField =
+  "namePrefix" | "middleName" | "nameSuffix" | "birthday" | "anniversary" | "org" | "title" | "note" | "groups";
+
+const optionalFields: OptionalField[] = [
+  "namePrefix",
+  "middleName",
+  "nameSuffix",
+  "birthday",
+  "anniversary",
+  "org",
+  "title",
+  "note",
+  "groups",
+];
+
+const addFieldMenu: { label: string; field: MultiField | OptionalField }[] = [
+  { label: "Phone", field: "phone" },
+  { label: "Email", field: "email" },
+  { label: "Address", field: "address" },
+  { label: "Website", field: "url" },
+  { label: "Instant messaging", field: "impp" },
+  { label: "Birthday", field: "birthday" },
+  { label: "Anniversary", field: "anniversary" },
+  { label: "Organization", field: "org" },
+  { label: "Title", field: "title" },
+  { label: "Note", field: "note" },
+  { label: "Groups", field: "groups" },
+  { label: "Prefix", field: "namePrefix" },
+  { label: "Middle name", field: "middleName" },
+  { label: "Suffix", field: "nameSuffix" },
+];
+
+const fieldIds: Record<OptionalField, string> = {
+  namePrefix: "contact-prefix",
+  middleName: "contact-middle-name",
+  nameSuffix: "contact-suffix",
+  birthday: "contact-birthday",
+  anniversary: "contact-anniversary",
+  org: "contact-org",
+  title: "contact-title",
+  note: "contact-note",
+  groups: "contact-groups",
 };
 
 function capitalize(x: string) {
@@ -361,7 +421,10 @@ function propToValueTypes(comp: ICAL.Component, propName: string): ValueType[] {
 }
 
 function propToString(comp: ICAL.Component, propName: string) {
-  const val = comp.getFirstPropertyValue(propName) as string | null;
+  const val = comp.getFirstPropertyValue(propName) as string | string[] | null;
+  if (Array.isArray(val)) {
+    return val.filter((x) => x).join("; ");
+  }
   return val ? val : "";
 }
 
@@ -400,16 +463,20 @@ export default function ContactEdit(props: PropsType) {
 
   const [uid] = React.useState(() => item?.uid ?? uuid.v4());
   const [name, setName] = React.useState(() => initialName(item));
-  const [multi, setMulti] = React.useState<Record<MultiField, ValueType[]>>(() =>
-    item
-      ? {
-          phone: propToValueTypes(item.comp, "tel"),
-          email: propToValueTypes(item.comp, "email"),
-          address: propToValueTypes(item.comp, "adr"),
-          impp: propToValueTypes(item.comp, "impp"),
-        }
-      : { phone: [newValue()], email: [newValue()], address: [newValue()], impp: [newValue("jabber")] }
-  );
+  const [initialMulti] = React.useState<Record<MultiField, ValueType[]>>(() => {
+    const ret = {} as Record<MultiField, ValueType[]>;
+    for (const field of Object.keys(multiFields) as MultiField[]) {
+      ret[field] = item ? propToValueTypes(item.comp, multiFieldProps[field]) : [];
+    }
+    if (!item) {
+      ret.phone = [newValue()];
+      ret.email = [newValue()];
+    }
+    return ret;
+  });
+  const [multi, setMulti] = React.useState(initialMulti);
+  const [originalName] = React.useState(name);
+  const [focusTarget, setFocusTarget] = React.useState<string>();
   const [org, setOrg] = React.useState(() => (item ? propToString(item.comp, "org") : ""));
   const [title, setTitle] = React.useState(() => (item ? propToString(item.comp, "title") : ""));
   const [note, setNote] = React.useState(() => (item ? propToString(item.comp, "note") : ""));
@@ -425,6 +492,8 @@ export default function ContactEdit(props: PropsType) {
       .map((group) => group.fn)
   );
   const [selectedGroups, setSelectedGroups] = React.useState<string[]>(originalGroups);
+  // Fields that had a value stay in the form when it's cleared, so it doesn't vanish while being edited.
+  const [added, setAdded] = React.useState<Set<OptionalField>>(() => new Set(optionalFields.filter(hasValue)));
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string>();
@@ -450,6 +519,58 @@ export default function ContactEdit(props: PropsType) {
   ]);
   const [baseline] = React.useState(snapshot);
   const dirty = snapshot !== baseline;
+
+  React.useEffect(() => {
+    if (!focusTarget) {
+      return undefined;
+    }
+    // After the menu that added the field has closed and stopped managing focus.
+    const id = setTimeout(() => {
+      document.getElementById(focusTarget)?.focus();
+      setFocusTarget(undefined);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [focusTarget]);
+
+  function hasValue(field: OptionalField) {
+    switch (field) {
+      case "namePrefix":
+      case "middleName":
+      case "nameSuffix":
+        return name[field] !== "";
+      case "birthday":
+      case "anniversary": {
+        const date = field === "birthday" ? birthday : anniversary;
+        return date.month !== "" || date.day !== "" || date.year !== "" || date.unparsed !== undefined;
+      }
+      case "org":
+        return org !== "";
+      case "title":
+        return title !== "";
+      case "note":
+        return note !== "";
+      case "groups":
+        return selectedGroups.length > 0;
+    }
+  }
+
+  function shown(field: MultiField | OptionalField) {
+    if (field in multiFields) {
+      return multi[field as MultiField].length > 0;
+    }
+    return added.has(field as OptionalField) || hasValue(field as OptionalField);
+  }
+
+  function addField(field: MultiField | OptionalField) {
+    if (field in multiFields) {
+      const multiField = field as MultiField;
+      setFocusTarget(`contact-${multiField}-${multi[multiField].length}`);
+      updateMulti(multiField, (values) => [...values, newValue(multiFields[multiField].defaultType)]);
+    } else {
+      setAdded((prev) => new Set(prev).add(field as OptionalField));
+      setFocusTarget(fieldIds[field as OptionalField]);
+    }
+  }
 
   function setNamePart(part: keyof NameState) {
     return (value: string) => setName((prev) => ({ ...prev, [part]: value }));
@@ -520,8 +641,10 @@ export default function ContactEdit(props: PropsType) {
     const namePrefix = name.namePrefix.trim();
     const nameSuffix = name.nameSuffix.trim();
 
-    comp.updatePropertyWithValue("fn", displayName(name));
-    comp.updatePropertyWithValue("n", [lastName, firstName, middleName, namePrefix, nameSuffix]);
+    if (!item || JSON.stringify(name) !== JSON.stringify(originalName)) {
+      comp.updatePropertyWithValue("fn", displayName(name));
+      comp.updatePropertyWithValue("n", [lastName, firstName, middleName, namePrefix, nameSuffix]);
+    }
 
     function setProperties(propName: string, source: ValueType[]) {
       comp.removeAllProperties(propName);
@@ -537,15 +660,23 @@ export default function ContactEdit(props: PropsType) {
       }
     }
 
-    setProperties("tel", multi.phone);
-    setProperties("email", multi.email);
-    setProperties("adr", multi.address);
-    setProperties(
-      "impp",
-      multi.impp.map((x) => ({ type: x.type, value: x.value === "" ? "" : `${x.type}:${x.value}` }))
-    );
+    // Only rewrite what was edited, so values this form doesn't fully understand (e.g. Apple's grouped labels or
+    // structured organizations) survive unrelated edits.
+    for (const field of Object.keys(multiFields) as MultiField[]) {
+      if (JSON.stringify(multi[field]) === JSON.stringify(initialMulti[field])) {
+        continue;
+      }
+      const values =
+        field === "impp"
+          ? multi.impp.map((x) => ({ type: x.type, value: x.value === "" ? "" : `${x.type}:${x.value}` }))
+          : multi[field];
+      setProperties(multiFieldProps[field], values);
+    }
 
     function setProperty(propName: string, value: string) {
+      if (item && value === propToString(item.comp, propName)) {
+        return;
+      }
       comp.removeAllProperties(propName);
       if (value !== "") {
         comp.updatePropertyWithValue(propName, value);
@@ -647,63 +778,68 @@ export default function ContactEdit(props: PropsType) {
 
           <FormSection title="Name">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <TextField
-                id="contact-prefix"
-                label="Prefix"
-                value={name.namePrefix}
-                onChange={setNamePart("namePrefix")}
-              />
+              {shown("namePrefix") && (
+                <TextField
+                  id="contact-prefix"
+                  label="Prefix"
+                  value={name.namePrefix}
+                  onChange={setNamePart("namePrefix")}
+                />
+              )}
               <TextField
                 id="contact-first-name"
                 label="First name"
                 value={name.firstName}
                 onChange={setNamePart("firstName")}
               />
-              <TextField
-                id="contact-middle-name"
-                label="Middle name"
-                value={name.middleName}
-                onChange={setNamePart("middleName")}
-              />
+              {shown("middleName") && (
+                <TextField
+                  id="contact-middle-name"
+                  label="Middle name"
+                  value={name.middleName}
+                  onChange={setNamePart("middleName")}
+                />
+              )}
               <TextField
                 id="contact-last-name"
                 label="Last name"
                 value={name.lastName}
                 onChange={setNamePart("lastName")}
               />
-              <TextField
-                id="contact-suffix"
-                label="Suffix"
-                value={name.nameSuffix}
-                onChange={setNamePart("nameSuffix")}
-              />
+              {shown("nameSuffix") && (
+                <TextField
+                  id="contact-suffix"
+                  label="Suffix"
+                  value={name.nameSuffix}
+                  onChange={setNamePart("nameSuffix")}
+                />
+              )}
             </div>
           </FormSection>
 
-          {(Object.keys(multiFields) as MultiField[]).map((field) => {
-            const config = multiFields[field];
-            return (
-              <FormSection
-                key={field}
-                title={config.title}
-                action={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Add ${config.noun}`}
-                    title={`Add ${config.noun}`}
-                    onClick={() => updateMulti(field, (values) => [...values, newValue(config.defaultType)])}
-                  >
-                    <PlusIcon />
-                    Add
-                  </Button>
-                }
-              >
-                {multi[field].length === 0 ? (
-                  <p className="text-sm text-muted-foreground">None</p>
-                ) : (
-                  multi[field].map((value, idx) => (
+          {(Object.keys(multiFields) as MultiField[])
+            .filter((field) => shown(field))
+            .map((field) => {
+              const config = multiFields[field];
+              return (
+                <FormSection
+                  key={field}
+                  title={config.title}
+                  action={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Add ${config.noun}`}
+                      title={`Add ${config.noun}`}
+                      onClick={() => addField(field)}
+                    >
+                      <PlusIcon />
+                      Add
+                    </Button>
+                  }
+                >
+                  {multi[field].map((value, idx) => (
                     <ValueRow
                       key={idx}
                       id={`contact-${field}-${idx}`}
@@ -714,40 +850,80 @@ export default function ContactEdit(props: PropsType) {
                       }
                       onRemove={() => updateMulti(field, (values) => values.filter((_x, i) => i !== idx))}
                     />
-                  ))
+                  ))}
+                </FormSection>
+              );
+            })}
+
+          {(shown("birthday") || shown("anniversary")) && (
+            <FormSection title="Dates">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {shown("birthday") && (
+                  <DateField id="contact-birthday" label="Birthday" value={birthday} onChange={setBirthday} />
                 )}
-              </FormSection>
-            );
-          })}
+                {shown("anniversary") && (
+                  <DateField
+                    id="contact-anniversary"
+                    label="Anniversary"
+                    value={anniversary}
+                    onChange={setAnniversary}
+                  />
+                )}
+              </div>
+            </FormSection>
+          )}
 
-          <FormSection title="Dates">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <DateField id="contact-birthday" label="Birthday" value={birthday} onChange={setBirthday} />
-              <DateField id="contact-anniversary" label="Anniversary" value={anniversary} onChange={setAnniversary} />
-            </div>
-          </FormSection>
+          {(shown("org") || shown("title")) && (
+            <FormSection title="Work">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {shown("org") && <TextField id="contact-org" label="Organization" value={org} onChange={setOrg} />}
+                {shown("title") && <TextField id="contact-title" label="Title" value={title} onChange={setTitle} />}
+              </div>
+            </FormSection>
+          )}
 
-          <FormSection title="Work">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <TextField id="contact-org" label="Organization" value={org} onChange={setOrg} />
-              <TextField id="contact-title" label="Title" value={title} onChange={setTitle} />
-            </div>
-          </FormSection>
+          {(shown("note") || shown("groups")) && (
+            <FormSection title="More">
+              {shown("note") && <TextField id="contact-note" label="Note" value={note} onChange={setNote} multiline />}
+              {shown("groups") && (
+                <div>
+                  <Label htmlFor="contact-groups" className="mb-2">
+                    Groups
+                  </Label>
+                  <GroupsInput
+                    id="contact-groups"
+                    value={selectedGroups}
+                    options={Object.keys(groupsOfCollection)}
+                    onChange={setSelectedGroups}
+                  />
+                </div>
+              )}
+            </FormSection>
+          )}
 
-          <FormSection title="More">
-            <TextField id="contact-note" label="Note" value={note} onChange={setNote} multiline />
-            <div>
-              <Label htmlFor="contact-groups" className="mb-2">
-                Groups
-              </Label>
-              <GroupsInput
-                id="contact-groups"
-                value={selectedGroups}
-                options={Object.keys(groupsOfCollection)}
-                onChange={setSelectedGroups}
-              />
-            </div>
-          </FormSection>
+          <div className="border-t pt-5">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline">
+                  <PlusIcon />
+                  Add field
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="max-h-80 min-w-48 overflow-y-auto"
+                onCloseAutoFocus={(e) => e.preventDefault()}
+              >
+                {addFieldMenu
+                  .filter(({ field }) => field in multiFields || !shown(field))
+                  .map(({ label, field }) => (
+                    <DropdownMenuItem key={field} onSelect={() => addField(field)}>
+                      {label}
+                    </DropdownMenuItem>
+                  ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
 
           {error && (
             <Alert variant="destructive">

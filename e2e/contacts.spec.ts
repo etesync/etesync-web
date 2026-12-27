@@ -18,6 +18,11 @@ function field(page: Page, name: string) {
   return page.getByRole("textbox", { name, exact: true });
 }
 
+async function addField(page: Page, label: string) {
+  await page.getByRole("button", { name: "Add field" }).click();
+  await page.getByRole("menuitem", { name: label, exact: true }).click();
+}
+
 function savingTo(page: Page) {
   return page.getByLabel("Saving to").first();
 }
@@ -188,17 +193,27 @@ test.describe("creating contacts", () => {
     await page.getByRole("button", { name: "New contact" }).click();
     await expect(page.getByRole("heading", { name: "New Contact" })).toBeVisible();
 
-    await field(page, "Prefix").fill("Dr.");
+    await expect(field(page, "Prefix")).toHaveCount(0);
+    await expect(field(page, "Address")).toHaveCount(0);
+    await addField(page, "Prefix");
+    await expect(field(page, "Prefix")).toBeFocused();
+    await page.keyboard.type("Dr.");
     await field(page, "First name").fill("Grace");
+    await addField(page, "Middle name");
     await field(page, "Middle name").fill("Brewster");
     await field(page, "Last name").fill("Hopper");
     await field(page, "Phone").fill("+15550100");
     await page.getByRole("button", { name: "Add phone number" }).click();
+    await expect(field(page, "Phone").nth(1)).toBeFocused();
     await field(page, "Phone").nth(1).fill("+15550200");
     await field(page, "Email").fill("grace@navy.example");
+    await addField(page, "Address");
     await field(page, "Address").fill("1 Navy Way");
+    await addField(page, "Organization");
     await field(page, "Organization").fill("US Navy");
+    await addField(page, "Title");
     await field(page, "Title").fill("Rear Admiral");
+    await addField(page, "Note");
     await field(page, "Note").fill("Invented the compiler");
     await page.getByRole("button", { name: "Save" }).click();
 
@@ -451,6 +466,7 @@ test.describe("groups", () => {
     await openContact(page, "Bob Jones");
     await page.getByRole("button", { name: "Edit" }).click();
 
+    await addField(page, "Groups");
     await page.getByRole("combobox", { name: "Groups" }).click();
     await page.getByRole("option", { name: "Friends" }).click();
     await page.keyboard.press("Escape");
@@ -472,6 +488,7 @@ test.describe("groups", () => {
     await page.getByRole("button", { name: "New contact" }).click();
     await field(page, "First name").fill("Gina");
     await field(page, "Last name").fill("Grouped");
+    await addField(page, "Groups");
     const groups = page.getByRole("combobox", { name: "Groups" });
     await groups.click();
     await page.keyboard.type("Climbing");
@@ -519,6 +536,7 @@ test.describe("groups", () => {
     await openContact(page, "Bob Jones");
     await page.getByRole("button", { name: "Edit" }).click();
     await field(page, "Last name").fill("Jonas");
+    await addField(page, "Groups");
     await page.getByRole("combobox", { name: "Groups" }).click();
     await page.getByRole("option", { name: "Friends" }).click();
     await page.keyboard.press("Escape");
@@ -606,6 +624,9 @@ function dateRow(page: Page, label: string) {
 }
 
 async function fillDate(page: Page, label: string, date: { month: string; day: string; year: string }) {
+  if ((await page.getByRole("combobox", { name: `${label} month` }).count()) === 0) {
+    await addField(page, label);
+  }
   await page.getByRole("combobox", { name: `${label} month` }).click();
   await page.getByRole("option", { name: date.month, exact: true }).click();
   await field(page, `${label} day`).fill(date.day);
@@ -699,6 +720,7 @@ test.describe("contact dates", () => {
       await expect(page.getByRole("combobox", { name: "Birthday month" })).toHaveText("March");
       await expect(field(page, "Birthday day")).toHaveValue("15");
       await expect(field(page, "Birthday year")).toHaveValue("");
+      await addField(page, "Organization");
       await field(page, "Organization").fill(`${name} Inc`);
       await page.getByRole("button", { name: "Save" }).click();
       await expect(page.getByText(`${name} Inc`)).toBeVisible();
@@ -819,6 +841,7 @@ test.describe("contact dates", () => {
     await openContact(page, "Tess");
     await page.getByRole("button", { name: "Edit" }).click();
     await expect(page.getByText("Currently stored as “Summer of 2010”.")).toBeVisible();
+    await addField(page, "Organization");
     await field(page, "Organization").fill("Keep Co");
     await page.getByRole("button", { name: "Save" }).click();
     const saved = cardLines(await serverCard(account, (c) => c.includes("ORG:Keep Co")));
@@ -1099,6 +1122,7 @@ test.describe("contact photos", () => {
     for (const [, fn, version, , expected] of cards) {
       await openContact(page, fn);
       await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await addField(page, "Organization");
       await field(page, "Organization").fill(`${fn} Inc`);
       await page.getByRole("button", { name: "Save" }).click();
       await expect(page.getByText(`${fn} Inc`)).toBeVisible();
@@ -1513,5 +1537,103 @@ test.describe("vCard export", () => {
     const work = await download(page, () => page.getByRole("menuitem", { name: /Export Work Contacts/ }).click());
     expect(work.name).toBe("Work Contacts.vcf");
     expect(uids(work.content)).toEqual(["wendy"]);
+  });
+});
+
+test.describe("edit form fields", () => {
+  test("a new contact starts with name, phone and email, and adds the rest from a menu", async ({ page, account }) => {
+    await openAddressBook(page, account);
+    await page.getByRole("button", { name: "New contact" }).click();
+    for (const label of ["First name", "Last name", "Phone", "Email"]) {
+      await expect(field(page, label)).toBeVisible();
+    }
+    for (const label of ["Prefix", "Middle name", "Suffix", "Address", "Website", "IMPP", "Organization", "Note"]) {
+      await expect(field(page, label)).toHaveCount(0);
+    }
+    await expect(page.getByRole("combobox", { name: "Birthday month" })).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "Groups" })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Add field" }).click();
+    const menu = page.getByRole("menu");
+    await expect(menu.getByRole("menuitem")).toHaveText([
+      "Phone",
+      "Email",
+      "Address",
+      "Website",
+      "Instant messaging",
+      "Birthday",
+      "Anniversary",
+      "Organization",
+      "Title",
+      "Note",
+      "Groups",
+      "Prefix",
+      "Middle name",
+      "Suffix",
+    ]);
+    await page.keyboard.press("Escape");
+
+    await field(page, "First name").fill("Wanda");
+    await addField(page, "Website");
+    await expect(field(page, "Website")).toBeFocused();
+    await page.keyboard.type("https://wanda.example");
+    await addField(page, "Birthday");
+    await expect(page.getByRole("combobox", { name: "Birthday month" })).toBeVisible();
+    await page.getByRole("button", { name: "Add field" }).click();
+    await expect(menu.getByRole("menuitem", { name: "Birthday" })).toHaveCount(0);
+    await expect(menu.getByRole("menuitem", { name: "Website" })).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page.getByRole("heading", { name: "Wanda", exact: true })).toBeVisible();
+    await expect(panel(page).getByRole("link", { name: "https://wanda.example" })).toBeVisible();
+    const saved = await serverCard(account, (c) => /^FN:Wanda\r?$/m.test(c));
+    expect(saved).toMatch(/^URL;TYPE=home:https:\/\/wanda\.example\r?$/m);
+    expect(saved).not.toMatch(/^(TEL|EMAIL|BDAY)/m);
+  });
+
+  test("editing shows only the fields that have values", async ({ page, account }) => {
+    await addItem(account, CONTACTS, "bob", vcard({ uid: "bob", fn: "Bob Jones", tel: "+15550001", note: "Hi" }));
+    await openAddressBook(page, account);
+    await openContact(page, "Bob Jones");
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(field(page, "Phone")).toHaveValue("+15550001");
+    await expect(field(page, "Note")).toHaveValue("Hi");
+    for (const label of ["Email", "Address", "Website", "Organization", "Title", "Prefix"]) {
+      await expect(field(page, label)).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: "Remove phone number" }).click();
+    await expect(page.getByRole("heading", { name: "Phone numbers" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Save" }).click();
+    const saved = await serverCard(account, (c) => c.includes("UID:bob") && !c.includes("TEL"));
+    expect(saved).toContain("NOTE:Hi");
+  });
+
+  // https://github.com/etesync/etesync-web/issues/232
+  test("keeps fields it didn't edit exactly as they were", async ({ page, account }) => {
+    const kept = [
+      "N:Phone;Ivy;;;",
+      "item1.TEL;type=pref:+15550001",
+      "item1.X-ABLabel:_$!<Other>!$_",
+      "item2.EMAIL;type=INTERNET:ivy@example.com",
+      "item2.X-ABLabel:Google Talk",
+      "ORG:Acme;Research",
+      "item3.URL:https://ivy.example",
+      "item3.X-ABLabel:_$!<HomePage>!$_",
+    ];
+    await addItem(account, CONTACTS, "ios", rawCard("ios", "Ivy Phone", "3.0", ...kept));
+    await openAddressBook(page, account);
+    await openContact(page, "Ivy Phone");
+    await expect(page.getByText("Acme, Research")).toBeVisible();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(field(page, "Organization")).toHaveValue("Acme; Research");
+    await addField(page, "Note");
+    await field(page, "Note").fill("Edited");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    const saved = cardLines(await serverCard(account, (c) => c.includes("NOTE:Edited"))).map((x) => x.toLowerCase());
+    for (const line of [...kept, "FN:Ivy Phone"]) {
+      expect(saved).toContain(line.toLowerCase());
+    }
   });
 });
