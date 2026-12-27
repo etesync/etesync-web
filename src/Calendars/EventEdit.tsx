@@ -27,6 +27,8 @@ import { getCurrentTimezone } from "../helpers";
 
 import { EventType, timezoneLoadFromName } from "../pim-types";
 import RRule, { type RRuleOptions } from "../widgets/RRule";
+import TimeCombobox, { formatDuration } from "./TimeCombobox";
+import moment from "moment";
 
 import type { History } from "history";
 import type { CachedCollection } from "../Pim/helpers";
@@ -37,6 +39,18 @@ export interface NewEventLocationState {
   allDay?: boolean;
   title?: string;
   collectionUid?: string;
+}
+
+const startOptions = Array.from(Array(96)).map((_, i) => ({ minutes: i * 15 }));
+
+function minutesOf(date?: Date) {
+  return date ? date.getHours() * 60 + date.getMinutes() : undefined;
+}
+
+function withTime(date: Date, minutes: number) {
+  const ret = new Date(date);
+  ret.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+  return ret;
 }
 
 interface PropsType {
@@ -123,6 +137,10 @@ export default class EventEdit extends React.PureComponent<PropsType> {
           this.state.rrule.until = rruleProp.until;
         }
       }
+    }
+    if (this.props.item === undefined && !this.state.start) {
+      this.state.start = moment().add(1, "hour").startOf("hour").toDate();
+      this.state.end = moment(this.state.start).add(1, "hour").toDate();
     }
     if (this.props.duplicate || this.props.item === undefined) {
       this.state.uid = uuid.v4();
@@ -317,6 +335,25 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     }
 
     const title = this.props.item && !this.props.duplicate ? "Edit Event" : "New Event";
+    const { start, end, allDay } = this.state;
+    const startMinutes = minutesOf(start);
+    const sameDay = start && end && moment(start).isSame(end, "day");
+    const endOptions =
+      sameDay && startMinutes !== undefined
+        ? Array.from(Array(Math.max(0, Math.ceil((24 * 60 - startMinutes) / 15) - 1))).map((_, i) => {
+            const minutes = startMinutes + (i + 1) * 15;
+            return { minutes, detail: formatDuration(minutes - startMinutes) };
+          })
+        : startOptions;
+    let duration: string | undefined;
+    if (start && end && end >= start) {
+      if (allDay) {
+        const days = moment(end).startOf("day").diff(moment(start).startOf("day"), "days") + 1;
+        duration = days === 1 ? "1 day" : `${days} days`;
+      } else if (end > start) {
+        duration = formatDuration(Math.round((end.getTime() - start.getTime()) / 60000));
+      }
+    }
 
     return (
       <Sheet open onOpenChange={(open) => !open && this.requestClose()}>
@@ -387,27 +424,66 @@ export default class EventEdit extends React.PureComponent<PropsType> {
                 </Select>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="grid content-start gap-2">
+              <div className="grid gap-3">
+                <div className="grid gap-2">
                   <span className="text-sm font-medium">Starts</span>
-                  <DateTimePicker
-                    dateOnly={this.state.allDay}
-                    placeholder="Start"
-                    value={this.state.start}
-                    onChange={this.handleStartChange}
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <DateTimePicker
+                      dateOnly
+                      className="w-52"
+                      placeholder="Start date"
+                      value={this.state.start}
+                      onChange={(date?: Date) =>
+                        this.handleStartChange(
+                          date && withTime(date, minutesOf(this.state.start ?? this.lastValidStart) ?? 9 * 60)
+                        )
+                      }
+                    />
+                    {!this.state.allDay && (
+                      <TimeCombobox
+                        label="Start time"
+                        value={minutesOf(this.state.start)}
+                        options={startOptions}
+                        onChange={(minutes) =>
+                          this.handleStartChange(withTime(this.state.start ?? new Date(), minutes))
+                        }
+                      />
+                    )}
+                  </div>
                   {differentTimezone && this.state.start && (
                     <p className="text-xs text-muted-foreground">{inTimezone(this.state.start)}</p>
                   )}
                 </div>
-                <div className="grid content-start gap-2">
+                <div className="grid gap-2">
                   <span className="text-sm font-medium">Ends</span>
-                  <DateTimePicker
-                    dateOnly={this.state.allDay}
-                    placeholder="End"
-                    value={this.state.end}
-                    onChange={(date?: Date) => this.setState({ end: date })}
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <DateTimePicker
+                      dateOnly
+                      className="w-52"
+                      placeholder="End date"
+                      value={this.state.end}
+                      onChange={(date?: Date) =>
+                        this.setState({
+                          end: date && withTime(date, minutesOf(this.state.end) ?? minutesOf(this.state.start) ?? 0),
+                        })
+                      }
+                    />
+                    {!this.state.allDay && (
+                      <TimeCombobox
+                        label="End time"
+                        value={minutesOf(this.state.end)}
+                        options={endOptions}
+                        onChange={(minutes) =>
+                          this.setState({ end: withTime(this.state.end ?? this.state.start ?? new Date(), minutes) })
+                        }
+                      />
+                    )}
+                    {duration && (
+                      <output className="text-sm text-muted-foreground" aria-label="Duration">
+                        {duration}
+                      </output>
+                    )}
+                  </div>
                   {differentTimezone && this.state.end && (
                     <p className="text-xs text-muted-foreground">{inTimezone(this.state.end)}</p>
                   )}

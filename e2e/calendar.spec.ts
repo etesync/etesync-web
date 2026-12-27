@@ -100,21 +100,32 @@ function eventWithSummary(contents: string[], summary: string) {
 
 type PickerField = "Start" | "End";
 
-/** Picks a day in March 2026 (and optionally a time) using the date picker popover. */
-async function pickDateTime(page: Page, field: PickerField, d: { day: number; hour?: number; minute?: number }) {
-  await page.getByRole("button", { name: `change date (${field})` }).click();
-  const picker = page.getByRole("dialog", { name: `Pick ${field}` });
-  await picker.getByRole("button", { name: new RegExp(`March ${d.day}(st|nd|rd|th), 2026`) }).click();
-  if (d.hour !== undefined) {
-    const time = `${String(d.hour).padStart(2, "0")}:${String(d.minute ?? 0).padStart(2, "0")}`;
-    await picker.getByLabel("Time").fill(time);
-  }
-  await picker.getByRole("button", { name: "Done" }).click();
-  await expect(picker).toBeHidden();
+function timeText(hour: number, minute = 0) {
+  const h = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
 }
 
+/** Picks a day in March 2026 with the date picker popover, and optionally types a time. */
+async function pickDateTime(page: Page, field: PickerField, d: { day: number; hour?: number; minute?: number }) {
+  await page.getByRole("button", { name: `change date (${field} date)` }).click();
+  const picker = page.getByRole("dialog", { name: `Pick ${field} date` });
+  await picker.getByRole("button", { name: new RegExp(`March ${d.day}(st|nd|rd|th), 2026`) }).click();
+  await picker.getByRole("button", { name: "Done" }).click();
+  await expect(picker).toBeHidden();
+  if (d.hour !== undefined) {
+    const time = page.getByRole("combobox", { name: `${field} time` });
+    await time.fill(timeText(d.hour, d.minute));
+    await time.press("Tab");
+  }
+}
+
+/** Checks the date field, and the time field if the value has a time ("03/12/2026 1:00 PM"). */
 async function expectDateTime(page: Page, field: PickerField, value: string) {
-  await expect(page.getByLabel(field, { exact: true })).toHaveValue(value);
+  const [date, ...time] = value.split(" ");
+  await expect(page.getByLabel(`${field} date`, { exact: true })).toHaveValue(date);
+  if (time.length > 0) {
+    await expect(page.getByRole("combobox", { name: `${field} time` })).toHaveValue(time.join(" "));
+  }
 }
 
 async function pickTimezone(page: Page, zone: string) {
@@ -642,7 +653,7 @@ test.describe("calendar", () => {
 
     await page.getByPlaceholder("Enter title").fill("Lunch with Bob");
     await pickDateTime(page, "Start", { day: 12, hour: 12, minute: 30 });
-    await expectDateTime(page, "End", "03/12/2026 1:00 PM");
+    await expectDateTime(page, "End", "03/12/2026 1:30 PM");
     await pickDateTime(page, "End", { day: 12, hour: 14, minute: 0 });
     await page.getByPlaceholder("Add location").fill("Cafe");
     await page.getByPlaceholder("Add description").fill("Bring the notes");
@@ -667,14 +678,18 @@ test.describe("calendar", () => {
     await startNewEvent(page);
 
     await page.getByPlaceholder("Enter title").fill("Typed");
-    const start = page.getByLabel("Start", { exact: true });
-    await start.fill("03/12/2026 12:30 PM");
-    await expect(start).toHaveValue("03/12/2026 12:30 PM");
+    const start = page.getByLabel("Start date", { exact: true });
+    await start.fill("03/12/2026");
+    await expect(start).toHaveValue("03/12/2026");
+    const time = page.getByRole("combobox", { name: "Start time" });
+    await time.fill("12:30pm");
+    await time.press("Tab");
+    await expect(time).toHaveValue("12:30 PM");
     await save(page);
 
     const ics = eventWithSummary(await eventsOnServer(account), "Typed");
     expect(ics).toContain("DTSTART;TZID=Europe/Berlin:20260312T123000");
-    expect(ics).toContain("DTEND;TZID=Europe/Berlin:20260312T130000");
+    expect(ics).toContain("DTEND;TZID=Europe/Berlin:20260312T133000");
   });
 
   test("moving the start keeps the duration, also while typing", async ({ page, account }) => {
@@ -689,14 +704,91 @@ test.describe("calendar", () => {
     await pickDateTime(page, "Start", { day: 13, hour: 15, minute: 0 });
     await expectDateTime(page, "End", "03/13/2026 4:30 PM");
 
-    const start = page.getByLabel("Start", { exact: true });
+    const start = page.getByLabel("Start date", { exact: true });
     await start.clear();
-    await start.pressSequentially("03/16/2026 9:00 AM");
+    await start.pressSequentially("03/16/2026");
+    await expectDateTime(page, "End", "03/16/2026 4:30 PM");
+    const time = page.getByRole("combobox", { name: "Start time" });
+    await time.clear();
+    await time.pressSequentially("9:00 AM");
     await expectDateTime(page, "End", "03/16/2026 10:30 AM");
+    await time.press("Tab");
     await save(page);
 
     await openEvent(page, "Review");
     await expect(page.getByText("Monday, March 16, 2026 9:00 AM - 10:30 AM")).toBeVisible();
+  });
+
+  test("picks times from 15-minute lists, showing durations for the end", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+    await page.getByPlaceholder("Enter title").fill("Listed");
+    await pickDateTime(page, "Start", { day: 12 });
+
+    await page.getByRole("combobox", { name: "Start time" }).click();
+    const startList = page.getByRole("listbox", { name: "Start time" });
+    await expect(startList.getByRole("option")).toHaveCount(96);
+    await expect(startList.getByRole("option").first()).toHaveAccessibleName("12:00 AM");
+    await startList.getByRole("option", { name: "2:15 PM", exact: true }).click();
+    await expect(startList).toBeHidden();
+    await expectDateTime(page, "Start", "03/12/2026 2:15 PM");
+    await expectDateTime(page, "End", "03/12/2026 3:15 PM");
+    await expect(page.getByRole("status", { name: "Duration" })).toHaveText("1 h");
+
+    await page.getByRole("combobox", { name: "End time" }).click();
+    const endList = page.getByRole("listbox", { name: "End time" });
+    await expect(endList.getByRole("option").first()).toHaveAccessibleName("2:30 PM (15 min)");
+    await endList.getByRole("option", { name: "3:45 PM (1 h 30 min)" }).click();
+    await expect(page.getByRole("status", { name: "Duration" })).toHaveText("1 h 30 min");
+    await save(page);
+
+    const ics = eventWithSummary(await eventsOnServer(account), "Listed");
+    expect(ics).toContain("DTSTART;TZID=Europe/Berlin:20260312T141500");
+    expect(ics).toContain("DTEND;TZID=Europe/Berlin:20260312T154500");
+  });
+
+  test("the time lists work with the keyboard and accept typed times", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+    await page.getByPlaceholder("Enter title").fill("Keyed");
+    await expectDateTime(page, "Start", "03/11/2026 11:00 AM");
+
+    const start = page.getByRole("combobox", { name: "Start time" });
+    await start.focus();
+    await expect(start).toHaveAttribute("aria-expanded", "true");
+    await start.press("ArrowDown");
+    await start.press("ArrowDown");
+    await start.press("Enter");
+    await expectDateTime(page, "Start", "03/11/2026 11:30 AM");
+    await expectDateTime(page, "End", "03/11/2026 12:30 PM");
+
+    const end = page.getByRole("combobox", { name: "End time" });
+    await end.fill("4pm");
+    await end.press("Tab");
+    await expect(end).toHaveValue("4:00 PM");
+    await expect(page.getByRole("status", { name: "Duration" })).toHaveText("4 h 30 min");
+
+    await end.fill("half past nope");
+    await expect(end).toHaveAttribute("aria-invalid", "true");
+    await end.fill("16:10");
+    await end.press("Tab");
+    await save(page);
+
+    const ics = eventWithSummary(await eventsOnServer(account), "Keyed");
+    expect(ics).toContain("DTSTART;TZID=Europe/Berlin:20260311T113000");
+    expect(ics).toContain("DTEND;TZID=Europe/Berlin:20260311T161000");
+  });
+
+  test("all-day hides the times and shows the number of days", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+    await page.getByRole("checkbox", { name: "All Day" }).check();
+    await expect(page.getByRole("combobox", { name: "Start time" })).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "End time" })).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "Timezone" })).toHaveCount(0);
+    await pickDateTime(page, "Start", { day: 16 });
+    await pickDateTime(page, "End", { day: 17 });
+    await expect(page.getByRole("status", { name: "Duration" })).toHaveText("2 days");
   });
 
   test("creates an all-day event", async ({ page, account }) => {
@@ -1016,6 +1108,7 @@ test.describe("calendar", () => {
     await startNewEvent(page);
 
     await page.getByPlaceholder("Enter title").fill("No Time");
+    await page.getByLabel("Start date", { exact: true }).clear();
     await page.getByRole("button", { name: "Save" }).click();
 
     await expect(page.getByText(/start and end time must be set/)).toBeVisible();
