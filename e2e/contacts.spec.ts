@@ -1438,3 +1438,80 @@ test.describe("multi-select on touch screens", () => {
     await expect(page.getByRole("toolbar", { name: "Selected contacts" })).toContainText("2 selected");
   });
 });
+
+async function download(page: Page, action: () => Promise<void>) {
+  const pending = page.waitForEvent("download");
+  await action();
+  const file = await pending;
+  const fs = await import("node:fs/promises");
+  return { name: file.suggestedFilename(), content: await fs.readFile((await file.path())!, "utf8") };
+}
+
+function uids(vcf: string) {
+  return Array.from(unfold(vcf).matchAll(/^UID:(.*)\r$/gm), (m) => m[1]).sort();
+}
+
+// https://github.com/etesync/etesync-web/issues/220
+test.describe("vCard export", () => {
+  test("exports a single contact from its panel", async ({ page, account }) => {
+    const photo = "/9j/4AAQSkZJRgABAQ".padEnd(300, "A");
+    await addItem(
+      account,
+      CONTACTS,
+      "tara",
+      rawCard("tara", "Tara Three", "3.0", "TEL;TYPE=CELL:+15550001", `PHOTO;ENCODING=b;TYPE=JPEG:${photo}`)
+    );
+    await addItem(account, CONTACTS, "bob", vcard({ uid: "bob", fn: "Bob Jones" }));
+    await openAddressBook(page, account);
+    await openContact(page, "Tara Three");
+
+    const file = await download(page, async () => {
+      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: "Export as vCard" }).click();
+    });
+    expect(file.name).toBe("Tara Three.vcf");
+    expect(file.content.startsWith("BEGIN:VCARD\r\nVERSION:3.0\r\n")).toBe(true);
+    expect(file.content.endsWith("END:VCARD\r\n")).toBe(true);
+    expect(file.content.match(/BEGIN:VCARD/g)).toHaveLength(1);
+    expect(file.content).toContain("FN:Tara Three\r\n");
+    expect(file.content).toContain("TEL;TYPE=CELL:+15550001\r\n");
+    expect(photoLine(file.content)).toBe(`PHOTO;ENCODING=b;TYPE=JPEG:${photo}`);
+  });
+
+  test("exports the selected contacts", async ({ page, account }) => {
+    await seedFive(account);
+    await openAddressBook(page, account);
+    await contactList(page).getByRole("button", { name: "Bob Jones" }).hover();
+    await checkbox(page, "Bob Jones").click();
+    await checkbox(page, "Dave Brown").click();
+    const file = await download(page, () =>
+      page.getByRole("toolbar", { name: "Selected contacts" }).getByRole("button", { name: "Export selected" }).click()
+    );
+    expect(file.name).toBe("Contacts.vcf");
+    expect(file.content.match(/BEGIN:VCARD\r\n/g)).toHaveLength(2);
+    expect(file.content.match(/END:VCARD\r\n/g)).toHaveLength(2);
+    expect(uids(file.content)).toEqual(["bob", "dave"]);
+  });
+
+  test("exports a whole address book, groups included", async ({ page, account }) => {
+    await seedContacts(account);
+    await addItem(account, CONTACTS, "friends", groupCard({ uid: "friends", fn: "Friends", members: ["alice"] }));
+    await createCollection(account, COL_TYPES.contacts, "Work Contacts");
+    await addItem(account, "Work Contacts", "wendy", vcard({ uid: "wendy", fn: "Wendy Work" }));
+    await openAddressBook(page, account);
+
+    await page.getByRole("button", { name: "Address book options" }).click();
+    await expect(page.getByRole("menuitem", { name: /Export My Contacts/ })).toContainText("3");
+    const file = await download(page, () => page.getByRole("menuitem", { name: /Export My Contacts/ }).click());
+    expect(file.name).toBe("My Contacts.vcf");
+    expect(uids(file.content)).toEqual(["alice", "bob", "carol", "friends"]);
+    expect(file.content).toContain("MEMBER:urn:uuid:alice");
+    const onServer = (await serverCards(account)).map((c) => c.match(/^UID:(.*?)\r?$/m)![1]).sort();
+    expect(uids(file.content)).toEqual(onServer);
+
+    await page.getByRole("button", { name: "Address book options" }).click();
+    const work = await download(page, () => page.getByRole("menuitem", { name: /Export Work Contacts/ }).click());
+    expect(work.name).toBe("Work Contacts.vcf");
+    expect(uids(work.content)).toEqual(["wendy"]);
+  });
+});

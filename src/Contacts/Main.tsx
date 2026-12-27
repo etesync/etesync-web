@@ -6,13 +6,14 @@ import { Switch, Route, useHistory } from "react-router";
 
 import * as Etebase from "etebase";
 
-import { EllipsisVerticalIcon, HistoryIcon, PencilIcon, Trash2Icon, UserRoundIcon } from "lucide-react";
+import { DownloadIcon, EllipsisVerticalIcon, HistoryIcon, PencilIcon, Trash2Icon, UserRoundIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -32,6 +33,7 @@ import ConfirmationDialog from "../widgets/ConfirmationDialog";
 import ContactEdit from "./ContactEdit";
 import GroupEdit from "./GroupEdit";
 import ContactPanel, { EmptyPanel } from "./Panel";
+import { downloadVcf } from "./export";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +62,7 @@ type Entries = Map<string, Map<string, ContactType>>;
 function ViewActions(props: {
   item: ContactType;
   readOnly: boolean;
+  onExport: () => void;
   onEdit: () => void;
   onHistory: () => void;
   onDelete: () => void;
@@ -87,6 +90,12 @@ function ViewActions(props: {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {!props.item.group && (
+            <DropdownMenuItem onSelect={props.onExport}>
+              <DownloadIcon />
+              Export as vCard
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem variant="destructive" disabled={props.readOnly} onSelect={props.onDelete}>
             <Trash2Icon />
             Delete {noun}
@@ -387,6 +396,7 @@ export default function ContactsMain() {
             onEdit={() => history.push(itemRoute(item, true))}
             onHistory={() => history.push(routeResolver.getRoute("pim.contacts._id.log", { itemUid: navigationUid }))}
             onDelete={() => setDeleting(item)}
+            onExport={() => downloadVcf([item], item.fn)}
           />
         }
       >
@@ -491,6 +501,44 @@ export default function ContactsMain() {
                     groupOptions={groupOptions}
                     onAddCheckedToGroup={addCheckedToGroup}
                     onDeleteChecked={() => setDeletingChecked(true)}
+                    onExportChecked={() => {
+                      const contacts = checkedContacts();
+                      downloadVcf(contacts, contacts.length === 1 ? contacts[0].fn : "Contacts");
+                    }}
+                    menu={
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="shrink-0"
+                            aria-label="Address book options"
+                            title="Address book options"
+                          >
+                            <EllipsisVerticalIcon />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="min-w-56">
+                          <DropdownMenuLabel>Export as vCard</DropdownMenuLabel>
+                          {cachedCollections.map((col) => {
+                            const colEntries = Array.from(entries.get(col.collection.uid)?.values() ?? []);
+                            return (
+                              <DropdownMenuItem
+                                key={col.collection.uid}
+                                disabled={colEntries.length === 0}
+                                onSelect={() => downloadVcf(colEntries, col.metadata.name ?? "Contacts")}
+                              >
+                                <DownloadIcon />
+                                <span className="flex-1">Export {col.metadata.name}</span>
+                                <span className="text-xs text-muted-foreground tabular-nums">
+                                  {colEntries.filter((x) => !x.group).length}
+                                </span>
+                              </DropdownMenuItem>
+                            );
+                          })}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    }
                   />
                 </div>
                 {panel ?? (

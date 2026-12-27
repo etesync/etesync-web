@@ -30,6 +30,8 @@ interface PropsType {
   groupOptions: GroupOption[];
   onAddCheckedToGroup: (group: ContactType) => void;
   onDeleteChecked: () => void;
+  onExportChecked: () => void;
+  menu?: React.ReactNode;
 }
 
 function EmptyState(props: { icon: React.ReactNode; title: string; description?: string }) {
@@ -98,6 +100,7 @@ export default function SearchableAddressBook(props: PropsType) {
             }
             onAddToGroup={props.onAddCheckedToGroup}
             onDelete={props.onDeleteChecked}
+            onExport={props.onExportChecked}
           />
         ) : (
           <Toolbar searchTerm={searchQuery} setSearchTerm={setSearchQuery} />
@@ -111,6 +114,7 @@ export default function SearchableAddressBook(props: PropsType) {
         >
           <UserRoundPlusIcon />
         </Button>
+        {props.menu}
       </div>
       <div className="shrink-0 border-b lg:hidden">
         <Sidebar

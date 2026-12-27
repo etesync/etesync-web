@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { ListChecksIcon, TagIcon, Trash2Icon, XIcon } from "lucide-react";
+import { DownloadIcon, ListChecksIcon, TagIcon, Trash2Icon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +26,7 @@ interface PropsType {
   onSelectAll: () => void;
   onAddToGroup: (group: ContactType) => void;
   onDelete: () => void;
+  onExport: () => void;
 }
 
 export default function SelectionBar(props: PropsType) {
@@ -63,6 +64,15 @@ export default function SelectionBar(props: PropsType) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Export selected"
+        title="Export selected as vCard"
+        onClick={props.onExport}
+      >
+        <DownloadIcon />
+      </Button>
       <Button
         variant="ghost"
         size="icon-sm"
