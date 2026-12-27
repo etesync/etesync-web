@@ -44,6 +44,16 @@ function sortLastModifiedDate(aIn: TaskType, bIn: TaskType) {
   return a > b ? -1 : a < b ? 1 : 0;
 }
 
+function createdTime(task: TaskType) {
+  const time = (task.component.getFirstPropertyValue("created") ??
+    task.component.getFirstPropertyValue("dtstamp")) as ICAL.Time | null;
+  return time?.toJSDate().getTime() ?? 0;
+}
+
+function sortCreated(a: TaskType, b: TaskType) {
+  return createdTime(b) - createdTime(a);
+}
+
 function sortDueDate(aIn: TaskType, bIn: TaskType) {
   const impossiblyLargeDate = 8640000000000000;
   const a = aIn.dueDate?.toJSDate() ?? new Date(impossiblyLargeDate);
@@ -82,6 +92,9 @@ function getSortFunction(sortOrder: string) {
       break;
     case "title":
       sortFunctions.push(sortTitle);
+      break;
+    case "created":
+      sortFunctions.push(sortCreated);
       break;
     case "lastModifiedDate":
       // Do nothing because it's the last sort function anyway

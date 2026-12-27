@@ -706,6 +706,41 @@ test("sorts tasks by the chosen order", async ({ page, account }) => {
   await expectOrder(page, ["Bravo", "Charlie", "Alpha"]);
 });
 
+test("sorts tasks by creation time, falling back to DTSTAMP", async ({ page, account }) => {
+  const todo = (uid: string, summary: string, lines: string[]) =>
+    [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//etesync-web e2e//EN",
+      "BEGIN:VTODO",
+      `UID:${uid}`,
+      `SUMMARY:${summary}`,
+      ...lines,
+      "END:VTODO",
+      "END:VCALENDAR",
+    ].join("\r\n");
+  await seedAndOpen(page, account, [
+    ["a", todo("a", "Oldest", ["DTSTAMP:20300105T090000Z", "CREATED:20200101T090000Z"])],
+    ["b", todo("b", "Newest", ["DTSTAMP:20200105T090000Z", "CREATED:20250301T090000Z"])],
+    ["c", todo("c", "Middle by stamp", ["DTSTAMP:20221010T090000Z"])],
+    ["d", todo("d", "No dates", [])],
+  ]);
+
+  await sortBy(page, "Title");
+  await expectOrder(page, ["Middle by stamp", "Newest", "No dates", "Oldest"]);
+  await sortBy(page, "Created");
+  await expectOrder(page, ["Newest", "Middle by stamp", "Oldest", "No dates"]);
+
+  await page.getByRole("button", { name: "Sort" }).click();
+  await expect(page.getByRole("menuitem", { name: "Created" }).locator("svg").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const input = page.getByLabel("Add a new task");
+  await input.fill("Just added");
+  await input.press("Enter");
+  await expectOrder(page, ["Just added", "Newest", "Middle by stamp"]);
+});
+
 test("searches tasks by title and description, including completed ones", async ({ page, account }) => {
   await seedAndOpen(page, account, [
     ["t1", vtodo({ uid: "t1", summary: "Renew passport", description: "Bring photos" })],

@@ -41,6 +41,7 @@ const sortOptions = [
   { name: "priority", label: "Priority" },
   { name: "title", label: "Title" },
   { name: "lastModifiedDate", label: "Last Modified" },
+  { name: "created", label: "Created" },
 ];
 
 interface PropsType {
