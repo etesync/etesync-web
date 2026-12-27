@@ -983,3 +983,96 @@ test.describe("smart lists", () => {
     expect(ical).not.toContain("DUE");
   });
 });
+
+test.describe("quick add", () => {
+  function recognized(page: Page) {
+    return page.getByRole("list", { name: "Recognized" });
+  }
+
+  test("recognizes dates, priorities and tags as you type and saves them", async ({ page, account }) => {
+    await loginWithPickerToday(page, account);
+    const input = page.getByLabel("Add a new task");
+
+    await input.pressSequentially("Call mom tomorrow 5pm");
+    await expect(recognized(page).getByRole("listitem")).toHaveText(["Due Tomorrow 5:00 PM"]);
+    await input.pressSequentially(" !high #family");
+    await expect(recognized(page).getByRole("listitem")).toHaveText([
+      "Due Tomorrow 5:00 PM",
+      "High priority",
+      "#family",
+    ]);
+    await input.press("Enter");
+
+    await expect(input).toHaveValue("");
+    await expect(recognized(page)).toHaveCount(0);
+    await expect(taskInList(page, "Call mom")).toBeVisible();
+    await expect.poll(() => serverTask(account, "Call mom")).toBeTruthy();
+    let ical = unfold((await serverTask(account, "Call mom"))!);
+    expect(ical).toMatch(/DUE;TZID=Europe\/Berlin:20300111T170000\r\n/);
+    expect(ical).toContain("PRIORITY:1\r\n");
+    expect(ical).toContain("CATEGORIES:family\r\n");
+
+    await input.fill("Dentist Jan 15 !3");
+    await expect(recognized(page).getByRole("listitem")).toHaveText(["Due Tuesday", "Low priority"]);
+    await input.press("Enter");
+    await expect.poll(() => serverTask(account, "Dentist")).toBeTruthy();
+    ical = unfold((await serverTask(account, "Dentist"))!);
+    expect(ical).toContain("DUE;VALUE=DATE:20300115\r\n");
+    expect(ical).toContain("PRIORITY:9\r\n");
+    expect(ical).not.toContain("CATEGORIES");
+
+    await input.fill("Plan sprint next week");
+    await expect(recognized(page).getByRole("listitem")).toHaveText(["Due Monday"]);
+    await input.press("Enter");
+    await expect.poll(() => serverTask(account, "Plan sprint")).toContain("DUE;VALUE=DATE:20300114\r\n");
+  });
+
+  test("leaves titles with numbers and month names alone, and can keep a recognized date as text", async ({
+    page,
+    account,
+  }) => {
+    await loginWithPickerToday(page, account);
+    const input = page.getByLabel("Add a new task");
+
+    await input.fill("Ask May about the 3 apples for issue #12");
+    await expect(recognized(page)).toHaveCount(0);
+    await input.press("Enter");
+    await expect.poll(() => serverTask(account, "Ask May about the 3 apples for issue #12")).toBeTruthy();
+    const ical = unfold((await serverTask(account, "Ask May about the 3 apples for issue #12"))!);
+    expect(ical).not.toContain("DUE");
+    expect(ical).not.toContain("CATEGORIES");
+
+    await input.fill("Visit the Friday market #weekend");
+    await expect(recognized(page).getByRole("listitem")).toHaveText(["Due Tomorrow", "#weekend"]);
+    await recognized(page).getByRole("button", { name: 'Keep "Due Tomorrow" in the title' }).click();
+    await expect(recognized(page).getByRole("listitem")).toHaveText(["#weekend"]);
+    await input.press("Enter");
+    await expect.poll(() => serverTask(account, "Visit the Friday market")).toBeTruthy();
+    const kept = unfold((await serverTask(account, "Visit the Friday market"))!);
+    expect(kept).not.toContain("DUE");
+    expect(kept).toContain("CATEGORIES:weekend");
+  });
+
+  test("reads dates the way the chosen locale writes them", async ({ page, account }) => {
+    await loginWithPickerToday(page, account);
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await page
+      .getByRole("button", { name: "Settings", exact: true })
+      .or(page.getByRole("link", { name: "Settings", exact: true }))
+      .click();
+    await page.getByRole("combobox", { name: /^Locale/ }).click();
+    await page.getByRole("option", { name: "English (United Kingdom)" }).click();
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await page
+      .getByRole("button", { name: "Main", exact: true })
+      .or(page.getByRole("link", { name: "Main", exact: true }))
+      .click();
+    await openTasks(page);
+
+    const input = page.getByLabel("Add a new task");
+    await input.fill("Party 2/3 18:30");
+    await expect(recognized(page).getByRole("listitem")).toHaveText(["Due Mar 2 18:30"]);
+    await input.press("Enter");
+    await expect.poll(() => serverTask(account, "Party")).toMatch(/DUE;TZID=Europe\/Berlin:20300302T183000\r\n/);
+  });
+});
