@@ -1197,3 +1197,71 @@ test.describe("A-Z list", () => {
     await expect(page.getByRole("heading", { name: "Z0025 Person", exact: true })).toBeVisible();
   });
 });
+
+test.describe("quick actions", () => {
+  test("links phone numbers, emails, addresses and websites", async ({ page, account }) => {
+    await addItem(
+      account,
+      CONTACTS,
+      "jane",
+      rawCard(
+        "jane",
+        "Jane Doe",
+        "4.0",
+        "TEL;TYPE=cell:+1 (555) 123-4567",
+        "EMAIL;TYPE=work:jane@work.example",
+        "ADR;TYPE=home:;;1 Main St;Springfield;;12345;USA",
+        "URL:https://jane.example/blog"
+      )
+    );
+    await openAddressBook(page, account);
+    await openContact(page, "Jane Doe");
+    const details = panel(page);
+
+    await expect(details.getByRole("link", { name: "+1 (555) 123-4567", exact: true })).toHaveAttribute(
+      "href",
+      "tel:+15551234567"
+    );
+    await expect(details.getByRole("link", { name: "Call +1 (555) 123-4567" })).toHaveAttribute(
+      "href",
+      "tel:+15551234567"
+    );
+    await expect(details.getByRole("link", { name: "Email jane@work.example" })).toHaveAttribute(
+      "href",
+      "mailto:jane@work.example"
+    );
+    const map = details.getByRole("link", { name: "Show 1 Main St, Springfield, 12345, USA on a map" });
+    await expect(map).toHaveAttribute(
+      "href",
+      "https://www.openstreetmap.org/search?query=1%20Main%20St%2C%20Springfield%2C%2012345%2C%20USA"
+    );
+    await expect(map).toHaveAttribute("target", "_blank");
+    const site = details.getByRole("link", { name: "https://jane.example/blog", exact: true });
+    await expect(site).toHaveAttribute("href", "https://jane.example/blog");
+    await expect(site).toHaveAttribute("target", "_blank");
+    await expect(details.getByText("url", { exact: true })).toHaveCount(0);
+  });
+
+  test("copies values to the clipboard with a confirmation", async ({ page, account }) => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await addItem(
+      account,
+      CONTACTS,
+      "jane",
+      rawCard("jane", "Jane Doe", "4.0", "TEL;TYPE=cell:+15551234567", "EMAIL;TYPE=work:jane@work.example")
+    );
+    await openAddressBook(page, account);
+    await openContact(page, "Jane Doe");
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+
+    await panel(page).getByRole("button", { name: "Copy phone number" }).click();
+    const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Copied to clipboard" });
+    await expect(toast).toBeVisible();
+    await expect(toast).toContainText("+15551234567");
+    expect(await clipboard()).toBe("+15551234567");
+
+    await panel(page).getByRole("button", { name: "Copy email address" }).focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(clipboard).toBe("jane@work.example");
+  });
+});

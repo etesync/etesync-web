@@ -8,19 +8,26 @@ import {
   CakeIcon,
   CheckIcon,
   CopyIcon,
+  GlobeIcon,
   HeartIcon,
   InfoIcon,
   MailIcon,
+  MapIcon,
   MapPinIcon,
   MessageCircleIcon,
+  PhoneCallIcon,
   PhoneIcon,
+  SendIcon,
   StickyNoteIcon,
   TagIcon,
   UsersIcon,
 } from "lucide-react";
 
+import { toast } from "sonner";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import { Avatar } from "../widgets/Avatar";
 
@@ -29,7 +36,7 @@ import type { ContactType } from "../pim-types";
 import { photoUrl } from "./photo";
 import { contactDates, customDateLabelProps, formatContactDate } from "./dates";
 
-function CopyButton(props: { text: string }) {
+function CopyButton(props: { text: string; label: string }) {
   const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
@@ -45,12 +52,15 @@ function CopyButton(props: { text: string }) {
       variant="ghost"
       size="icon-sm"
       className="text-muted-foreground"
-      aria-label={copied ? "Copied" : "Copy"}
-      title={copied ? "Copied" : "Copy"}
+      aria-label={`Copy ${props.label}`}
+      title={`Copy ${props.label}`}
       onClick={() => {
         navigator.clipboard?.writeText(props.text).then(
-          () => setCopied(true),
-          () => undefined
+          () => {
+            setCopied(true);
+            toast.success("Copied to clipboard", { description: props.text, duration: 2500 });
+          },
+          () => toast.error("Couldn't copy to the clipboard")
         );
       }}
     >
@@ -59,11 +69,20 @@ function CopyButton(props: { text: string }) {
   );
 }
 
+interface ActionType {
+  label: string;
+  href: string;
+  icon: React.ReactNode;
+}
+
 interface RowType {
   primary: string;
   secondary?: string;
   href?: string;
-  copy?: boolean;
+  external?: boolean;
+  /** What the copy button copies, e.g. "phone number"; no copy button if unset. */
+  copy?: string;
+  action?: ActionType;
   multiline?: boolean;
 }
 
@@ -88,7 +107,11 @@ function Rows(props: { rows: RowType[] }) {
         <li key={idx} className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             {row.href ? (
-              <a href={row.href} className="break-words text-link hover:underline">
+              <a
+                href={row.href}
+                className={cn("break-words text-link hover:underline", row.multiline && "whitespace-pre-wrap")}
+                {...(row.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+              >
                 {row.primary}
               </a>
             ) : (
@@ -96,7 +119,21 @@ function Rows(props: { rows: RowType[] }) {
             )}
             {row.secondary && <span className="ml-2 text-sm text-muted-foreground">{row.secondary}</span>}
           </div>
-          {row.copy && <CopyButton text={row.primary} />}
+          {row.action && (
+            <Button
+              asChild
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground"
+              aria-label={row.action.label}
+              title={row.action.label}
+            >
+              <a href={row.action.href} {...(row.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+                {row.action.icon}
+              </a>
+            </Button>
+          )}
+          {row.copy && <CopyButton text={row.primary} label={row.copy} />}
         </li>
       ))}
     </ul>
@@ -129,6 +166,7 @@ function typeLabel(prop: ICAL.Property) {
 
 const handledProps = [
   "tel",
+  "url",
   "email",
   "impp",
   "adr",
@@ -175,12 +213,31 @@ export default function Contact(props: PropsType) {
   }
 
   const phones = rows("tel", (value, prop) => {
-    const primary = valueToString(value);
-    return { primary, secondary: typeLabel(prop), href: `tel:${primary.replace(/^tel:/, "")}`, copy: true };
+    const primary = valueToString(value).replace(/^tel:/i, "");
+    const href = `tel:${primary.replace(/[\s().-]/g, "")}`;
+    return {
+      primary,
+      secondary: typeLabel(prop),
+      href,
+      copy: "phone number",
+      action: { label: `Call ${primary}`, href, icon: <PhoneCallIcon /> },
+    };
   });
   const emails = rows("email", (value, prop) => {
     const primary = valueToString(value);
-    return { primary, secondary: typeLabel(prop), href: `mailto:${primary}`, copy: true };
+    const href = `mailto:${primary}`;
+    return {
+      primary,
+      secondary: typeLabel(prop),
+      href,
+      copy: "email address",
+      action: { label: `Email ${primary}`, href, icon: <SendIcon /> },
+    };
+  });
+  const websites = rows("url", (value, prop) => {
+    const primary = valueToString(value);
+    const href = /^https?:\/\//i.test(primary) ? primary : undefined;
+    return { primary, secondary: typeLabel(prop), href, external: true, copy: "website" };
   });
   const impps = rows("impp", (value) => {
     const raw = valueToString(value);
@@ -189,15 +246,22 @@ export default function Contact(props: PropsType) {
       primary: raw.substring(sep + 1),
       secondary: sep > 0 ? capitalize(raw.substring(0, sep)) : undefined,
       href: raw,
-      copy: true,
+      copy: "address",
     };
   });
-  const addresses = rows("adr", (value, prop) => ({
-    primary: valueToString(value),
-    secondary: typeLabel(prop),
-    copy: true,
-    multiline: true,
-  }));
+  const addresses = rows("adr", (value, prop) => {
+    const primary = valueToString(value);
+    const href = `https://www.openstreetmap.org/search?query=${encodeURIComponent(primary)}`;
+    return {
+      primary,
+      secondary: typeLabel(prop),
+      href,
+      external: true,
+      copy: "address",
+      action: { label: `Show ${primary} on a map`, href, icon: <MapIcon /> },
+      multiline: true,
+    };
+  });
   const dates: RowType[] = contactDates(comp).map((x) => ({
     primary: x.date ? formatContactDate(x.date) : x.raw,
     secondary: x.label,
@@ -215,7 +279,7 @@ export default function Contact(props: PropsType) {
     .filter((x) => x)
     .join(" · ");
   const empty =
-    [phones, emails, impps, addresses, dates, others].every((x) => x.length === 0) &&
+    [phones, emails, websites, impps, addresses, dates, others].every((x) => x.length === 0) &&
     !note &&
     !groups?.length &&
     !members;
@@ -246,6 +310,11 @@ export default function Contact(props: PropsType) {
         {emails.length > 0 && (
           <Section title="Email" icon={<MailIcon />}>
             <Rows rows={emails} />
+          </Section>
+        )}
+        {websites.length > 0 && (
+          <Section title="Website" icon={<GlobeIcon />}>
+            <Rows rows={websites} />
           </Section>
         )}
         {impps.length > 0 && (
