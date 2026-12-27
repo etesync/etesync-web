@@ -32,6 +32,7 @@ import { type CachedCollection, defaultColor } from "../Pim/helpers";
 import { pushMessage, setSettings } from "../store/actions";
 import { useAppDispatch } from "../store";
 import { useMediaQuery } from "./useMediaQuery";
+import ConfirmationDialog from "../widgets/ConfirmationDialog";
 
 function sortCompleted(a: TaskType, b: TaskType) {
   return !!a.finished === !!b.finished ? 0 : a.finished ? 1 : -1;
@@ -126,6 +127,7 @@ interface PropsType {
   onAddSubtask: (entry: TaskType) => void;
   onItemSave: (item: PimType, journalUid: string, originalItem?: PimType) => Promise<void>;
   onNewTask: () => void;
+  onDeleteTasks: (tasks: TaskType[]) => Promise<void>;
   selected?: string;
   panelOpen: boolean;
 }
@@ -142,6 +144,7 @@ export default function TaskList(props: PropsType) {
   const [sidebarHidden, setSidebarHidden] = React.useState(false);
   const [sidebarSheetOpen, setSidebarSheetOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(loadCollapsed);
+  const [confirmClear, setConfirmClear] = React.useState(false);
 
   const { onItemClick, onAddSubtask, selected } = props;
 
@@ -336,6 +339,27 @@ export default function TaskList(props: PropsType) {
   } else if (activeFilter === "overdue") {
     title = "Overdue";
   }
+  const completedInView = props.entries.filter(
+    (x) => x.finished && writableCollections.has(x.collectionUid!) && matchesFilter(x, activeFilter)
+  );
+
+  async function clearCompleted() {
+    setConfirmClear(false);
+    try {
+      await props.onDeleteTasks(completedInView);
+      dispatch(
+        pushMessage({
+          message: `Deleted ${completedInView.length} completed ${completedInView.length === 1 ? "task" : "tasks"}`,
+          severity: "success",
+        })
+      );
+    } catch (_e) {
+      dispatch(
+        pushMessage({ message: "Failed to delete tasks. This may be due to a network error.", severity: "error" })
+      );
+    }
+  }
+
   const quickAddCollection =
     props.collections.find((x) => x.collection.uid === quickAddDefaults.collectionUid) ??
     props.collections.find((x) => writableCollections.has(x.collection.uid));
@@ -369,6 +393,8 @@ export default function TaskList(props: PropsType) {
             setSearchTerm={setSearchTerm}
             showHidden={showHidden}
             setShowHidden={setShowHidden}
+            completedInView={completedInView.length}
+            onClearCompleted={() => setConfirmClear(true)}
             sidebarVisible={wide && !sidebarHidden}
             onToggleSidebar={toggleSidebar}
             title={
@@ -416,6 +442,18 @@ export default function TaskList(props: PropsType) {
           )}
         </div>
       </div>
+      <ConfirmationDialog
+        title="Clear completed tasks?"
+        labelOk="Delete"
+        destructive
+        open={confirmClear}
+        onOk={clearCompleted}
+        onCancel={() => setConfirmClear(false)}
+      >
+        {`This permanently deletes the ${completedInView.length} completed ${
+          completedInView.length === 1 ? "task" : "tasks"
+        } in ${title === "All tasks" ? "all lists" : title}.`}
+      </ConfirmationDialog>
     </>
   );
 }

@@ -7,7 +7,10 @@ import {
   PanelLeftOpenIcon,
   SearchIcon,
   SlidersHorizontalIcon,
+  Trash2Icon,
 } from "lucide-react";
+
+const PopoverClose = PopoverPrimitive.Close;
 
 import { useSelector } from "react-redux";
 
@@ -23,6 +26,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover as PopoverPrimitive } from "radix-ui";
+import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +50,8 @@ interface PropsType {
   setShowHidden: (hidden: boolean) => void;
   searchTerm: string;
   setSearchTerm: (term: string) => void;
+  completedInView: number;
+  onClearCompleted: () => void;
   sidebarVisible: boolean;
   onToggleSidebar: () => void;
   title: React.ReactNode;
@@ -132,6 +139,20 @@ export default function Toolbar(props: PropsType) {
           <PopoverContent align="end" className="flex w-60 flex-col gap-4">
             <OptionSwitch label="Show completed" checked={showCompleted} onCheckedChange={setShowCompleted} />
             <OptionSwitch label="Show hidden" checked={showHidden} onCheckedChange={setShowHidden} />
+            <Separator />
+            <PopoverClose asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-mx-2 justify-start text-destructive hover:text-destructive"
+                disabled={props.completedInView === 0}
+                onClick={props.onClearCompleted}
+              >
+                <Trash2Icon />
+                Clear completed
+                <span className="ml-auto text-xs text-muted-foreground tabular-nums">{props.completedInView}</span>
+              </Button>
+            </PopoverClose>
           </PopoverContent>
         </Popover>
       </div>

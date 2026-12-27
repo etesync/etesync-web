@@ -12,7 +12,9 @@ import { Button } from "@/components/ui/button";
 
 import { TaskType, type PimType } from "../pim-types";
 import { useCredentials } from "../credentials";
-import { useItems, useCollections } from "../etebase-helpers";
+import { useItems, useCollections, getCollectionManager } from "../etebase-helpers";
+import { asyncDispatch } from "../store";
+import { itemBatch } from "../store/actions";
 import { routeResolver } from "../App";
 import TaskList from "./TaskList";
 import Task from "./Task";
@@ -106,6 +108,33 @@ export default function TasksMain() {
     await itemDelete(etebase, collection, items!, item, collectionUid);
 
     history.push(listRoute);
+  }
+
+  async function onItemsDelete(tasks: TaskType[]) {
+    const byCollection = new Map<string, TaskType[]>();
+    for (const task of tasks) {
+      byCollection.set(task.collectionUid!, [...(byCollection.get(task.collectionUid!) ?? []), task]);
+    }
+    const colMgr = getCollectionManager(etebase);
+    for (const [colUid, colTasks] of byCollection) {
+      const collection = collections!.find((x) => x.uid === colUid)!;
+      const itemMgr = colMgr.getItemManager(collection);
+      const mtime = Date.now();
+      const eteItems = colTasks.map((task) => {
+        const eteItem = items!.get(colUid)!.get(task.itemUid!)!;
+        const meta = eteItem.getMeta();
+        meta.mtime = mtime;
+        eteItem.setMeta(meta);
+        eteItem.delete(true);
+        return eteItem;
+      });
+      await asyncDispatch(itemBatch(collection, itemMgr, eteItems));
+    }
+
+    const open = location.pathname.split("/")[3];
+    if (open && tasks.some((x) => getItemNavigationUid(x) === decodeURIComponent(open))) {
+      history.push(listRoute);
+    }
   }
 
   function getEntry(navigationUid: string) {
@@ -269,6 +298,7 @@ export default function TasksMain() {
                 onAddSubtask={addSubtask}
                 onItemSave={onItemSave}
                 onNewTask={() => history.push(routeResolver.getRoute("pim.tasks.new"))}
+                onDeleteTasks={onItemsDelete}
               />
               {panel}
               {!panel && (

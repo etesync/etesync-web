@@ -1248,3 +1248,53 @@ test("collapses subtasks, remembering it for the session, and shows their progre
   await expect(parentRow.getByText("Subtasks completed: 2/3")).toBeVisible();
   await expect.poll(() => serverTask(account, "Pack bags")).toContain("STATUS:COMPLETED");
 });
+
+test("clears the completed tasks of the current view after confirmation", async ({ page, account }) => {
+  await createCollection(account, COL_TYPES.tasks, "Work Tasks");
+  await addItem(account, "Work Tasks", "w1", vtodo({ uid: "w1", summary: "Old report", status: "COMPLETED" }));
+  await addItem(account, "Work Tasks", "w2", vtodo({ uid: "w2", summary: "Current report" }));
+  await seedAndOpen(page, account, [
+    ["d1", vtodo({ uid: "d1", summary: "Bought milk", status: "COMPLETED" })],
+    ["d2", vtodo({ uid: "d2", summary: "Paid rent", status: "COMPLETED" })],
+    ["o1", vtodo({ uid: "o1", summary: "Call mom" })],
+  ]);
+
+  async function clearCompleted(count: string) {
+    await page.getByRole("button", { name: "Options" }).click();
+    const button = page.getByRole("button", { name: /^Clear completed/ });
+    await expect(button).toHaveText(new RegExp(`${count}$`));
+    await button.click();
+    const dialog = page.getByRole("dialog", { name: "Clear completed tasks?" });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  }
+
+  await filters(page)
+    .getByRole("button", { name: /^My Tasks/ })
+    .click();
+  let dialog = await clearCompleted("2");
+  await expect(dialog).toContainText("2 completed tasks in My Tasks");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await serverTasks(account)).toHaveLength(3);
+
+  dialog = await clearCompleted("2");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Deleted 2 completed tasks")).toBeVisible();
+  await expect.poll(async () => (await serverTasks(account)).length).toBe(1);
+  expect((await serverTasks(account))[0]).toContain("SUMMARY:Call mom");
+  expect(await serverTasks(account, "Work Tasks")).toHaveLength(2);
+
+  await page.getByRole("button", { name: "Options" }).click();
+  await expect(page.getByRole("button", { name: /^Clear completed/ })).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  await filters(page).getByRole("button", { name: /^All/ }).click();
+  dialog = await clearCompleted("1");
+  await expect(dialog).toContainText("1 completed task in all lists");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect.poll(async () => (await serverTasks(account, "Work Tasks")).length).toBe(1);
+  expect((await serverTasks(account, "Work Tasks"))[0]).toContain("SUMMARY:Current report");
+  await expect(taskInList(page, "Current report")).toBeVisible();
+  await expect(taskInList(page, "Call mom")).toBeVisible();
+});
