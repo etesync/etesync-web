@@ -9,7 +9,9 @@ import {
   CalendarIcon,
   CalendarX2Icon,
   CheckIcon,
+  ChevronRightIcon,
   FlagIcon,
+  ListChecksIcon,
   ListPlusIcon,
   RepeatIcon,
   SunIcon,
@@ -53,6 +55,11 @@ interface PropsType {
   /** Not set for read-only tasks. */
   onChange?: (task: TaskType, changes: TaskChanges) => void;
   selected?: boolean;
+  hasChildren?: boolean;
+  collapsed?: boolean;
+  onToggleCollapsed?: (task: TaskType) => void;
+  /** Of the direct subtasks, including completed ones that aren't shown. */
+  progress?: { done: number; total: number };
 }
 
 const rowActionClass =
@@ -217,7 +224,7 @@ function TitleEditor(props: { initial: string; onDone: (title?: string) => void 
 }
 
 export default React.memo(function TaskListItem(props: PropsType) {
-  const { entry: task, nestedItems, onClick, onToggleComplete, onAddSubtask, onChange, selected } = props;
+  const { entry: task, nestedItems, onClick, onToggleComplete, onAddSubtask, onChange, selected, progress } = props;
   const [renaming, setRenaming] = React.useState(false);
   const titleButton = React.useRef<HTMLButtonElement>(null);
   const title = task.title;
@@ -254,6 +261,18 @@ export default React.memo(function TaskListItem(props: PropsType) {
             }
           }}
         />
+        {props.hasChildren && (
+          <button
+            type="button"
+            aria-expanded={!props.collapsed}
+            aria-label={`${props.collapsed ? "Expand" : "Collapse"} subtasks of ${title}`}
+            title={props.collapsed ? "Show subtasks" : "Hide subtasks"}
+            className="absolute top-2.5 -left-4 grid size-4 place-content-center rounded-sm after:absolute after:-inset-1.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            onClick={() => props.onToggleCollapsed?.(task)}
+          >
+            <ChevronRightIcon className={cn("size-4 transition-transform", !props.collapsed && "rotate-90")} />
+          </button>
+        )}
         <CheckboxPrimitive.Root
           aria-label={`Completed: ${title}`}
           checked={task.finished}
@@ -297,8 +316,23 @@ export default React.memo(function TaskListItem(props: PropsType) {
           ) : (
             <span className={cn("break-words", task.finished && "text-muted-foreground line-through")}>{title}</span>
           )}
-          {(due || task.rrule || tags.length > 0) && (
+          {(due || task.rrule || tags.length > 0 || progress) && (
             <span className="flex flex-wrap items-center gap-1.5">
+              {progress && (
+                <span
+                  title={`${progress.done} of ${progress.total} subtasks completed`}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs tabular-nums",
+                    progress.done === progress.total
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                      : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  <ListChecksIcon className="size-3" aria-hidden />
+                  <span className="sr-only">Subtasks completed: </span>
+                  {`${progress.done}/${progress.total}`}
+                </span>
+              )}
               {due && (
                 <span
                   title={`Due ${formatDate(due)}`}
@@ -349,7 +383,7 @@ export default React.memo(function TaskListItem(props: PropsType) {
           )}
         </div>
       </div>
-      {nestedItems && nestedItems.length > 0 && <ul className="ml-4 border-l pl-3">{nestedItems}</ul>}
+      {nestedItems && nestedItems.length > 0 && <ul className="ml-4 border-l pl-5">{nestedItems}</ul>}
     </li>
   );
 });

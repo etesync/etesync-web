@@ -101,6 +101,24 @@ function getSortFunction(sortOrder: string) {
   };
 }
 
+const collapsedKey = "etesync-tasks-collapsed";
+
+function loadCollapsed(): Set<string> {
+  try {
+    return new Set(JSON.parse(sessionStorage.getItem(collapsedKey) ?? "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveCollapsed(collapsed: Set<string>) {
+  try {
+    sessionStorage.setItem(collapsedKey, JSON.stringify([...collapsed]));
+  } catch {
+    // Not being able to remember it isn't worth bothering the user about.
+  }
+}
+
 interface PropsType {
   entries: TaskType[];
   collections: CachedCollection[];
@@ -123,6 +141,7 @@ export default function TaskList(props: PropsType) {
   const wide = useMediaQuery("(min-width: 1024px)");
   const [sidebarHidden, setSidebarHidden] = React.useState(false);
   const [sidebarSheetOpen, setSidebarSheetOpen] = React.useState(false);
+  const [collapsed, setCollapsed] = React.useState(loadCollapsed);
 
   const { onItemClick, onAddSubtask, selected } = props;
 
@@ -218,6 +237,36 @@ export default function TaskList(props: PropsType) {
   const entries = potentialEntries.filter((x) => matchesFilter(x, activeFilter));
   const sortFunction = getSortFunction(sortBy);
 
+  const progress = React.useMemo(() => {
+    const ret = new Map<string, { done: number; total: number }>();
+    for (const task of props.entries) {
+      const parent = task.relatedTo;
+      if (!parent || parent === task.uid) {
+        continue;
+      }
+      const key = `${task.collectionUid}|${parent}`;
+      const cur = ret.get(key) ?? { done: 0, total: 0 };
+      cur.total++;
+      if (task.finished) {
+        cur.done++;
+      }
+      ret.set(key, cur);
+    }
+    return ret;
+  }, [props.entries]);
+
+  function toggleCollapsed(task: TaskType) {
+    const key = `${task.collectionUid}|${task.uid}`;
+    const next = new Set(collapsed);
+    if (next.has(key)) {
+      next.delete(key);
+    } else {
+      next.add(key);
+    }
+    setCollapsed(next);
+    saveCollapsed(next);
+  }
+
   function renderTree(tasks: TaskType[]) {
     const uids = new Set(tasks.map((x) => x.uid));
     const childrenMap = new Map<string, TaskType[]>();
@@ -238,13 +287,18 @@ export default function TaskList(props: PropsType) {
       const uid = entry.uid;
       rendered.add(uid);
       const children = (childrenMap.get(uid) ?? []).filter((x) => !rendered.has(x.uid)).sort(sortFunction);
+      const collapsedHere = children.length > 0 && collapsed.has(`${entry.collectionUid}|${uid}`);
 
       return (
         <TaskListItem
           key={`${entry.collectionUid}|${entry.itemUid}`}
           entry={entry}
           selected={selected === `${entry.collectionUid}|${entry.itemUid}`}
-          nestedItems={children.map(taskListItemFromTask)}
+          nestedItems={collapsedHere ? undefined : children.map(taskListItemFromTask)}
+          hasChildren={children.length > 0}
+          collapsed={collapsedHere}
+          onToggleCollapsed={toggleCollapsed}
+          progress={progress.get(`${entry.collectionUid}|${uid}`)}
           onClick={onItemClick}
           onToggleComplete={handleToggleComplete}
           onAddSubtask={writableCollections.has(entry.collectionUid!) ? onAddSubtask : undefined}

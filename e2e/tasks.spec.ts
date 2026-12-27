@@ -1196,3 +1196,55 @@ test.describe("editing in the list", () => {
     await expect.poll(() => serverTask(account, "Buy milk")).toContain("PRIORITY:0\r\n");
   });
 });
+
+test("collapses subtasks, remembering it for the session, and shows their progress", async ({ page, account }) => {
+  await seedAndOpen(page, account, [
+    ["p1", vtodo({ uid: "p1", summary: "Plan trip" })],
+    ["c1", vtodo({ uid: "c1", summary: "Book flights", relatedTo: "p1" })],
+    ["c2", vtodo({ uid: "c2", summary: "Find hotel", relatedTo: "p1", status: "COMPLETED" })],
+    ["c3", vtodo({ uid: "c3", summary: "Pack bags", relatedTo: "p1" })],
+    ["g1", vtodo({ uid: "g1", summary: "Pick seats", relatedTo: "c1" })],
+    ["o1", vtodo({ uid: "o1", summary: "Unrelated" })],
+  ]);
+
+  const parentRow = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: "Open Plan trip", exact: true }) })
+    .first();
+  await expect(parentRow.getByText("Subtasks completed: 1/3")).toBeVisible();
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: "Open Book flights", exact: true }) })
+      .first()
+      .getByText("Subtasks completed: 0/1")
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /subtasks of Unrelated/ })).toHaveCount(0);
+
+  const toggle = page.getByRole("button", { name: "Collapse subtasks of Plan trip" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  const expand = page.getByRole("button", { name: "Expand subtasks of Plan trip" });
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  for (const title of ["Book flights", "Pack bags", "Pick seats"]) {
+    await expect(taskInList(page, title)).toHaveCount(0);
+  }
+  await expect(taskInList(page, "Unrelated")).toBeVisible();
+
+  await page.reload();
+  await expect(taskInList(page, "Plan trip")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Expand subtasks of Plan trip" })).toBeVisible();
+  await expect(taskInList(page, "Book flights")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Expand subtasks of Plan trip" }).click();
+  await expect(taskInList(page, "Book flights")).toBeVisible();
+  await expect(taskInList(page, "Pick seats")).toBeVisible();
+
+  await page.getByRole("button", { name: "Collapse subtasks of Book flights" }).click();
+  await expect(taskInList(page, "Pick seats")).toHaveCount(0);
+  await expect(taskInList(page, "Pack bags")).toBeVisible();
+
+  await taskCheckbox(page, "Pack bags").click();
+  await expect(parentRow.getByText("Subtasks completed: 2/3")).toBeVisible();
+  await expect.poll(() => serverTask(account, "Pack bags")).toContain("STATUS:COMPLETED");
+});
