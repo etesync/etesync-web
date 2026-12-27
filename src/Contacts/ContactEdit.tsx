@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { CircleAlertIcon, PlusIcon, XIcon } from "lucide-react";
+import { CameraIcon, CircleAlertIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 
 import ConfirmationDialog from "../widgets/ConfirmationDialog";
+import { Avatar } from "../widgets/Avatar";
 import { store } from "../store";
 import { appendError } from "../store/actions";
 
@@ -25,6 +26,8 @@ import { ContactType } from "../pim-types";
 
 import GroupsInput from "./GroupsInput";
 import UnsavedChangesGuard from "./UnsavedChangesGuard";
+import PhotoCropDialog from "./PhotoCropDialog";
+import { photoUrl, setPhoto } from "./photo";
 import { anniversaryProps, type ContactDate, isValidDate, parseContactDate, setContactDate } from "./dates";
 import { CollectionSelect, errorMessage, FormActions, FormSection } from "./form";
 
@@ -327,6 +330,18 @@ function initialName(item?: ContactType): NameState {
   return name;
 }
 
+function displayName(name: NameState) {
+  const nameSuffix = name.nameSuffix.trim();
+  const fn = [name.namePrefix, name.firstName, name.middleName, name.lastName]
+    .map((x) => x.trim())
+    .filter((x) => x !== "")
+    .join(" ");
+  if (fn === "") {
+    return nameSuffix;
+  }
+  return nameSuffix !== "" ? `${fn}, ${nameSuffix}` : fn;
+}
+
 function typeToString(type: unknown) {
   if (Array.isArray(type)) {
     return type.join(",").toLowerCase();
@@ -413,6 +428,12 @@ export default function ContactEdit(props: PropsType) {
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string>();
+  const [photo, setPhotoState] = React.useState<{ url?: string; changed: boolean }>(() => ({
+    url: item && photoUrl(item),
+    changed: false,
+  }));
+  const [cropFile, setCropFile] = React.useState<File>();
+  const fileInput = React.useRef<HTMLInputElement>(null);
   const leaving = React.useRef(false);
 
   const snapshot = JSON.stringify([
@@ -425,6 +446,7 @@ export default function ContactEdit(props: PropsType) {
     [anniversary.month, anniversary.day, anniversary.year, anniversary.unparsed],
     collectionUid,
     selectedGroups,
+    photo.url,
   ]);
   const [baseline] = React.useState(snapshot);
   const dirty = snapshot !== baseline;
@@ -498,15 +520,7 @@ export default function ContactEdit(props: PropsType) {
     const namePrefix = name.namePrefix.trim();
     const nameSuffix = name.nameSuffix.trim();
 
-    let fn = [namePrefix, firstName, middleName, lastName].filter((x) => x !== "").join(" ");
-
-    if (fn === "") {
-      fn = nameSuffix;
-    } else if (nameSuffix !== "") {
-      fn = `${fn}, ${nameSuffix}`;
-    }
-
-    comp.updatePropertyWithValue("fn", fn);
+    comp.updatePropertyWithValue("fn", displayName(name));
     comp.updatePropertyWithValue("n", [lastName, firstName, middleName, namePrefix, nameSuffix]);
 
     function setProperties(propName: string, source: ValueType[]) {
@@ -541,6 +555,10 @@ export default function ContactEdit(props: PropsType) {
     setProperty("org", org);
     setProperty("title", title);
     setProperty("note", note);
+
+    if (photo.changed) {
+      setPhoto(comp, photo.url);
+    }
 
     for (const [, state, propNames] of dates) {
       if (state.changed) {
@@ -585,7 +603,40 @@ export default function ContactEdit(props: PropsType) {
       />
       <form className="flex min-h-full flex-col" onSubmit={onSubmit}>
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 p-4 sm:p-6">
-          <h2 className="text-2xl font-semibold">{item ? "Edit Contact" : "New Contact"}</h2>
+          <div className="flex flex-col items-center gap-4 sm:flex-row">
+            <Avatar key={photo.url} name={displayName(name) || undefined} seed={uid} src={photo.url} size="xl" />
+            <div className="flex flex-col items-center gap-2 sm:items-start">
+              <h2 className="text-2xl font-semibold">{item ? "Edit Contact" : "New Contact"}</h2>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>
+                  <CameraIcon />
+                  {photo.url ? "Change photo" : "Add photo"}
+                </Button>
+                {photo.url && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPhotoState({ url: undefined, changed: true })}
+                  >
+                    <Trash2Icon />
+                    Remove photo
+                  </Button>
+                )}
+              </div>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                aria-label="Photo file"
+                className="hidden"
+                onChange={(e) => {
+                  setCropFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+          </div>
           <CollectionSelect
             id="contact-collection"
             collections={collections}
@@ -712,6 +763,15 @@ export default function ContactEdit(props: PropsType) {
           dirty={dirty}
         />
       </form>
+
+      <PhotoCropDialog
+        file={cropFile}
+        onCancel={() => setCropFile(undefined)}
+        onApply={(url) => {
+          setCropFile(undefined);
+          setPhotoState({ url, changed: true });
+        }}
+      />
 
       <ConfirmationDialog
         title="Delete Confirmation"

@@ -927,3 +927,183 @@ test.describe("two-pane layout", () => {
     await expect(contactList(page)).toBeHidden();
   });
 });
+
+async function makeImage(page: Page, type: "image/png" | "image/jpeg", color = "#2563eb", width = 400, height = 300) {
+  return page.evaluate(
+    ({ type, color, width, height }) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillRect(width / 4, height / 4, width / 2, height / 2);
+      return canvas.toDataURL(type).split(",")[1];
+    },
+    { type, color, width, height }
+  );
+}
+
+function unfold(card: string) {
+  return card.replace(/\r?\n[ \t]/g, "");
+}
+
+function photoLine(card: string) {
+  return cardLines(unfold(card)).find((line) => /^PHOTO[;:]/i.test(line));
+}
+
+function jpegSize(base64: string) {
+  const buf = Buffer.from(base64, "base64");
+  expect(buf.subarray(0, 2).toString("hex")).toBe("ffd8");
+  for (let i = 2; i < buf.length; ) {
+    const marker = buf[i + 1];
+    if (marker >= 0xc0 && marker <= 0xc2) {
+      return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+    }
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  throw new Error("No JPEG frame header");
+}
+
+async function choosePhoto(page: Page, button: string, base64: string, name = "photo.png") {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: button }).click();
+  await (await chooser).setFiles({ name, mimeType: "image/png", buffer: Buffer.from(base64, "base64") });
+  const dialog = page.getByRole("dialog", { name: "Crop photo" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test.describe("contact photos", () => {
+  test("shows vCard 3, vCard 4 and URL photos, falling back to initials", async ({ page, account }) => {
+    await page.goto("about:blank");
+    const jpeg = await makeImage(page, "image/jpeg");
+    const png = await makeImage(page, "image/png");
+    await page.route("https://photos.example/pat.png", (route) =>
+      route.fulfill({ contentType: "image/png", body: Buffer.from(png, "base64") })
+    );
+    await addItem(account, CONTACTS, "v3", rawCard("v3", "Tara Three", "3.0", `PHOTO;ENCODING=b;TYPE=JPEG:${jpeg}`));
+    await addItem(account, CONTACTS, "v4", rawCard("v4", "Fiona Four", "4.0", `PHOTO:data:image/jpeg;base64,${jpeg}`));
+    await addItem(account, CONTACTS, "url", rawCard("url", "Pat Url", "4.0", "PHOTO:https://photos.example/pat.png"));
+    await addItem(account, CONTACTS, "none", rawCard("none", "Nora None", "4.0"));
+    await openAddressBook(page, account);
+
+    const row = (name: string) => contactList(page).getByRole("button", { name });
+    await expect(row("Tara Three").locator("img")).toHaveAttribute("src", `data:image/jpeg;base64,${jpeg}`);
+    await expect(row("Fiona Four").locator("img")).toHaveAttribute("src", `data:image/jpeg;base64,${jpeg}`);
+    await expect(row("Pat Url").locator("img")).toHaveAttribute("src", "https://photos.example/pat.png");
+    await expect(row("Nora None").locator("img")).toHaveCount(0);
+    await expect(row("Nora None")).toContainText("NN");
+    await expect
+      .poll(() =>
+        row("Fiona Four")
+          .locator("img")
+          .evaluate((img: HTMLImageElement) => img.naturalWidth)
+      )
+      .toBeGreaterThan(0);
+
+    await openContact(page, "Tara Three");
+    await expect(panel(page).locator("img").first()).toHaveAttribute("src", `data:image/jpeg;base64,${jpeg}`);
+  });
+
+  test("adds a cropped photo to a new contact", async ({ page, account }) => {
+    await openAddressBook(page, account);
+    const png = await makeImage(page, "image/png", "#2563eb", 800, 500);
+    await page.getByRole("button", { name: "New contact" }).click();
+    await field(page, "First name").fill("Phoebe");
+
+    const dialog = await choosePhoto(page, "Add photo", png);
+    await dialog.getByRole("slider", { name: "Zoom" }).fill("2");
+    const area = dialog.getByRole("button", { name: /Photo crop area/ });
+    await area.focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Shift+ArrowUp");
+    await dialog.getByRole("button", { name: "Use photo" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("button", { name: "Change photo" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible();
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page.getByRole("heading", { name: "Phoebe", exact: true })).toBeVisible();
+    await expect(panel(page).locator("img").first()).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
+    await expect(contactList(page).getByRole("button", { name: "Phoebe" }).locator("img")).toBeVisible();
+
+    const saved = await serverCard(account, (c) => /^FN:Phoebe\r?$/m.test(c));
+    const line = photoLine(saved)!;
+    expect(line).toMatch(/^PHOTO:data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/);
+    expect(jpegSize(line.split(",")[1])).toEqual({ width: 256, height: 256 });
+  });
+
+  test("adds, replaces and removes the photo of a vCard 3 contact", async ({ page, account }) => {
+    await addItem(account, CONTACTS, "ios", rawCard("ios", "Ivy Phone", "3.0", "TEL;TYPE=CELL:+15550001"));
+    await openAddressBook(page, account);
+    const blue = await makeImage(page, "image/png", "#2563eb");
+    const red = await makeImage(page, "image/png", "#dc2626");
+
+    await openContact(page, "Ivy Phone");
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    let dialog = await choosePhoto(page, "Add photo", blue);
+    await dialog.getByRole("button", { name: "Use photo" }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: "Ivy Phone", exact: true })).toBeVisible();
+    const first = await serverCard(account, (c) => /^PHOTO/m.test(c));
+    expect(cardLines(first)[1]).toBe("VERSION:3.0");
+    const firstLine = photoLine(first)!;
+    expect(firstLine).toMatch(/^PHOTO;ENCODING=b;TYPE=JPEG:[A-Za-z0-9+/=]+$/);
+    expect(jpegSize(firstLine.split(":")[1])).toEqual({ width: 256, height: 256 });
+
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    dialog = await choosePhoto(page, "Change photo", red);
+    await dialog.getByRole("button", { name: "Use photo" }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    const second = await serverCard(account, (c) => /^PHOTO/m.test(c) && photoLine(c) !== firstLine);
+    expect(photoLine(second)).toMatch(/^PHOTO;ENCODING=b;TYPE=JPEG:/);
+
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("button", { name: "Remove photo" }).click();
+    await expect(page.getByRole("button", { name: "Add photo" })).toBeVisible();
+    await page.getByRole("button", { name: "Save" }).click();
+    const removed = await serverCard(account, (c) => !/^PHOTO/m.test(c));
+    expect(removed).toContain("+15550001");
+    await expect(panel(page).locator("img")).toHaveCount(0);
+  });
+
+  test("cancelling the crop keeps the current photo", async ({ page, account }) => {
+    await openAddressBook(page, account);
+    const png = await makeImage(page, "image/png");
+    await page.getByRole("button", { name: "New contact" }).click();
+    const dialog = await choosePhoto(page, "Add photo", png);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("button", { name: "Add photo" })).toBeVisible();
+    await expect(page.getByText("Unsaved changes")).toBeHidden();
+  });
+
+  // https://github.com/etesync/etesync-web/issues/232
+  test("keeps photos intact when editing something else", async ({ page, account }) => {
+    await page.goto("about:blank");
+    const jpeg = await makeImage(page, "image/jpeg");
+    const cards = [
+      ["three", "Tara Three", "3.0", `PHOTO;ENCODING=b;TYPE=JPEG:${jpeg}`, `PHOTO;ENCODING=b;TYPE=JPEG:${jpeg}`],
+      ["four", "Fiona Four", "4.0", `PHOTO:data:image/jpeg;base64,${jpeg}`, `PHOTO:data:image/jpeg;base64,${jpeg}`],
+      // Written by earlier versions of this app, which escaped the comma.
+      ["old", "Olga Old", "4.0", `PHOTO:data:image/jpeg;base64\\,${jpeg}`, `PHOTO:data:image/jpeg;base64,${jpeg}`],
+    ];
+    for (const [uid, fn, version, line] of cards) {
+      await addItem(account, CONTACTS, uid, rawCard(uid, fn, version, line));
+    }
+    await openAddressBook(page, account);
+
+    for (const [, fn, version, , expected] of cards) {
+      await openContact(page, fn);
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await field(page, "Organization").fill(`${fn} Inc`);
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page.getByText(`${fn} Inc`)).toBeVisible();
+      const saved = await serverCard(account, (c) => c.includes(`ORG:${fn} Inc`));
+      expect(cardLines(saved)[1]).toBe(`VERSION:${version}`);
+      expect(photoLine(saved)).toBe(expected);
+    }
+  });
+});

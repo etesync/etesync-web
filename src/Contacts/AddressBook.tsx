@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import { Avatar } from "../widgets/Avatar";
 import { getItemNavigationUid } from "../Pim/helpers";
+import { photoUrl } from "./photo";
 
 import type { ContactType } from "../pim-types";
 
@@ -70,7 +71,7 @@ export default function AddressBook(props: PropsType) {
                 )}
                 onClick={() => onItemClick(entry)}
               >
-                <Avatar name={entry.fn} seed={entry.uid} />
+                <Avatar name={entry.fn} seed={entry.uid} src={photoUrl(entry)} />
                 <span className="min-w-0 flex-1 truncate">{entry.fn}</span>
               </button>
             </li>

@@ -26,6 +26,7 @@ import { Avatar } from "../widgets/Avatar";
 
 import type { ContactType } from "../pim-types";
 
+import { photoUrl } from "./photo";
 import { contactDates, customDateLabelProps, formatContactDate } from "./dates";
 
 function CopyButton(props: { text: string }) {
@@ -209,7 +210,7 @@ export default function Contact(props: PropsType) {
     .filter((row) => row.primary !== "");
   const note = comp.getFirstPropertyValue("note") as string | null;
 
-  const photo = comp.getFirstProperty("photo")?.getFirstValue() as string | undefined;
+  const photo = photoUrl(contact);
   const subtitle = [comp.getFirstPropertyValue("title"), valueToString(comp.getFirstPropertyValue("org"))]
     .filter((x) => x)
     .join(" · ");
@@ -227,7 +228,7 @@ export default function Contact(props: PropsType) {
             <UsersIcon />
           </span>
         ) : (
-          <Avatar name={name} seed={contact.uid} src={photo} size="xl" />
+          <Avatar key={photo} name={name} seed={contact.uid} src={photo} size="xl" />
         )}
         <div className="min-w-0">
           <h2 className="text-2xl font-semibold break-words">{name}</h2>
@@ -284,7 +285,7 @@ export default function Contact(props: PropsType) {
                       className="-mx-2 flex w-full items-center gap-2 rounded-md px-2 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
                       onClick={() => onMemberClick?.(member)}
                     >
-                      <Avatar name={member.fn} seed={member.uid} size="sm" />
+                      <Avatar name={member.fn} seed={member.uid} src={photoUrl(member)} size="sm" />
                       <span className="truncate">{member.fn}</span>
                     </button>
                   </li>
