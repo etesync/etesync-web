@@ -145,6 +145,35 @@ async function clickEmptySlot(page: Page, timeLabel: string) {
   await page.mouse.click(box.x + box.width + 100, box.y + box.height / 2 + 5);
 }
 
+/** The top of the hour row with the given label in the day/week time grid. */
+async function hourTop(page: Page, label: string) {
+  const group = page.locator(".rbc-time-gutter .rbc-timeslot-group", { hasText: new RegExp(`^${label}$`) });
+  return (await group.boundingBox())!.y;
+}
+
+async function columnCenter(page: Page, header: string) {
+  const box = (await page.locator(".rbc-time-header .rbc-header", { hasText: header }).boundingBox())!;
+  return box.x + box.width / 2;
+}
+
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 5, from.y + 5, { steps: 3 });
+  await page.mouse.move(to.x, to.y, { steps: 15 });
+  await page.mouse.up();
+}
+
+/** Drags an event in the time grid so that its start lands on the given day and hour. */
+async function dragEventTo(page: Page, summary: string, header: string, hourLabel: string) {
+  const box = (await page.locator(".rbc-event", { hasText: summary }).first().boundingBox())!;
+  const grab = { x: box.x + box.width / 2, y: box.y + Math.min(box.height / 2, 20) };
+  await drag(page, grab, {
+    x: await columnCenter(page, header),
+    y: (await hourTop(page, hourLabel)) + (grab.y - box.y),
+  });
+}
+
 test.describe("calendar", () => {
   test("seeded events show up in month, week, day and agenda views", async ({ page, account }) => {
     await seed(
@@ -453,6 +482,143 @@ test.describe("calendar", () => {
     await expect(page.getByRole("button", { name: "July 2026", exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/pim\/events$/);
     await expect(page.locator(".rbc-event", { hasText: "Far Away" })).toBeVisible();
+  });
+
+  test("drags an event to another day and time", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Movable", start: "20260312T100000", end: "20260312T113000" })
+    );
+    await page.setViewportSize({ width: 1280, height: 1200 });
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+
+    await dragEventTo(page, "Movable", "13 Fri", "2:00 PM");
+    await expect(page.locator(".rbc-event", { hasText: "2:00 PM – 3:30 PM" })).toBeVisible();
+
+    await expect
+      .poll(async () => (await eventsOnServer(account))[0])
+      .toContain("DTSTART;TZID=Europe/Berlin:20260313T140000");
+    const ics = (await eventsOnServer(account))[0];
+    expect(ics).toContain("UID:e1");
+    expect(ics).toContain("DTEND;TZID=Europe/Berlin:20260313T153000");
+    expect(await eventsOnServer(account)).toHaveLength(1);
+  });
+
+  test("dragging an event keeps its timezone", async ({ page, account }) => {
+    await seed(
+      account,
+      [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//etesync-web e2e//EN",
+        "BEGIN:VEVENT",
+        "UID:ny1",
+        "DTSTAMP:20260301T000000Z",
+        "SUMMARY:NY Standup",
+        "DTSTART;TZID=America/New_York:20260312T090000",
+        "DTEND;TZID=America/New_York:20260312T093000",
+        "END:VEVENT",
+        "END:VCALENDAR",
+      ].join("\r\n")
+    );
+    await page.setViewportSize({ width: 1280, height: 1200 });
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+    await expect(page.locator(".rbc-event", { hasText: "2:00 PM – 2:30 PM" })).toBeVisible();
+
+    await dragEventTo(page, "NY Standup", "12 Thu", "4:00 PM");
+    await expect
+      .poll(async () => (await eventsOnServer(account))[0])
+      .toContain("DTSTART;TZID=America/New_York:20260312T110000");
+    expect((await eventsOnServer(account))[0]).toContain("DTEND;TZID=America/New_York:20260312T113000");
+  });
+
+  test("resizes an event by dragging its bottom edge", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Stretchy", start: "20260312T100000", end: "20260312T110000" })
+    );
+    await page.setViewportSize({ width: 1280, height: 1200 });
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+
+    const event = page.locator(".rbc-event", { hasText: "Stretchy" });
+    await event.hover();
+    const handle = event.locator(".rbc-addons-dnd-resize-ns-icon").last();
+    await expect(handle).toBeVisible();
+    const box = (await handle.boundingBox())!;
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await drag(page, from, { x: from.x, y: (await hourTop(page, "12:00 PM")) + 3 });
+    await expect(page.locator(".rbc-event", { hasText: "10:00 AM – 12:00 PM" })).toBeVisible();
+    await expect
+      .poll(async () => (await eventsOnServer(account))[0])
+      .toContain("DTEND;TZID=Europe/Berlin:20260312T120000");
+    expect((await eventsOnServer(account))[0]).toContain("DTSTART;TZID=Europe/Berlin:20260312T100000");
+  });
+
+  test("drags an all-day event to another day in the month view", async ({ page, account }) => {
+    await seed(
+      account,
+      vevent({
+        uid: "ad1",
+        summary: "Offsite",
+        start: new Date("2026-03-12T00:00:00Z"),
+        end: new Date("2026-03-14T00:00:00Z"),
+        allDay: true,
+      })
+    );
+    await openCalendar(page, account);
+    const event = page.locator(".rbc-event", { hasText: "Offsite" });
+    const box = (await event.boundingBox())!;
+    const target = (await page.locator(".rbc-month-row").nth(2).locator(".rbc-day-bg").nth(2).boundingBox())!;
+    await drag(page, { x: box.x + 20, y: box.y + box.height / 2 }, { x: target.x + 20, y: target.y + 30 });
+
+    await expect.poll(async () => (await eventsOnServer(account))[0]).toMatch(/^DTSTART;VALUE=DATE:20260317$/m);
+    expect((await eventsOnServer(account))[0]).toMatch(/^DTEND;VALUE=DATE:20260319$/m);
+  });
+
+  test("moves a timed event into the all-day row", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "e1", summary: "Promote", start: "20260312T100000", end: "20260312T110000" })
+    );
+    await page.setViewportSize({ width: 1280, height: 1200 });
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+    const box = (await page.locator(".rbc-event", { hasText: "Promote" }).boundingBox())!;
+    const allDay = (await page.locator(".rbc-allday-cell .rbc-day-bg").nth(5).boundingBox())!;
+    await drag(page, { x: box.x + box.width / 2, y: box.y + 10 }, { x: allDay.x + allDay.width / 2, y: allDay.y + 10 });
+
+    await expect.poll(async () => (await eventsOnServer(account))[0]).toMatch(/^DTSTART;VALUE=DATE:20260313$/m);
+    expect((await eventsOnServer(account))[0]).toMatch(/^DTEND;VALUE=DATE:20260314$/m);
+  });
+
+  test("read-only and repeating events can't be dragged", async ({ page, account }) => {
+    await seedReadOnlyCalendar(account, "Holidays", [
+      berlinEvent({ uid: "h1", summary: "Fixed Holiday", start: "20260312T100000", end: "20260312T110000" }),
+    ]);
+    await seed(
+      account,
+      berlinEvent({
+        uid: "r1",
+        summary: "Series",
+        start: "20260310T140000",
+        end: "20260310T150000",
+        rrule: "FREQ=DAILY;COUNT=2",
+      })
+    );
+    await page.setViewportSize({ width: 1280, height: 1200 });
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+
+    await dragEventTo(page, "Fixed Holiday", "13 Fri", "4:00 PM");
+    await dragEventTo(page, "Series", "13 Fri", "6:00 PM");
+    await expect(page.locator(".rbc-event", { hasText: "10:00 AM – 11:00 AM" })).toBeVisible();
+    await expect(page.locator(".rbc-event", { hasText: "Series" })).toHaveCount(2);
+    await expect(page.locator(".rbc-addons-dnd-resizable")).toHaveCount(0);
+    await page.waitForTimeout(1000);
+    expect((await eventsOnServer(account))[0]).toContain("DTSTART;TZID=Europe/Berlin:20260310T140000");
   });
 
   test("events without a COLOR property show up and open (ical.js 1.5 regression)", async ({ page, account }) => {

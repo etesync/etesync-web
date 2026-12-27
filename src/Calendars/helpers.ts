@@ -9,7 +9,8 @@ import type { View } from "react-big-calendar";
 import ICAL from "ical.js";
 
 import { type CachedCollection, defaultColor } from "../Pim/helpers";
-import { timezoneLoadFromName } from "../pim-types";
+import { type EventType, timezoneLoadFromName } from "../pim-types";
+import { getCurrentTimezone } from "../helpers";
 
 export function textColorFor(background: string) {
   try {
@@ -95,4 +96,30 @@ export function formatSlot(start: Date, end: Date, allDay: boolean) {
     return `${mStart.format("dddd, MMMM D")} · ${mStart.format("LT")} – ${mEnd.format("LT")}`;
   }
   return `${mStart.format("ddd, MMM D, LT")} – ${mEnd.format("ddd, MMM D, LT")}`;
+}
+
+function timeInZoneOf(date: Date, reference: ICAL.Time | null | undefined) {
+  const zone = reference && !reference.isDate ? reference.zone : undefined;
+  if (!zone || zone === ICAL.Timezone.localTimezone) {
+    return ICAL.Time.fromJSDate(date, false);
+  }
+  return ICAL.Time.fromJSDate(date, true).convertToZone(zone);
+}
+
+/** Returns a copy of the event moved to the given time, keeping its timezone. */
+export function movedEvent(event: EventType, start: Date, end: Date, allDay: boolean) {
+  const ret = event.clone();
+  if (allDay) {
+    ret.startDate = icalTimeAt(start, true, null);
+    ret.endDate = icalTimeAt(end, true, null);
+  } else if (event.allDay) {
+    const timezone = getCurrentTimezone();
+    ret.startDate = icalTimeAt(start, false, timezone);
+    ret.endDate = icalTimeAt(end, false, timezone);
+  } else {
+    ret.startDate = timeInZoneOf(start, event.startDate);
+    ret.endDate = timeInZoneOf(end, event.endDate ?? event.startDate);
+  }
+  ret.component.updatePropertyWithValue("last-modified", ICAL.Time.now());
+  return ret;
 }

@@ -35,8 +35,8 @@ import {
 } from "../Pim/helpers";
 import ItemChangeHistory from "../Pim/ItemChangeHistory";
 import { type StoreState, useAppDispatch } from "../store";
-import { setSettings } from "../store/actions";
-import { collectionColor, icalTimeAt, isWritable } from "./helpers";
+import { pushMessage, setSettings } from "../store/actions";
+import { collectionColor, icalTimeAt, isWritable, movedEvent } from "./helpers";
 import QuickCreate, { type Slot } from "./QuickCreate";
 import { getCurrentTimezone } from "../helpers";
 
@@ -86,6 +86,7 @@ export default function CalendarsMain() {
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [slot, setSlot] = React.useState<Slot>();
   const [quickCollection, setQuickCollection] = React.useState<string>();
+  const [movedEvents, setMovedEvents] = React.useState<Map<string, EventType>>(new Map());
   const previewMatch = useRouteMatch<{ itemUid: string }>({
     path: routeResolver.getRoute("pim.events._id"),
     exact: true,
@@ -118,6 +119,10 @@ export default function CalendarsMain() {
     })();
   }, [items, collections]);
 
+  React.useEffect(() => {
+    setMovedEvents(new Map());
+  }, [entries]);
+
   const flatEntries = React.useMemo(() => {
     const ret: EventType[] = [];
     for (const [colUid, col] of entries?.entries() ?? []) {
@@ -125,11 +130,11 @@ export default function CalendarsMain() {
         continue;
       }
       for (const item of col.values()) {
-        ret.push(item);
+        ret.push(movedEvents.get(getItemNavigationUid(item)) ?? item);
       }
     }
     return ret;
-  }, [entries, hidden]);
+  }, [entries, hidden, movedEvents]);
 
   const previewItem = React.useMemo(() => {
     if (!previewUid || !entries) {
@@ -250,6 +255,31 @@ export default function CalendarsMain() {
     setSlot(undefined);
   }
 
+  async function moveEvent(move: { event: EventType; start: Date; end: Date; allDay: boolean }) {
+    const master = entries!.get(move.event.collectionUid!)?.get(move.event.itemUid!);
+    if (!master) {
+      return;
+    }
+    const navUid = getItemNavigationUid(master);
+    const moved = movedEvent(master, move.start, move.end, move.allDay);
+    setMovedEvents((prev) => new Map(prev).set(navUid, moved));
+    try {
+      await onItemSave(moved, master.collectionUid!, master);
+    } catch (e) {
+      setMovedEvents((prev) => {
+        const ret = new Map(prev);
+        ret.delete(navUid);
+        return ret;
+      });
+      dispatch(
+        pushMessage({
+          message: `Could not move event: ${e instanceof Error ? e.message : e}`,
+          severity: "error",
+        })
+      );
+    }
+  }
+
   function toggleCollection(uid: string, visible: boolean) {
     const newHidden = hidden.filter((x) => x !== uid);
     if (!visible) {
@@ -318,6 +348,11 @@ export default function CalendarsMain() {
             onView={(newView) => dispatch(setSettings({ calendarView: newView }))}
             onItemClick={openPreview}
             onSlotClick={openQuickCreate}
+            canModify={(event) => {
+              const col = findCollection(event.collectionUid!);
+              return !!col && isWritable(col);
+            }}
+            onEventMove={moveEvent}
             draft={draft}
           />
         </ToolbarStartContext.Provider>

@@ -9,7 +9,9 @@ import {
   type ToolbarProps,
   type View,
 } from "react-big-calendar";
+import withDragAndDrop, { type EventInteractionArgs } from "react-big-calendar/lib/addons/dragAndDrop";
 import "react-big-calendar/lib/css/react-big-calendar.css";
+import "react-big-calendar/lib/addons/dragAndDrop/styles.css";
 import moment from "moment";
 import ICAL from "ical.js";
 import memoize from "memoizee";
@@ -28,6 +30,7 @@ import type { AnchorRect } from "./Event";
 import "./Calendar.css";
 
 const calendarLocalizer = momentLocalizer(moment);
+const DragAndDropCalendar = withDragAndDrop<EventType>(BigCalendar);
 
 const MAX_RECURRENCE_DATE = ICAL.Time.now();
 MAX_RECURRENCE_DATE.adjust(800, 0, 0, 0);
@@ -186,6 +189,8 @@ interface PropsType {
   onItemClick: (event: EventType, e: React.SyntheticEvent) => void;
   onSlotClick?: (slot: { start: Date; end: Date; allDay: boolean; anchor: AnchorRect }) => void;
   draft?: EventType;
+  canModify?: (event: EventType) => boolean;
+  onEventMove?: (move: { event: EventType; start: Date; end: Date; allDay: boolean }) => void;
 }
 
 function isMidnight(date: Date) {
@@ -217,6 +222,30 @@ export default function Calendar(props: PropsType) {
       : (entries.find((x) => x.component === (event as EventType).component) ?? event);
   }
 
+  function canDrag(event: EventType) {
+    const item = original(event);
+    return !!item.itemUid && !item.isRecurring() && (props.canModify?.(item) ?? false);
+  }
+
+  function moved(args: EventInteractionArgs<EventType>, resize: boolean) {
+    const item = original(args.event);
+    let start = new Date(args.start);
+    let end = new Date(args.end);
+    let allDay = item.allDay;
+    if (args.isAllDay && !item.allDay) {
+      allDay = true;
+      start = moment(start).startOf("day").toDate();
+      end = moment(start).add(1, "day").toDate();
+    } else if (!args.isAllDay && item.allDay && !resize && props.view !== "month") {
+      allDay = false;
+      end = moment(start).add(1, "hour").toDate();
+    }
+    if (end <= start) {
+      return;
+    }
+    props.onEventMove?.({ event: item, start, end, allDay });
+  }
+
   return (
     <div
       className="etesync-calendar h-[calc(100vh-230px)] min-h-[500px] w-full min-w-0"
@@ -224,7 +253,7 @@ export default function Calendar(props: PropsType) {
         lastPointer.current = { x: e.clientX, y: e.clientY };
       }}
     >
-      <BigCalendar
+      <DragAndDropCalendar
         scrollToTime={scrollToTime}
         localizer={calendarLocalizer}
         events={entries}
@@ -244,6 +273,10 @@ export default function Calendar(props: PropsType) {
         view={props.view}
         onView={props.onView}
         length={AGENDA_LENGTH}
+        draggableAccessor={canDrag}
+        resizableAccessor={canDrag}
+        onEventDrop={(args) => moved(args, false)}
+        onEventResize={(args) => moved(args, true)}
       />
     </div>
   );
