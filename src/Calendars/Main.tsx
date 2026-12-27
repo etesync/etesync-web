@@ -183,6 +183,17 @@ export default function CalendarsMain() {
 
   async function onItemSave(item: PimType, collectionUid: string, originalItem?: PimType): Promise<void> {
     const collection = collections!.find((x) => x.uid === collectionUid)!;
+    if (originalItem && originalItem.collectionUid !== collectionUid) {
+      const source = collections!.find((x) => x.uid === originalItem.collectionUid)!;
+      const cached = [findCollection(collectionUid), findCollection(originalItem.collectionUid!)];
+      if (cached.some((x) => !x || !isWritable(x))) {
+        throw new Error("Events can't be moved from or to a read-only calendar");
+      }
+      // Created first, so a failure in between leaves a copy behind rather than losing the event.
+      await itemSave(etebase, collection, items!, item, collectionUid);
+      await itemDelete(etebase, source, items!, originalItem, originalItem.collectionUid!);
+      return;
+    }
     await itemSave(etebase, collection, items!, item, collectionUid, originalItem);
   }
 
@@ -398,7 +409,8 @@ export default function CalendarsMain() {
     if (path === routeResolver.getRoute("pim.events.new")) {
       return (
         <EventEdit
-          collections={cachedCollections!}
+          collections={writableCollections}
+          initialCollection={defaultCollectionUid}
           onSave={onItemSave}
           onDelete={onItemDelete}
           onClose={closeOverlay}
@@ -412,12 +424,15 @@ export default function CalendarsMain() {
       return <PageNotFound />;
     }
     const duplicate = path === routeResolver.getRoute("pim.events._id.duplicate");
+    const itemCollection = findCollection(colUid)!;
+    const readOnly = !duplicate && !isWritable(itemCollection);
     return (
       <EventEdit
         key={`${itemUid}${duplicate}`}
-        initialCollection={item.collectionUid}
+        initialCollection={readOnly || isWritable(itemCollection) ? item.collectionUid : defaultCollectionUid}
         item={item}
-        collections={cachedCollections!}
+        readOnly={readOnly}
+        collections={readOnly ? [itemCollection] : writableCollections}
         onSave={onItemSave}
         onDelete={onItemDelete}
         onClose={closeOverlay}

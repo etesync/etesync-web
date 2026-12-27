@@ -3,7 +3,7 @@
 
 import * as React from "react";
 
-import { SaveIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { LockIcon, SaveIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import { getCurrentTimezone } from "../helpers";
 import { EventType, timezoneLoadFromName } from "../pim-types";
 import RRule, { type RRuleOptions } from "../widgets/RRule";
 import TimeCombobox, { formatDuration } from "./TimeCombobox";
+import { CollectionSelect } from "./QuickCreate";
 import {
   adaptPreset,
   matchPreset,
@@ -70,6 +71,7 @@ interface PropsType {
   onClose: () => void;
   history: History;
   duplicate?: boolean;
+  readOnly?: boolean;
 }
 
 export default class EventEdit extends React.PureComponent<PropsType> {
@@ -155,10 +157,11 @@ export default class EventEdit extends React.PureComponent<PropsType> {
 
     this.state.timezone = this.state.timezone || getCurrentTimezone();
 
-    if (props.initialCollection) {
-      this.state.collectionUid = props.initialCollection;
-    } else if (locState?.collectionUid && props.collections.some((x) => x.collection.uid === locState.collectionUid)) {
-      this.state.collectionUid = locState.collectionUid;
+    const known = (uid?: string) => !!uid && props.collections.some((x) => x.collection.uid === uid);
+    if (!props.item && known(locState?.collectionUid)) {
+      this.state.collectionUid = locState!.collectionUid!;
+    } else if (known(props.initialCollection)) {
+      this.state.collectionUid = props.initialCollection!;
     } else if (props.collections[0]) {
       this.state.collectionUid = props.collections[0].collection.uid;
     }
@@ -191,6 +194,10 @@ export default class EventEdit extends React.PureComponent<PropsType> {
   private snapshot() {
     const { title, description, allDay, start, end, timezone, rrule, location, collectionUid } = this.state;
     return JSON.stringify({ title, description, allDay, start, end, timezone, rrule, location, collectionUid });
+  }
+
+  private collectionName(uid: string) {
+    return this.props.collections.find((x) => x.collection.uid === uid)?.metadata.name ?? "another calendar";
   }
 
   private isDirty() {
@@ -354,6 +361,8 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     }
 
     const title = this.props.item && !this.props.duplicate ? "Edit Event" : "New Event";
+    const moving =
+      this.props.item && !this.props.duplicate && this.state.collectionUid !== this.props.item.collectionUid;
     const { start, end, allDay } = this.state;
     const startMinutes = minutesOf(start);
     const sameDay = start && end && moment(start).isSame(end, "day");
@@ -401,6 +410,12 @@ export default class EventEdit extends React.PureComponent<PropsType> {
               </Button>
             </div>
             <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
+              {this.props.readOnly && (
+                <Alert>
+                  <LockIcon />
+                  <AlertDescription>This event is in a read-only calendar, so it can't be changed.</AlertDescription>
+                </Alert>
+              )}
               {recurring && (
                 <Alert>
                   <TriangleAlertIcon />
@@ -424,23 +439,19 @@ export default class EventEdit extends React.PureComponent<PropsType> {
 
               <div className="grid gap-2">
                 <Label htmlFor="event-collection">Saving to</Label>
-                <Select
-                  name="collectionUid"
+                <CollectionSelect
+                  id="event-collection"
+                  collections={this.props.collections}
                   value={this.state.collectionUid}
-                  disabled={this.props.item !== undefined && !this.props.duplicate}
-                  onValueChange={(value) => this.handleChange("collectionUid", value)}
-                >
-                  <SelectTrigger id="event-collection" className="w-full sm:w-72">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {this.props.collections.map((x) => (
-                      <SelectItem key={x.collection.uid} value={x.collection.uid}>
-                        {x.metadata.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  disabled={this.props.readOnly}
+                  onChange={(value) => this.handleChange("collectionUid", value)}
+                  className="w-full sm:w-72"
+                />
+                {moving && (
+                  <p className="text-xs text-muted-foreground">
+                    The event will be moved from {this.collectionName(this.props.item!.collectionUid!)}.
+                  </p>
+                )}
               </div>
 
               <div className="grid gap-3">
@@ -569,7 +580,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
-              {this.props.item && !this.props.duplicate && (
+              {this.props.item && !this.props.duplicate && !this.props.readOnly && (
                 <Button type="button" variant="ghost" className="text-destructive" onClick={this.onDeleteRequest}>
                   <Trash2Icon />
                   Delete
@@ -579,7 +590,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
                 <Button type="button" variant="outline" onClick={this.requestClose}>
                   Cancel
                 </Button>
-                <Button type="submit">
+                <Button type="submit" disabled={this.props.readOnly}>
                   <SaveIcon />
                   Save
                 </Button>

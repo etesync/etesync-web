@@ -1385,6 +1385,77 @@ test.describe("calendar", () => {
     expect(original[0]).toContain("UID:e1");
   });
 
+  test("moves an event to another calendar", async ({ page, account }) => {
+    await createCollection(account, COL_TYPES.calendar, "Work", "#E91E63");
+    await seed(
+      account,
+      berlinEvent({
+        uid: "move-me",
+        summary: "Wrong Place",
+        start: "20260312T100000",
+        end: "20260312T110000",
+        location: "Office",
+      })
+    );
+    await openCalendar(page, account);
+    await openEvent(page, "Wrong Place");
+    await page.getByRole("button", { name: "Edit" }).click();
+
+    await expect(page.getByLabel("Saving to")).toBeEnabled();
+    await page.getByLabel("Saving to").click();
+    await page.getByRole("option", { name: "Work" }).click();
+    await expect(page.getByText(`The event will be moved from ${CALENDAR}.`)).toBeVisible();
+    await save(page);
+
+    await expect.poll(async () => (await eventsOnServer(account, "Work")).length).toBe(1);
+    const moved = (await eventsOnServer(account, "Work"))[0];
+    expect(moved).toContain("UID:move-me");
+    expect(moved).toContain("SUMMARY:Wrong Place");
+    expect(moved).toContain("LOCATION:Office");
+    expect(moved).toContain("DTSTART;TZID=Europe/Berlin:20260312T100000");
+    await expect.poll(async () => (await eventsOnServer(account)).length).toBe(0);
+
+    await openEvent(page, "Wrong Place");
+    await expect(page.getByRole("dialog", { name: "Wrong Place" }).getByText("Work", { exact: true })).toBeVisible();
+    await expect(page.locator(".rbc-event", { hasText: "Wrong Place" })).toHaveCount(1);
+  });
+
+  test("read-only calendars can't be the source or the target of a move", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({ uid: "mine", summary: "Mine", start: "20260312T100000", end: "20260312T110000" })
+    );
+    await seedReadOnlyCalendar(account, "Holidays", [
+      berlinEvent({ uid: "h1", summary: "Some Holiday", start: "20260316T090000", end: "20260316T100000" }),
+    ]);
+    await openCalendar(page, account);
+
+    await openEvent(page, "Mine");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByLabel("Saving to").click();
+    await expect(page.getByRole("option", { name: CALENDAR })).toBeVisible();
+    await expect(page.getByRole("option", { name: "Holidays" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("heading", { name: "Edit Event" })).toBeHidden();
+
+    await page.getByText("Some Holiday").click();
+    await page.getByRole("button", { name: "Duplicate" }).click();
+    await expect(page.getByLabel("Saving to")).toHaveText(CALENDAR);
+    await save(page);
+    await expect.poll(async () => (await eventsOnServer(account)).length).toBe(2);
+    expect(eventWithSummary(await eventsOnServer(account), "Copy of Some Holiday")).not.toContain("UID:h1");
+    expect(await eventsOnServer(account, "Holidays")).toHaveLength(1);
+
+    const holidays = await findCollection(account, "Holidays");
+    const holiday = (await account.etebase.getCollectionManager().getItemManager(holidays).list()).data[0];
+    await page.goto(`/pim/events/${holidays.uid}|${holiday.uid}/edit`);
+    await expect(page.getByText("This event is in a read-only calendar")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByLabel("Saving to")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  });
+
   test("saves to the chosen calendar", async ({ page, account }) => {
     await createCollection(account, COL_TYPES.calendar, "Work");
     await openCalendar(page, account);
