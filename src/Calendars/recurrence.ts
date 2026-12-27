@@ -118,3 +118,117 @@ export function describeRRule(rrule: RRuleOptions, start: Date): string {
   }
   return text;
 }
+
+export type RepeatPreset =
+  "none" | "daily" | "weekly" | "monthly-nth" | "monthly-last" | "yearly" | "weekdays" | "custom";
+
+function nthOfMonth(start: Date) {
+  return Math.ceil(start.getDate() / 7);
+}
+
+function isLastOfMonth(start: Date) {
+  return start.getDate() + 7 > moment(start).daysInMonth();
+}
+
+export function presetOptions(start: Date): { value: RepeatPreset; label: string }[] {
+  const weekday = moment(start).format("dddd");
+  const ret: { value: RepeatPreset; label: string }[] = [
+    { value: "none", label: "Does not repeat" },
+    { value: "daily", label: "Every day" },
+    { value: "weekly", label: `Every week on ${weekday}` },
+  ];
+  if (nthOfMonth(start) <= 4) {
+    ret.push({ value: "monthly-nth", label: `Every month on the ${ORDINALS[nthOfMonth(start)]} ${weekday}` });
+  }
+  if (isLastOfMonth(start)) {
+    ret.push({ value: "monthly-last", label: `Every month on the last ${weekday}` });
+  }
+  ret.push(
+    { value: "yearly", label: `Every year on ${moment(start).format("MMMM D")}` },
+    { value: "weekdays", label: "Every weekday (Mon–Fri)" },
+    { value: "custom", label: "Custom…" }
+  );
+  return ret;
+}
+
+/** The rule of a preset for an event starting at the given date, or undefined for "none" and "custom". */
+export function presetRule(preset: RepeatPreset, start: Date): RRuleOptions | undefined {
+  const weekday = WEEKDAY_CODES[start.getDay()];
+  switch (preset) {
+    case "daily":
+      return { freq: "DAILY" };
+    case "weekly":
+      return { freq: "WEEKLY", byday: [weekday] } as RRuleOptions;
+    case "monthly-nth":
+      return { freq: "MONTHLY", byday: [`${nthOfMonth(start)}${weekday}`] } as RRuleOptions;
+    case "monthly-last":
+      return { freq: "MONTHLY", byday: [`-1${weekday}`] } as RRuleOptions;
+    case "yearly":
+      return { freq: "YEARLY" };
+    case "weekdays":
+      return { freq: "WEEKLY", byday: WORKWEEK } as RRuleOptions;
+    default:
+      return undefined;
+  }
+}
+
+/** Keeps a preset valid when the start moves, e.g. "last Friday" when the new date isn't in the last week. */
+export function adaptPreset(preset: RepeatPreset, start: Date): RepeatPreset {
+  if (preset === "monthly-nth" && nthOfMonth(start) > 4) {
+    return "monthly-last";
+  } else if (preset === "monthly-last" && !isLastOfMonth(start)) {
+    return "monthly-nth";
+  }
+  return preset;
+}
+
+function sameRule(a: RRuleOptions, b: RRuleOptions) {
+  const normalize = (rule: RRuleOptions) => {
+    const ret: Record<string, string[]> = {};
+    for (const [key, value] of Object.entries(rule)) {
+      if (key === "interval" || key === "wkst" || value === undefined || value === null) {
+        continue;
+      }
+      ret[key] = toArray(value as unknown)
+        .map((x) => String(x).toUpperCase())
+        .sort();
+    }
+    return JSON.stringify(Object.entries(ret).sort());
+  };
+  return normalize(a) === normalize(b);
+}
+
+/** The preset that an existing rule is, or "custom". */
+export function matchPreset(rrule: RRuleOptions | undefined, start: Date): RepeatPreset {
+  if (!rrule) {
+    return "none";
+  }
+  if ((rrule.interval ?? 1) !== 1 || rrule.count || rrule.until) {
+    return "custom";
+  }
+  const candidates: RepeatPreset[] = ["daily", "weekly", "monthly-nth", "monthly-last", "yearly", "weekdays"];
+  for (const preset of candidates) {
+    if (preset === "monthly-nth" && nthOfMonth(start) > 4) {
+      continue;
+    }
+    if (preset === "monthly-last" && !isLastOfMonth(start)) {
+      continue;
+    }
+    if (sameRule(rrule, presetRule(preset, start)!)) {
+      return preset;
+    }
+  }
+  const weekday = WEEKDAY_CODES[start.getDay()];
+  const equivalents: [RepeatPreset, RRuleOptions][] = [
+    ["weekly", { freq: "WEEKLY" }],
+    ["yearly", { freq: "YEARLY", bymonth: [start.getMonth() + 1], bymonthday: [start.getDate()] } as RRuleOptions],
+    ["monthly-nth", { freq: "MONTHLY", byday: [weekday], bysetpos: [nthOfMonth(start)] } as RRuleOptions],
+    ["monthly-last", { freq: "MONTHLY", byday: [weekday], bysetpos: [-1] } as RRuleOptions],
+  ];
+  for (const [preset, rule] of equivalents) {
+    if (presetOptions(start).some((x) => x.value === preset) && sameRule(rrule, rule)) {
+      return preset;
+    }
+  }
+  return "custom";
+}

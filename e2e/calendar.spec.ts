@@ -128,6 +128,22 @@ async function expectDateTime(page: Page, field: PickerField, value: string) {
   }
 }
 
+async function chooseRepeat(page: Page, label: string) {
+  await page.getByRole("combobox", { name: "Repeat", exact: true }).click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Repeat", exact: true })).toHaveText(label);
+}
+
+async function chooseOption(page: Page, combobox: string, option: string) {
+  await page.getByRole("combobox", { name: combobox, exact: true }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
+
+function rruleOf(ics: string) {
+  const vevent = ics.slice(ics.indexOf("BEGIN:VEVENT"), ics.indexOf("END:VEVENT"));
+  return /^RRULE:(.*)$/m.exec(vevent)?.[1];
+}
+
 async function pickTimezone(page: Page, zone: string) {
   await page.getByRole("combobox", { name: "Timezone" }).click();
   await page.getByPlaceholder("Search timezones").fill(zone);
@@ -1204,7 +1220,7 @@ test.describe("calendar", () => {
     await page.getByPlaceholder("Enter title").fill("Gym");
     await pickDateTime(page, "Start", { day: 9, hour: 7, minute: 0 });
     await pickDateTime(page, "End", { day: 9, hour: 8, minute: 0 });
-    await page.getByRole("checkbox", { name: "Recurring" }).check();
+    await chooseRepeat(page, "Custom…");
 
     await page.getByLabel("Repeat frequency").click();
     await page.getByRole("option", { name: "daily" }).click();
@@ -1222,6 +1238,126 @@ test.describe("calendar", () => {
     expect(ics).toMatch(/^RRULE:.*INTERVAL=2/m);
     expect(ics).toMatch(/^RRULE:.*COUNT=3/m);
     expect(ics).toContain("DTSTART;TZID=Europe/Berlin:20260309T070000");
+  });
+
+  test("saves the right rule for each repeat preset", async ({ page, account }) => {
+    // Wednesday, March 25 2026: the fourth and also the last Wednesday of the month
+    const presets: [string, string][] = [
+      ["Every day", "FREQ=DAILY"],
+      ["Every week on Wednesday", "FREQ=WEEKLY;BYDAY=WE"],
+      ["Every month on the fourth Wednesday", "FREQ=MONTHLY;BYDAY=4WE"],
+      ["Every month on the last Wednesday", "FREQ=MONTHLY;BYDAY=-1WE"],
+      ["Every year on March 25", "FREQ=YEARLY"],
+      ["Every weekday (Mon–Fri)", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"],
+    ];
+    test.setTimeout(180_000);
+    await openCalendar(page, account);
+    for (const [index, [label]] of presets.entries()) {
+      await startNewEvent(page);
+      await page.getByPlaceholder("Enter title").fill(`Preset ${index}`);
+      await pickDateTime(page, "Start", { day: 25, hour: 18 });
+      await chooseRepeat(page, label);
+      await save(page);
+    }
+    await expect.poll(async () => (await eventsOnServer(account)).length).toBe(presets.length);
+    const contents = await eventsOnServer(account);
+    for (const [index, [, rule]] of presets.entries()) {
+      expect(rruleOf(eventWithSummary(contents, `Preset ${index}`))).toBe(rule);
+    }
+  });
+
+  test("repeat presets follow the start date", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+    await page.getByPlaceholder("Enter title").fill("Follower");
+    await pickDateTime(page, "Start", { day: 25, hour: 9 });
+    await chooseRepeat(page, "Every month on the last Wednesday");
+
+    await pickDateTime(page, "Start", { day: 19 });
+    await expect(page.getByRole("combobox", { name: "Repeat", exact: true })).toHaveText(
+      "Every month on the third Thursday"
+    );
+    await chooseRepeat(page, "Every week on Thursday");
+    await pickDateTime(page, "Start", { day: 20 });
+    await expect(page.getByRole("combobox", { name: "Repeat", exact: true })).toHaveText("Every week on Friday");
+    await save(page);
+
+    await expect.poll(async () => rruleOf((await eventsOnServer(account))[0] ?? "")).toBe("FREQ=WEEKLY;BYDAY=FR");
+  });
+
+  test("an existing rule shows as its preset, or as custom", async ({ page, account }) => {
+    await seed(
+      account,
+      berlinEvent({
+        uid: "e1",
+        summary: "Thursdays",
+        start: "20260312T100000",
+        end: "20260312T110000",
+        rrule: "FREQ=WEEKLY;BYDAY=TH",
+      })
+    );
+    await seed(
+      account,
+      berlinEvent({
+        uid: "e2",
+        summary: "Thrice",
+        start: "20260313T100000",
+        end: "20260313T110000",
+        rrule: "FREQ=DAILY;COUNT=3",
+      })
+    );
+    await openCalendar(page, account);
+    await openEvent(page, "Thursdays");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByRole("combobox", { name: "Repeat", exact: true })).toHaveText("Every week on Thursday");
+    await expect(page.getByLabel("Repeat frequency")).toHaveCount(0);
+
+    await chooseRepeat(page, "Does not repeat");
+    await save(page);
+    await expect
+      .poll(async () => rruleOf(eventWithSummary(await eventsOnServer(account), "Thursdays")))
+      .toBeUndefined();
+
+    await openEvent(page, "Thrice");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByRole("combobox", { name: "Repeat", exact: true })).toHaveText("Custom…");
+    await expect(page.getByLabel("Number of events")).toHaveValue("3");
+  });
+
+  test("the custom rule editor repeats on the last weekday of a month or of a year", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+    await page.getByPlaceholder("Enter title").fill("Last Saturday");
+    await pickDateTime(page, "Start", { day: 28, hour: 20 });
+    await chooseRepeat(page, "Custom…");
+    await chooseOption(page, "Repeat frequency", "monthly");
+    await chooseOption(page, "Repeat on", "On a weekday");
+    await expect(page.getByRole("combobox", { name: "Week of the month" })).toHaveText("Fourth");
+    await expect(page.getByRole("combobox", { name: "Day of the week" })).toHaveText("Saturday");
+    await chooseOption(page, "Week of the month", "Last");
+    await save(page);
+
+    await startNewEvent(page);
+    await page.getByPlaceholder("Enter title").fill("February Party");
+    await pickDateTime(page, "Start", { day: 11, hour: 20 });
+    await chooseRepeat(page, "Custom…");
+    await chooseOption(page, "Repeat frequency", "yearly");
+    await page.getByRole("toolbar", { name: "Months" }).getByRole("button", { name: "Feb" }).click();
+    await chooseOption(page, "Repeat on", "On a weekday");
+    await chooseOption(page, "Week of the month", "Last");
+    await chooseOption(page, "Day of the week", "Saturday");
+    await save(page);
+
+    await expect.poll(async () => (await eventsOnServer(account)).length).toBe(2);
+    const contents = await eventsOnServer(account);
+    expect(rruleOf(eventWithSummary(contents, "Last Saturday"))).toBe("FREQ=MONTHLY;BYDAY=-1SA");
+    const yearly = rruleOf(eventWithSummary(contents, "February Party"))!.split(";").sort();
+    expect(yearly).toEqual(["BYDAY=-1SA", "BYMONTH=2", "FREQ=YEARLY"]);
+
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByText("Last Saturday")).toBeVisible();
+    await page.getByText("Last Saturday").click();
+    await expect(page.getByText("Every month on the last Saturday")).toBeVisible();
   });
 
   test("duplicates an event into another calendar", async ({ page, account }) => {

@@ -28,6 +28,14 @@ import { getCurrentTimezone } from "../helpers";
 import { EventType, timezoneLoadFromName } from "../pim-types";
 import RRule, { type RRuleOptions } from "../widgets/RRule";
 import TimeCombobox, { formatDuration } from "./TimeCombobox";
+import {
+  adaptPreset,
+  matchPreset,
+  presetOptions,
+  presetRule,
+  type RepeatPreset,
+  rruleOptionsFromRecur,
+} from "./recurrence";
 import moment from "moment";
 
 import type { History } from "history";
@@ -74,6 +82,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     end?: Date;
     timezone: string | null;
     rrule?: RRuleOptions;
+    repeatPreset: RepeatPreset;
     location: string;
     collectionUid: string;
 
@@ -98,6 +107,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
       collectionUid: "",
       showDeleteDialog: false,
       showDiscardDialog: false,
+      repeatPreset: "none",
     };
 
     const locState = this.props.history.location.state as NewEventLocationState | undefined;
@@ -132,10 +142,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
       this.state.timezone = event.timezone;
       const rruleProp = this.props.item?.component.getFirstPropertyValue("rrule") as ICAL.Recur | null | undefined;
       if (rruleProp) {
-        this.state.rrule = rruleProp.toJSON() as any;
-        if (this.state.rrule && rruleProp.until) {
-          this.state.rrule.until = rruleProp.until;
-        }
+        this.state.rrule = rruleOptionsFromRecur(rruleProp);
       }
     }
     if (this.props.item === undefined && !this.state.start) {
@@ -161,12 +168,13 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     this.handleInputChange = this.handleInputChange.bind(this);
     this.toggleAllDay = this.toggleAllDay.bind(this);
     this.onDeleteRequest = this.onDeleteRequest.bind(this);
-    this.toggleRecurring = this.toggleRecurring.bind(this);
+    this.handleRepeatChange = this.handleRepeatChange.bind(this);
     this.handleRRuleChange = this.handleRRuleChange.bind(this);
     this.handleCloseToast = this.handleCloseToast.bind(this);
     this.handleStartChange = this.handleStartChange.bind(this);
 
     this.lastValidStart = this.state.start;
+    this.state.repeatPreset = matchPreset(this.state.rrule, this.state.start ?? new Date());
     this.requestClose = this.requestClose.bind(this);
     this.onBeforeUnload = this.onBeforeUnload.bind(this);
     this.initialSnapshot = this.snapshot();
@@ -231,15 +239,24 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     } else if (previous) {
       end = new Date(end.getTime() + date.getTime() - previous.getTime());
     }
-    this.setState({ start: date, end });
+    const repeatPreset = adaptPreset(this.state.repeatPreset, date);
+    if (repeatPreset !== "custom" && repeatPreset !== "none") {
+      this.setState({ start: date, end, repeatPreset, rrule: presetRule(repeatPreset, date) });
+    } else {
+      this.setState({ start: date, end });
+    }
   }
 
   public toggleAllDay() {
     this.setState({ allDay: !this.state.allDay });
   }
-  public toggleRecurring() {
-    const value = this.state.rrule ? undefined : { freq: "WEEKLY", interval: 1 };
-    this.setState({ rrule: value });
+  public handleRepeatChange(preset: RepeatPreset) {
+    const start = this.state.start ?? new Date();
+    if (preset === "custom") {
+      this.setState({ repeatPreset: preset, rrule: this.state.rrule ?? presetRule("weekly", start) });
+    } else {
+      this.setState({ repeatPreset: preset, rrule: presetRule(preset, start) });
+    }
   }
 
   public handleRRuleChange(rrule: RRuleOptions): void {
@@ -302,6 +319,8 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     }
     if (this.state.rrule) {
       event.component.updatePropertyWithValue("rrule", new ICAL.Recur(this.state.rrule!));
+    } else {
+      event.component.removeAllProperties("rrule");
     }
 
     event.component.updatePropertyWithValue("last-modified", ICAL.Time.now());
@@ -495,6 +514,30 @@ export default class EventEdit extends React.PureComponent<PropsType> {
                 <Label htmlFor="event-all-day">All Day</Label>
               </div>
 
+              <div className="flex flex-col gap-3">
+                <div className="grid gap-2">
+                  <Label htmlFor="event-repeat">Repeat</Label>
+                  <Select
+                    value={this.state.repeatPreset}
+                    onValueChange={(value) => this.handleRepeatChange(value as RepeatPreset)}
+                  >
+                    <SelectTrigger id="event-repeat" className="w-full sm:w-80">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {presetOptions(this.state.start ?? new Date()).map((x) => (
+                        <SelectItem key={x.value} value={x.value}>
+                          {x.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {this.state.repeatPreset === "custom" && this.state.rrule && (
+                  <RRule onChange={this.handleRRuleChange} rrule={this.state.rrule} start={this.state.start} />
+                )}
+              </div>
+
               {!this.state.allDay && (
                 <TimezonePicker
                   className="sm:w-72"
@@ -523,14 +566,6 @@ export default class EventEdit extends React.PureComponent<PropsType> {
                   value={this.state.description}
                   onChange={this.handleInputChange}
                 />
-              </div>
-
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2">
-                  <Checkbox id="event-recurring" checked={!!this.state.rrule} onCheckedChange={this.toggleRecurring} />
-                  <Label htmlFor="event-recurring">Recurring</Label>
-                </div>
-                {this.state.rrule && <RRule onChange={this.handleRRuleChange} rrule={this.state.rrule} />}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
