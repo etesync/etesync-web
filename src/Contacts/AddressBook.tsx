@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Avatar } from "../widgets/Avatar";
 import { getItemNavigationUid } from "../Pim/helpers";
 import { photoUrl } from "./photo";
+import { matchContact, type Query, type SearchField, type SearchMatch } from "./search";
 
 import type { ContactType } from "../pim-types";
 
@@ -30,6 +31,25 @@ function letterOrder(letter: string) {
   return LATIN.includes(letter) ? 0 : 1;
 }
 
+const fieldLabels: Record<SearchField, string> = {
+  name: "Name",
+  email: "Email",
+  phone: "Phone",
+  organization: "Organization",
+  note: "Note",
+};
+
+function Highlight(props: { match: SearchMatch }) {
+  const { value, range } = props.match;
+  return (
+    <>
+      {value.substring(0, range[0])}
+      <mark className="rounded-sm bg-primary/35 text-foreground">{value.substring(range[0], range[1])}</mark>
+      {value.substring(range[1])}
+    </>
+  );
+}
+
 type Row = { type: "header"; letter: string } | { type: "contact"; entry: ContactType };
 
 interface PropsType {
@@ -37,11 +57,12 @@ interface PropsType {
   onItemClick: (contact: ContactType) => void;
   filter?: (a: ContactType) => boolean;
   selected?: string;
+  query?: Query;
   emptyState?: React.ReactNode;
 }
 
 export default function AddressBook(props: PropsType) {
-  const { entries, filter, onItemClick, emptyState, selected } = props;
+  const { entries, filter, onItemClick, emptyState, selected, query } = props;
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const activeHeader = React.useRef(0);
 
@@ -152,6 +173,7 @@ export default function AddressBook(props: PropsType) {
 
             const entry = row.entry;
             const isSelected = selected === getItemNavigationUid(entry);
+            const match = query && matchContact(entry, query);
             return (
               <li key={item.key} className="left-0 w-full" style={position}>
                 <button
@@ -164,7 +186,14 @@ export default function AddressBook(props: PropsType) {
                   onClick={() => onItemClick(entry)}
                 >
                   <Avatar name={entry.fn} seed={entry.uid} src={photoUrl(entry)} />
-                  <span className="min-w-0 flex-1 truncate">{entry.fn}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate">{match?.field === "name" ? <Highlight match={match} /> : entry.fn}</span>
+                    {match && match.field !== "name" && (
+                      <span className="truncate text-xs text-muted-foreground">
+                        {fieldLabels[match.field]}: <Highlight match={match} />
+                      </span>
+                    )}
+                  </span>
                 </button>
               </li>
             );

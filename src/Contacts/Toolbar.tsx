@@ -20,7 +20,7 @@ export default function Toolbar(props: PropsType) {
       <Input
         type="text"
         aria-label="Search"
-        placeholder="Search contacts"
+        placeholder="Search names, numbers, emails…"
         autoComplete="off"
         className="bg-background pr-9 pl-9"
         value={searchTerm}

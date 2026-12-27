@@ -11,6 +11,7 @@ import type { ContactType } from "../pim-types";
 import Sidebar from "./Sidebar";
 import Toolbar from "./Toolbar";
 import AddressBook from "./AddressBook";
+import { matchContact, parseQuery } from "./search";
 
 interface PropsType {
   entries: ContactType[];
@@ -43,11 +44,11 @@ export default function SearchableAddressBook(props: PropsType) {
   const contacts = React.useMemo(() => entries.filter((x) => !x.group), [entries]);
   const group = React.useMemo(() => groups.find((x) => x.uid === filterByGroup), [groups, filterByGroup]);
 
+  const query = React.useMemo(() => parseQuery(searchQuery), [searchQuery]);
   const filterFunc = React.useMemo(() => {
-    const query = searchQuery.toLocaleLowerCase();
     return (ent: ContactType) =>
-      (!group || group.members.includes(ent.uid)) && (ent.fn ?? "").toLocaleLowerCase().includes(query);
-  }, [searchQuery, group]);
+      (!group || group.members.includes(ent.uid)) && (!query || matchContact(ent, query) !== undefined);
+  }, [query, group]);
 
   let emptyState: React.ReactNode;
   if (searchQuery) {
@@ -105,6 +106,7 @@ export default function SearchableAddressBook(props: PropsType) {
         <AddressBook
           entries={contacts}
           filter={filterFunc}
+          query={query}
           selected={selected}
           onItemClick={onItemClick}
           emptyState={emptyState}

@@ -1265,3 +1265,48 @@ test.describe("quick actions", () => {
     await expect.poll(clipboard).toBe("jane@work.example");
   });
 });
+
+test.describe("search", () => {
+  test("matches names, phone numbers, emails, organizations and notes, highlighting the match", async ({
+    page,
+    account,
+  }) => {
+    await addItem(
+      account,
+      CONTACTS,
+      "alice",
+      vcard({ uid: "alice", fn: "Alice Smith", email: "alice@wonder.example" })
+    );
+    await addItem(account, CONTACTS, "bob", vcard({ uid: "bob", fn: "Bob Jones", tel: "+1 (555) 000-1234" }));
+    await addItem(account, CONTACTS, "carol", vcard({ uid: "carol", fn: "Carol White", org: "Initech" }));
+    await addItem(account, CONTACTS, "dave", vcard({ uid: "dave", fn: "Dave Brown", note: "Climbing buddy" }));
+    await openAddressBook(page, account);
+    const list = contactList(page);
+    const search = page.getByRole("textbox", { name: "Search" });
+    const rows = list.getByRole("button");
+
+    async function expectOnly(query: string, name: string, secondary: string | undefined, mark: string) {
+      await search.fill(query);
+      await expect(rows).toHaveCount(1);
+      const row = rows.first();
+      await expect(row).toContainText(name);
+      if (secondary) {
+        await expect(row).toContainText(secondary);
+      }
+      await expect(row.locator("mark")).toHaveText(mark);
+    }
+
+    await expectOnly("smi", "Alice Smith", undefined, "Smi");
+    await expectOnly("5550001234", "Bob Jones", "Phone: +1 (555) 000-1234", "555) 000-1234");
+    await expectOnly("000 12", "Bob Jones", "Phone:", "000-12");
+    await expectOnly("WONDER", "Alice Smith", "Email: alice@wonder.example", "wonder");
+    await expectOnly("initech", "Carol White", "Organization: Initech", "Initech");
+    await expectOnly("climbing", "Dave Brown", "Note: Climbing buddy", "Climbing");
+
+    await search.fill("ro");
+    await expect(rows).toHaveText([/Carol White/, /Dave Brown/]);
+    await search.press("Escape");
+    await expect(rows).toHaveCount(4);
+    await expect(list.locator("mark")).toHaveCount(0);
+  });
+});
