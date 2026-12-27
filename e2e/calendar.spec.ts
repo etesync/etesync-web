@@ -695,6 +695,7 @@ test.describe("calendar", () => {
     await expectDateTime(page, "End", "03/16/2026 10:30 AM");
     await save(page);
 
+    await openEvent(page, "Review");
     await expect(page.getByText("Monday, March 16, 2026 9:00 AM - 10:30 AM")).toBeVisible();
   });
 
@@ -867,7 +868,9 @@ test.describe("calendar", () => {
     await pickDateTime(page, "End", { day: 13, hour: 16, minute: 15 });
     await save(page);
 
-    await expect(page.getByRole("heading", { name: "Code Review" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Edit Event" })).toBeHidden();
+    await expect(page).toHaveURL(/\/pim\/events$/);
+    await openEvent(page, "Code Review");
     await expect(page.getByText("Friday, March 13, 2026 3:00 PM - 4:15 PM")).toBeVisible();
 
     const contents = await eventsOnServer(account);
@@ -890,10 +893,78 @@ test.describe("calendar", () => {
     await page.getByPlaceholder("Enter title").fill("Changed");
     await page.getByRole("button", { name: "Cancel" }).click();
 
-    await expect(page.getByRole("heading", { name: "Keep Me" })).toBeVisible();
+    const discard = page.getByRole("dialog", { name: "Discard changes?" });
+    await discard.getByRole("button", { name: "Cancel" }).click();
+    await expect(discard).toBeHidden();
+    await expect(page.getByPlaceholder("Enter title")).toHaveValue("Changed");
+
+    await page.keyboard.press("Escape");
+    await discard.getByRole("button", { name: "Discard" }).click();
+    await expect(page.getByRole("heading", { name: "Edit Event" })).toBeHidden();
+    await expect(page.getByText("Keep Me")).toBeVisible();
+    await expect(page.getByText("Changed")).toHaveCount(0);
     const contents = await eventsOnServer(account);
     expect(contents).toHaveLength(1);
     expect(contents[0]).toContain("SUMMARY:Keep Me");
+  });
+
+  test("the editor opens in a panel over the calendar and its addresses still work", async ({ page, account }) => {
+    const item = await addItem(
+      account,
+      CALENDAR,
+      "e1",
+      berlinEvent({ uid: "e1", summary: "Linked", start: "20260312T100000", end: "20260312T110000" })
+    );
+    const col = await findCollection(account, CALENDAR);
+    await openCalendar(page, account);
+
+    await startNewEvent(page);
+    await expect(page).toHaveURL(/\/pim\/events\/new$/);
+    const panel = page.getByRole("dialog", { name: "New Event" });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByPlaceholder("Enter title")).toBeFocused();
+    await expect
+      .poll(async () => {
+        const box = (await panel.boundingBox())!;
+        return Math.round(box.x + box.width);
+      })
+      .toBe(1280);
+    await expect(page.locator(".rbc-calendar")).toBeAttached();
+    await panel.getByRole("button", { name: "Close" }).click();
+    await expect(panel).toBeHidden();
+    await expect(page).toHaveURL(/\/pim\/events$/);
+
+    await page.goto(`/pim/events/${col.uid}|${item.uid}/edit`);
+    const edit = page.getByRole("dialog", { name: "Edit Event" });
+    await expect(edit).toBeVisible({ timeout: 30_000 });
+    await expect(edit.getByPlaceholder("Enter title")).toHaveValue("Linked");
+    await edit.getByPlaceholder("Enter title").fill("Linked Again");
+    await save(page);
+    await expect(page).toHaveURL(/\/pim\/events$/);
+    await expect(page.getByText("Linked Again")).toBeVisible();
+    await expect.poll(async () => (await eventsOnServer(account))[0]).toContain("SUMMARY:Linked Again");
+
+    await page.goto("/pim/events/new");
+    await expect(page.getByRole("dialog", { name: "New Event" })).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("warns before closing the editor with unsaved changes", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await startNewEvent(page);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "New Event" })).toBeHidden();
+
+    await startNewEvent(page);
+    await page.getByPlaceholder("Add location").fill("Somewhere");
+    await page.getByRole("button", { name: "Close" }).click();
+    const discard = page.getByRole("dialog", { name: "Discard changes?" });
+    await expect(discard.getByText("You have unsaved changes")).toBeVisible();
+    await discard.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByPlaceholder("Add location")).toHaveValue("Somewhere");
+    await page.getByRole("button", { name: "Close" }).click();
+    await discard.getByRole("button", { name: "Discard" }).click();
+    await expect(page.getByRole("dialog", { name: "New Event" })).toBeHidden();
+    expect(await eventsOnServer(account)).toHaveLength(0);
   });
 
   test("cancelling a new event does not create it", async ({ page, account }) => {
@@ -902,6 +973,7 @@ test.describe("calendar", () => {
     await page.getByPlaceholder("Enter title").fill("Never Saved");
     await pickDateTime(page, "Start", { day: 12, hour: 9, minute: 0 });
     await page.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard" }).click();
 
     await expect(page.getByRole("button", { name: "March 2026", exact: true })).toBeVisible();
     await expect(page.getByText("Never Saved")).toBeHidden();
@@ -998,7 +1070,7 @@ test.describe("calendar", () => {
     await page.getByRole("button", { name: "Edit" }).click();
 
     await page.getByRole("button", { name: "Delete" }).click();
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("dialog", { name: "Delete Confirmation" });
     await expect(dialog.getByText("Are you sure you would like to delete this event?")).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
@@ -1137,6 +1209,7 @@ test.describe("calendar", () => {
     await page.getByPlaceholder("Enter title").fill("Final");
     await save(page);
 
+    await openEvent(page, "Final");
     await page.getByRole("button", { name: "Change History" }).click();
     await expect(page.getByText("Final")).toBeVisible();
     await expect(page.getByText("Draft")).toBeVisible();

@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 
 import DateTimePicker from "../widgets/DateTimePicker";
@@ -44,7 +45,7 @@ interface PropsType {
   item?: EventType;
   onSave: (event: EventType, collectionUid: string, originalEvent?: EventType) => Promise<void>;
   onDelete: (event: EventType, collectionUid: string) => void;
-  onCancel: () => void;
+  onClose: () => void;
   history: History;
   duplicate?: boolean;
 }
@@ -64,7 +65,11 @@ export default class EventEdit extends React.PureComponent<PropsType> {
 
     error?: string;
     showDeleteDialog: boolean;
+    showDiscardDialog: boolean;
   };
+
+  private titleInput = React.createRef<HTMLInputElement>();
+  private initialSnapshot = "";
 
   constructor(props: PropsType) {
     super(props);
@@ -78,6 +83,7 @@ export default class EventEdit extends React.PureComponent<PropsType> {
 
       collectionUid: "",
       showDeleteDialog: false,
+      showDiscardDialog: false,
     };
 
     const locState = this.props.history.location.state as NewEventLocationState | undefined;
@@ -143,6 +149,40 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     this.handleStartChange = this.handleStartChange.bind(this);
 
     this.lastValidStart = this.state.start;
+    this.requestClose = this.requestClose.bind(this);
+    this.onBeforeUnload = this.onBeforeUnload.bind(this);
+    this.initialSnapshot = this.snapshot();
+  }
+
+  public componentDidMount() {
+    window.addEventListener("beforeunload", this.onBeforeUnload);
+  }
+
+  public componentWillUnmount() {
+    window.removeEventListener("beforeunload", this.onBeforeUnload);
+  }
+
+  private snapshot() {
+    const { title, description, allDay, start, end, timezone, rrule, location, collectionUid } = this.state;
+    return JSON.stringify({ title, description, allDay, start, end, timezone, rrule, location, collectionUid });
+  }
+
+  private isDirty() {
+    return this.snapshot() !== this.initialSnapshot;
+  }
+
+  private onBeforeUnload(e: BeforeUnloadEvent) {
+    if (this.isDirty()) {
+      e.preventDefault();
+    }
+  }
+
+  public requestClose() {
+    if (this.isDirty()) {
+      this.setState({ showDiscardDialog: true });
+    } else {
+      this.props.onClose();
+    }
   }
 
   private lastValidStart?: Date;
@@ -251,7 +291,8 @@ export default class EventEdit extends React.PureComponent<PropsType> {
     this.props
       .onSave(event, this.state.collectionUid, this.props.duplicate ? undefined : this.props.item)
       .then(() => {
-        this.props.history.goBack();
+        this.initialSnapshot = this.snapshot();
+        this.props.onClose();
       })
       .catch((e) => {
         this.setState({ error: `Could not save event: ${e instanceof Error ? e.message : e}` });
@@ -275,146 +316,169 @@ export default class EventEdit extends React.PureComponent<PropsType> {
       return ICAL.Time.fromJSDate(date, false).convertToZone(differentTimezone!).toJSDate().toString();
     }
 
+    const title = this.props.item && !this.props.duplicate ? "Edit Event" : "New Event";
+
     return (
-      <>
-        <h2 className="text-2xl font-semibold">
-          {this.props.item && !this.props.duplicate ? "Edit Event" : "New Event"}
-        </h2>
-        {recurring && (
-          <Alert>
-            <TriangleAlertIcon />
-            <AlertDescription>
-              This is a recurring event. For now, only editing the whole series (by editing the first instance) is
-              supported.
-            </AlertDescription>
-          </Alert>
-        )}
-        <Toast open={!!this.state.error} severity="error" onClose={this.handleCloseToast}>
-          ERROR! {this.state.error}
-        </Toast>
-        <form className="flex flex-col gap-5" onSubmit={this.onSubmit}>
-          <div className="grid gap-2">
-            <Label htmlFor="event-title">Title</Label>
-            <Input
-              id="event-title"
-              name="title"
-              placeholder="Enter title"
-              value={this.state.title}
-              onChange={this.handleInputChange}
-            />
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="event-collection">Saving to</Label>
-            <Select
-              name="collectionUid"
-              value={this.state.collectionUid}
-              disabled={this.props.item !== undefined && !this.props.duplicate}
-              onValueChange={(value) => this.handleChange("collectionUid", value)}
-            >
-              <SelectTrigger id="event-collection" className="w-full sm:w-72">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {this.props.collections.map((x) => (
-                  <SelectItem key={x.collection.uid} value={x.collection.uid}>
-                    {x.metadata.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid content-start gap-2">
-              <span className="text-sm font-medium">Starts</span>
-              <DateTimePicker
-                dateOnly={this.state.allDay}
-                placeholder="Start"
-                value={this.state.start}
-                onChange={this.handleStartChange}
-              />
-              {differentTimezone && this.state.start && (
-                <p className="text-xs text-muted-foreground">{inTimezone(this.state.start)}</p>
-              )}
-            </div>
-            <div className="grid content-start gap-2">
-              <span className="text-sm font-medium">Ends</span>
-              <DateTimePicker
-                dateOnly={this.state.allDay}
-                placeholder="End"
-                value={this.state.end}
-                onChange={(date?: Date) => this.setState({ end: date })}
-              />
-              {differentTimezone && this.state.end && (
-                <p className="text-xs text-muted-foreground">{inTimezone(this.state.end)}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Checkbox id="event-all-day" checked={this.state.allDay} onCheckedChange={this.toggleAllDay} />
-            <Label htmlFor="event-all-day">All Day</Label>
-          </div>
-
-          {!this.state.allDay && (
-            <TimezonePicker
-              className="sm:w-72"
-              value={this.state.timezone}
-              onChange={(zone) => this.setState({ timezone: zone })}
-            />
-          )}
-
-          <div className="grid gap-2">
-            <Label htmlFor="event-location">Location</Label>
-            <Input
-              id="event-location"
-              name="location"
-              placeholder="Add location"
-              value={this.state.location}
-              onChange={this.handleInputChange}
-            />
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="event-description">Description</Label>
-            <Textarea
-              id="event-description"
-              name="description"
-              placeholder="Add description"
-              value={this.state.description}
-              onChange={this.handleInputChange}
-            />
-          </div>
-
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <Checkbox id="event-recurring" checked={!!this.state.rrule} onCheckedChange={this.toggleRecurring} />
-              <Label htmlFor="event-recurring">Recurring</Label>
-            </div>
-            {this.state.rrule && <RRule onChange={this.handleRRuleChange} rrule={this.state.rrule} />}
-          </div>
-
-          <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" onClick={this.props.onCancel}>
-              <XIcon />
-              Cancel
-            </Button>
-
-            {this.props.item && (
-              <Button type="button" variant="destructive" onClick={this.onDeleteRequest}>
-                <Trash2Icon />
-                Delete
+      <Sheet open onOpenChange={(open) => !open && this.requestClose()}>
+        <SheetContent
+          side="right"
+          showCloseButton={false}
+          aria-describedby={undefined}
+          className="w-full gap-0 sm:max-w-xl"
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            this.titleInput.current?.focus();
+          }}
+        >
+          <form className="flex h-full min-h-0 flex-col" onSubmit={this.onSubmit}>
+            <div className="flex items-center justify-between gap-2 border-b px-5 py-3">
+              <SheetTitle className="text-lg">{title}</SheetTitle>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Close"
+                title="Close"
+                onClick={this.requestClose}
+              >
+                <XIcon />
               </Button>
-            )}
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
+              {recurring && (
+                <Alert>
+                  <TriangleAlertIcon />
+                  <AlertDescription>
+                    This is a recurring event. For now, only editing the whole series (by editing the first instance) is
+                    supported.
+                  </AlertDescription>
+                </Alert>
+              )}
+              <div className="grid gap-2">
+                <Label htmlFor="event-title">Title</Label>
+                <Input
+                  ref={this.titleInput}
+                  id="event-title"
+                  name="title"
+                  placeholder="Enter title"
+                  value={this.state.title}
+                  onChange={this.handleInputChange}
+                />
+              </div>
 
-            <Button type="submit">
-              <SaveIcon />
-              Save
-            </Button>
-          </div>
-        </form>
+              <div className="grid gap-2">
+                <Label htmlFor="event-collection">Saving to</Label>
+                <Select
+                  name="collectionUid"
+                  value={this.state.collectionUid}
+                  disabled={this.props.item !== undefined && !this.props.duplicate}
+                  onValueChange={(value) => this.handleChange("collectionUid", value)}
+                >
+                  <SelectTrigger id="event-collection" className="w-full sm:w-72">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {this.props.collections.map((x) => (
+                      <SelectItem key={x.collection.uid} value={x.collection.uid}>
+                        {x.metadata.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid content-start gap-2">
+                  <span className="text-sm font-medium">Starts</span>
+                  <DateTimePicker
+                    dateOnly={this.state.allDay}
+                    placeholder="Start"
+                    value={this.state.start}
+                    onChange={this.handleStartChange}
+                  />
+                  {differentTimezone && this.state.start && (
+                    <p className="text-xs text-muted-foreground">{inTimezone(this.state.start)}</p>
+                  )}
+                </div>
+                <div className="grid content-start gap-2">
+                  <span className="text-sm font-medium">Ends</span>
+                  <DateTimePicker
+                    dateOnly={this.state.allDay}
+                    placeholder="End"
+                    value={this.state.end}
+                    onChange={(date?: Date) => this.setState({ end: date })}
+                  />
+                  {differentTimezone && this.state.end && (
+                    <p className="text-xs text-muted-foreground">{inTimezone(this.state.end)}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Checkbox id="event-all-day" checked={this.state.allDay} onCheckedChange={this.toggleAllDay} />
+                <Label htmlFor="event-all-day">All Day</Label>
+              </div>
+
+              {!this.state.allDay && (
+                <TimezonePicker
+                  className="sm:w-72"
+                  value={this.state.timezone}
+                  onChange={(zone) => this.setState({ timezone: zone })}
+                />
+              )}
+
+              <div className="grid gap-2">
+                <Label htmlFor="event-location">Location</Label>
+                <Input
+                  id="event-location"
+                  name="location"
+                  placeholder="Add location"
+                  value={this.state.location}
+                  onChange={this.handleInputChange}
+                />
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="event-description">Description</Label>
+                <Textarea
+                  id="event-description"
+                  name="description"
+                  placeholder="Add description"
+                  value={this.state.description}
+                  onChange={this.handleInputChange}
+                />
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2">
+                  <Checkbox id="event-recurring" checked={!!this.state.rrule} onCheckedChange={this.toggleRecurring} />
+                  <Label htmlFor="event-recurring">Recurring</Label>
+                </div>
+                {this.state.rrule && <RRule onChange={this.handleRRuleChange} rrule={this.state.rrule} />}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
+              {this.props.item && !this.props.duplicate && (
+                <Button type="button" variant="ghost" className="text-destructive" onClick={this.onDeleteRequest}>
+                  <Trash2Icon />
+                  Delete
+                </Button>
+              )}
+              <div className="ml-auto flex gap-2">
+                <Button type="button" variant="outline" onClick={this.requestClose}>
+                  Cancel
+                </Button>
+                <Button type="submit">
+                  <SaveIcon />
+                  Save
+                </Button>
+              </div>
+            </div>
+          </form>
+          <Toast open={!!this.state.error} severity="error" onClose={this.handleCloseToast}>
+            ERROR! {this.state.error}
+          </Toast>
+        </SheetContent>
         <ConfirmationDialog
           title="Delete Confirmation"
           labelOk="Delete"
@@ -425,7 +489,20 @@ export default class EventEdit extends React.PureComponent<PropsType> {
         >
           Are you sure you would like to delete this event?
         </ConfirmationDialog>
-      </>
+        <ConfirmationDialog
+          title="Discard changes?"
+          labelOk="Discard"
+          destructive
+          open={this.state.showDiscardDialog}
+          onOk={() => {
+            this.setState({ showDiscardDialog: false });
+            this.props.onClose();
+          }}
+          onCancel={() => this.setState({ showDiscardDialog: false })}
+        >
+          You have unsaved changes to this event. Do you want to discard them?
+        </ConfirmationDialog>
+      </Sheet>
     );
   }
 }

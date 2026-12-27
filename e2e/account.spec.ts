@@ -161,6 +161,7 @@ test("the English (United Kingdom) locale formats dates the British way", async 
   await page.getByRole("tab", { name: "Calendar" }).click();
   await page.getByRole("button", { name: "Add" }).click();
   await expect(page.getByLabel("Start", { exact: true })).toHaveAttribute("placeholder", "MM/DD/YYYY h:mm A");
+  await page.keyboard.press("Escape");
 
   await openSideMenuEntry(page, "Settings");
   await selectControl(page, "Locale").click();

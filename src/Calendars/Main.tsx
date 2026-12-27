@@ -193,11 +193,7 @@ export default function CalendarsMain() {
     history.replace(routeResolver.getRoute("pim.events"));
   }
 
-  function onCancel() {
-    history.goBack();
-  }
-
-  function closePreview() {
+  function closeOverlay() {
     if (location.state?.fromCalendar) {
       history.goBack();
     } else {
@@ -251,6 +247,7 @@ export default function CalendarsMain() {
       allDay: slot!.allDay,
       title,
       collectionUid: quickCollectionUid,
+      fromCalendar: true,
     });
     setSlot(undefined);
   }
@@ -312,9 +309,17 @@ export default function CalendarsMain() {
         collection={collection}
         readOnly={!isWritable(collection)}
         anchor={location.state?.anchor}
-        onClose={closePreview}
-        onEdit={() => history.push(routeResolver.getRoute("pim.events._id.edit", { itemUid: navUid }))}
-        onDuplicate={() => history.push(routeResolver.getRoute("pim.events._id.duplicate", { itemUid: navUid }))}
+        onClose={closeOverlay}
+        onEdit={() =>
+          history.replace(routeResolver.getRoute("pim.events._id.edit", { itemUid: navUid }), {
+            fromCalendar: location.state?.fromCalendar,
+          })
+        }
+        onDuplicate={() =>
+          history.replace(routeResolver.getRoute("pim.events._id.duplicate", { itemUid: navUid }), {
+            fromCalendar: location.state?.fromCalendar,
+          })
+        }
         onHistory={() => history.push(routeResolver.getRoute("pim.events._id.log", { itemUid: navUid }))}
         onDelete={() => onItemDelete(previewItem, previewItem.collectionUid!)}
       />
@@ -372,7 +377,7 @@ export default function CalendarsMain() {
           />
         </SheetContent>
       </Sheet>
-      <PimFab onClick={() => history.push(routeResolver.getRoute("pim.events.new"))} />
+      <PimFab onClick={() => history.push(routeResolver.getRoute("pim.events.new"), { fromCalendar: true })} />
       {renderPreview()}
       {slot && (
         <QuickCreate
@@ -389,17 +394,41 @@ export default function CalendarsMain() {
     </>
   );
 
-  return (
-    <Switch>
-      <Route path={routeResolver.getRoute("pim.events.new")} exact>
+  function renderEditor(params: { itemUid?: string }, path: string) {
+    if (path === routeResolver.getRoute("pim.events.new")) {
+      return (
         <EventEdit
-          collections={cachedCollections}
+          collections={cachedCollections!}
           onSave={onItemSave}
           onDelete={onItemDelete}
-          onCancel={onCancel}
+          onClose={closeOverlay}
           history={history}
         />
-      </Route>
+      );
+    }
+    const [colUid, itemUid] = params.itemUid!.split("|");
+    const item = entries!.get(colUid)?.get(itemUid);
+    if (!item) {
+      return <PageNotFound />;
+    }
+    const duplicate = path === routeResolver.getRoute("pim.events._id.duplicate");
+    return (
+      <EventEdit
+        key={`${itemUid}${duplicate}`}
+        initialCollection={item.collectionUid}
+        item={item}
+        collections={cachedCollections!}
+        onSave={onItemSave}
+        onDelete={onItemDelete}
+        onClose={closeOverlay}
+        history={history}
+        duplicate={duplicate}
+      />
+    );
+  }
+
+  return (
+    <Switch>
       <Route
         path={routeResolver.getRoute("pim.events._id.log")}
         render={({ match }) => {
@@ -414,32 +443,24 @@ export default function CalendarsMain() {
         }}
       />
       <Route
-        path={[routeResolver.getRoute("pim.events._id.edit"), routeResolver.getRoute("pim.events._id.duplicate")]}
+        path={[
+          routeResolver.getRoute("pim.events.new"),
+          routeResolver.getRoute("pim.events._id.edit"),
+          routeResolver.getRoute("pim.events._id.duplicate"),
+        ]}
         exact
-        render={({ match }) => {
-          const [colUid, itemUid] = (match.params as { itemUid: string }).itemUid.split("|");
-          const item = entries.get(colUid)?.get(itemUid);
-          if (!item) {
-            return <PageNotFound />;
-          }
-          const duplicate = match.path === routeResolver.getRoute("pim.events._id.duplicate");
-          return (
-            <EventEdit
-              key={`${itemUid}${duplicate}`}
-              initialCollection={item.collectionUid}
-              item={item}
-              collections={cachedCollections}
-              onSave={onItemSave}
-              onDelete={onItemDelete}
-              onCancel={onCancel}
-              history={history}
-              duplicate={duplicate}
-            />
-          );
-        }}
+        render={({ match }) => (
+          <>
+            {calendarView}
+            {renderEditor(match.params as { itemUid?: string }, match.path)}
+          </>
+        )}
       />
       <Route path={[routeResolver.getRoute("pim.events"), routeResolver.getRoute("pim.events._id")]} exact>
-        {calendarView}
+        <>
+          {calendarView}
+          {null}
+        </>
       </Route>
       <PageNotFoundRoute />
     </Switch>
