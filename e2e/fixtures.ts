@@ -33,7 +33,13 @@ export async function serializeServerWrites(page: Page) {
       });
       await previous;
       try {
-        await route.fulfill({ response: await route.fetch() });
+        let response = await route.fetch();
+        // The same transient SQLite failures as in server.ts, which the app would show as a failed save.
+        for (let i = 1; i < 4 && response.status() === 500; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 200 * i));
+          response = await route.fetch();
+        }
+        await route.fulfill({ response });
       } finally {
         release();
       }
