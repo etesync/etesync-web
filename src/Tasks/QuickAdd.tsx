@@ -57,6 +57,7 @@ function Chip(props: { icon: React.ReactNode; label: string; className?: string;
 
 function QuickAdd(props: PropsType) {
   const [text, setText] = React.useState("");
+  const [focused, setFocused] = React.useState(false);
   const [ignore, setIgnore] = React.useState<ReadonlySet<QuickAddPart>>(new Set());
   const locale = useSelector((state: StoreState) => state.settings.locale);
   const { onSubmit: save, defaultCollection, defaults } = props;
@@ -127,13 +128,20 @@ function QuickAdd(props: PropsType) {
           id="task-quick-add"
           aria-label="Add a new task"
           aria-describedby={chips ? "task-quick-add-preview" : undefined}
-          placeholder="Add a task, e.g. Call mom tomorrow 5pm #family !high"
+          placeholder="Add a task"
           autoComplete="off"
           className="h-11 pl-9"
           value={text}
           onChange={handleChange}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
         />
       </div>
+      {focused && !text && (
+        <p className="px-1 text-xs text-muted-foreground">
+          Try "Call mom tomorrow 5pm !high #family" to set a due date, priority and tags.
+        </p>
+      )}
       {chips && (
         <ul id="task-quick-add-preview" aria-label="Recognized" className="flex flex-wrap items-center gap-1.5 px-1">
           {parsed.due && (

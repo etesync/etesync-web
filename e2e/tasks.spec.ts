@@ -61,6 +61,10 @@ function taskInList(page: Page, title: string) {
   return page.getByText(title, { exact: true });
 }
 
+function openTask(page: Page, title: string) {
+  return page.getByRole("button", { name: `Open ${title}`, exact: true }).click();
+}
+
 function taskCheckbox(page: Page, title: string) {
   return page.getByRole("checkbox", { name: `Completed: ${title}` });
 }
@@ -180,7 +184,7 @@ function titleField(page: Page) {
 }
 
 async function openEditForm(page: Page, title: string) {
-  await taskInList(page, title).click();
+  await openTask(page, title);
   await expect(titleField(page)).toHaveValue(title);
 }
 
@@ -200,7 +204,7 @@ test("shows seeded tasks with their due dates and tags, hiding completed ones", 
 
   await expect(taskInList(page, "Buy milk")).toBeVisible();
   await expect(taskInList(page, "Pay rent")).toBeVisible();
-  await expect(page.getByText(/Due .*January 15, 2030/)).toBeVisible();
+  await expect(page.getByText("Due Jan 15, 2030", { exact: true })).toBeVisible();
   await expect(page.getByText("home", { exact: true }).first()).toBeVisible();
   await expect(taskCheckbox(page, "Buy milk")).not.toBeChecked();
   await expect(taskInList(page, "Old chore")).toHaveCount(0);
@@ -234,7 +238,7 @@ test("creates a task with full details in a chosen list", async ({ page, account
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(taskInList(page, "Write report")).toBeVisible();
-  await expect(page.getByText(/Due .*January 15, 2030/)).toBeVisible();
+  await expect(page.getByText("Due Tuesday", { exact: true })).toHaveAttribute("title", /January 15, 2030/);
 
   await expect.poll(() => serverTask(account, "Write report", "Work Tasks")).toBeTruthy();
   const ical = unfold((await serverTask(account, "Write report", "Work Tasks"))!);
@@ -247,7 +251,7 @@ test("creates a task with full details in a chosen list", async ({ page, account
   expect(await serverTasks(account)).toHaveLength(0);
 
   await expect(panel(page)).toHaveCount(0);
-  await taskInList(page, "Write report").click();
+  await openTask(page, "Write report");
   await expect(titleField(page)).toHaveValue("Write report");
   await expect(page.getByRole("textbox", { name: "Due", exact: true })).toHaveValue("01/15/2030");
   await expect(page.getByRole("textbox", { name: "Location" })).toHaveValue("Office");
@@ -264,7 +268,10 @@ test("creates a task with a due time in the local timezone", async ({ page, acco
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(taskInList(page, "Dentist")).toBeVisible();
-  await expect(page.getByText(/Due .*January 15, 2030 2:30 PM/)).toBeVisible();
+  await expect(page.getByText("Due Tuesday 2:30 PM", { exact: true })).toHaveAttribute(
+    "title",
+    /January 15, 2030 2:30 PM/
+  );
   await expect.poll(() => serverTask(account, "Dentist")).toMatch(/DUE;TZID=Europe\/Berlin:20300115T143000\r\n/);
 });
 
@@ -287,7 +294,7 @@ test("creates a task by typing a due date", async ({ page, loggedIn }) => {
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(taskInList(page, "Dentist")).toBeVisible();
-  await expect(page.getByText(/Due .*March 4, 2030/)).toBeVisible();
+  await expect(page.getByText("Due Mar 4, 2030", { exact: true })).toBeVisible();
   await expect.poll(() => serverTask(loggedIn, "Dentist")).toContain("DUE;VALUE=DATE:20300304");
 });
 
@@ -478,7 +485,7 @@ test("shows subtasks nested under their parent", async ({ page, account }) => {
   await expect(grandchildList).toHaveCount(1);
   await expectOrder(page, ["Plan trip", "Book flights", "Pick seats"]);
 
-  await taskInList(page, "Book flights").click();
+  await openTask(page, "Book flights");
   await expect(titleField(page)).toHaveValue("Book flights");
 });
 
@@ -507,7 +514,7 @@ test("creates a subtask from the task view", async ({ page, account }) => {
     ["o1", vtodo({ uid: "o1", summary: "Unrelated" })],
   ]);
 
-  await taskInList(page, "Plan trip").click();
+  await openTask(page, "Plan trip");
   await page.getByRole("button", { name: "Add subtask", exact: true }).click();
   await expect(panel(page)).toContainText("New subtask of Plan trip");
   await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("Plan trip");
@@ -612,7 +619,7 @@ test("clears the parent when switching a new task to another list", async ({ pag
   await createCollection(account, COL_TYPES.tasks, "Work Tasks");
   await seedAndOpen(page, account, [["p1", vtodo({ uid: "p1", summary: "Plan trip" })]]);
 
-  await taskInList(page, "Plan trip").click();
+  await openTask(page, "Plan trip");
   await page.getByRole("button", { name: "Add subtask", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "Parent task" })).toHaveText("Plan trip");
   await page.getByRole("textbox", { name: "Title" }).fill("Elsewhere");
@@ -753,7 +760,7 @@ test.describe("layout", () => {
 
     const lists = page.getByRole("complementary", { name: "Lists" });
     await expect(panel(page)).toHaveCount(0);
-    await taskInList(page, "Buy milk").click();
+    await openTask(page, "Buy milk");
     await expect(page).toHaveURL(/\/pim\/tasks\/[^/]+$/);
 
     const sidebarBox = await box(lists);
@@ -781,7 +788,7 @@ test.describe("layout", () => {
     ]);
 
     await expect(page.getByRole("complementary", { name: "Lists" })).toHaveCount(0);
-    await taskInList(page, "Buy milk").click();
+    await openTask(page, "Buy milk");
     const listBox = await box(page.getByLabel("Add a new task"));
     const panelBox = await box(panel(page));
     expect(listBox.x + listBox.width).toBeLessThanOrEqual(panelBox.x);
@@ -798,7 +805,7 @@ test.describe("layout", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedAndOpen(page, account, [["t1", vtodo({ uid: "t1", summary: "Buy milk" })]]);
 
-    await taskInList(page, "Buy milk").click();
+    await openTask(page, "Buy milk");
     const panelBox = await box(panel(page));
     expect(panelBox.x).toBe(0);
     expect(panelBox.width).toBe(390);
@@ -818,7 +825,7 @@ test.describe("layout", () => {
 
   test("opens the panel for task URLs loaded directly", async ({ page, account }) => {
     await seedAndOpen(page, account, [["t1", vtodo({ uid: "t1", summary: "Buy milk" })]]);
-    await taskInList(page, "Buy milk").click();
+    await openTask(page, "Buy milk");
     await expect(titleField(page)).toHaveValue("Buy milk");
     const url = page.url();
 
@@ -851,7 +858,7 @@ test.describe("layout", () => {
     await titleField(page).fill("Buy bread");
     await expect(panel(page)).toContainText("Unsaved changes");
 
-    await taskInList(page, "Fix bug").click();
+    await openTask(page, "Fix bug");
     const dialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -862,7 +869,7 @@ test.describe("layout", () => {
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(titleField(page)).toHaveValue("Buy bread");
 
-    await taskInList(page, "Fix bug").click();
+    await openTask(page, "Fix bug");
     await discardChanges(page);
     await expect(titleField(page)).toHaveValue("Fix bug");
 
@@ -870,7 +877,7 @@ test.describe("layout", () => {
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
     await expect(titleField(page)).toHaveValue("Fix the bug");
-    await taskInList(page, "Buy milk").click();
+    await openTask(page, "Buy milk");
     await expect(titleField(page)).toHaveValue("Buy milk");
 
     await expect.poll(() => serverTask(account, "Fix the bug")).toBeTruthy();
@@ -1074,5 +1081,118 @@ test.describe("quick add", () => {
     await expect(recognized(page).getByRole("listitem")).toHaveText(["Due Mar 2 18:30"]);
     await input.press("Enter");
     await expect.poll(() => serverTask(account, "Party")).toMatch(/DUE;TZID=Europe\/Berlin:20300302T183000\r\n/);
+  });
+});
+
+test.describe("editing in the list", () => {
+  function row(page: Page, title: string) {
+    return page.getByRole("listitem").filter({ has: page.getByRole("button", { name: `Open ${title}`, exact: true }) });
+  }
+
+  async function serverDue(account: TestAccount, summary: string) {
+    const ical = await serverTask(account, summary);
+    return ical && (unfold(ical).match(/^DUE[^\r\n]*/m)?.[0] ?? "none");
+  }
+
+  test("renames a task by clicking its title, or with Enter or F2", async ({ page, account }) => {
+    await seedAndOpen(page, account, [
+      ["t1", vtodo({ uid: "t1", summary: "Buy milk" })],
+      ["t2", vtodo({ uid: "t2", summary: "Fix bug" })],
+    ]);
+
+    await taskInList(page, "Buy milk").click();
+    const field = page.getByRole("textbox", { name: "Task title" });
+    await expect(field).toHaveValue("Buy milk");
+    await expect(panel(page)).toHaveCount(0);
+    await field.fill("Buy oat milk");
+    await field.press("Enter");
+    await expect(field).toHaveCount(0);
+    await expect(taskInList(page, "Buy oat milk")).toBeVisible();
+    await expect.poll(() => serverTask(account, "Buy oat milk")).toContain("UID:t1");
+
+    await page.getByRole("button", { name: "Fix bug", exact: true }).focus();
+    await page.keyboard.press("F2");
+    await field.fill("Something else");
+    await field.press("Escape");
+    await expect(field).toHaveCount(0);
+    await expect(taskInList(page, "Fix bug")).toBeVisible();
+
+    await page.getByRole("button", { name: "Fix bug", exact: true }).press("Enter");
+    await field.fill("Fix the login bug");
+    await field.press("Enter");
+    await expect(taskInList(page, "Fix the login bug")).toBeVisible();
+    await expect.poll(() => serverTask(account, "Fix the login bug")).toContain("UID:t2");
+
+    await page.getByRole("button", { name: "Open Buy oat milk" }).press("F2");
+    await field.fill("Buy almond milk");
+    await page.getByLabel("Search tasks").click();
+    await expect(taskInList(page, "Buy almond milk")).toBeVisible();
+    await expect.poll(() => serverTask(account, "Buy almond milk")).toContain("UID:t1");
+
+    const items = await serverTasks(account);
+    expect(items).toHaveLength(2);
+    expect(items.join()).not.toContain("Something else");
+  });
+
+  test("sets the due date from the row", async ({ page, account }) => {
+    await addItem(account, TASKS, "t1", vtodo({ uid: "t1", summary: "Buy milk" }));
+    await addItem(account, TASKS, "t2", rawTodo("t2", "Dentist", ["DUE:20300112T150000Z"]));
+    await loginWithPickerToday(page, account);
+
+    async function choose(title: string, option: string) {
+      await row(page, title).hover();
+      await page.getByRole("button", { name: `Set due date for ${title}` }).click();
+      await page
+        .getByRole("dialog", { name: `Due date for ${title}` })
+        .getByRole("button", { name: option })
+        .click();
+    }
+
+    await choose("Buy milk", "Today");
+    await expect.poll(() => serverDue(account, "Buy milk")).toBe("DUE;VALUE=DATE:20300110");
+    await expect(row(page, "Buy milk")).toContainText("Today");
+
+    await choose("Buy milk", "Tomorrow");
+    await expect.poll(() => serverDue(account, "Buy milk")).toBe("DUE;VALUE=DATE:20300111");
+
+    await choose("Buy milk", "Next week");
+    await expect.poll(() => serverDue(account, "Buy milk")).toBe("DUE;VALUE=DATE:20300114");
+    await expect(row(page, "Buy milk")).toContainText("Monday");
+
+    await choose("Buy milk", "Pick date…");
+    await page
+      .getByRole("dialog", { name: "Due date for Buy milk" })
+      .getByRole("button", { name: /January 20(st|nd|rd|th), 2030/ })
+      .click();
+    await expect.poll(() => serverDue(account, "Buy milk")).toBe("DUE;VALUE=DATE:20300120");
+
+    await choose("Buy milk", "No date");
+    await expect.poll(() => serverDue(account, "Buy milk")).toBe("none");
+    await expect(row(page, "Buy milk")).not.toContainText("Due");
+
+    await choose("Dentist", "Tomorrow");
+    await expect.poll(() => serverDue(account, "Dentist")).toBe("DUE;TZID=Europe/Berlin:20300111T160000");
+    await expect(row(page, "Dentist")).toContainText("Tomorrow 4:00 PM");
+  });
+
+  test("sets the priority from the row, with the keyboard too", async ({ page, account }) => {
+    await seedAndOpen(page, account, [["t1", vtodo({ uid: "t1", summary: "Buy milk" })]]);
+
+    await row(page, "Buy milk").hover();
+    await page.getByRole("button", { name: "Set priority for Buy milk" }).click();
+    await page.getByRole("menuitemradio", { name: "High" }).click();
+    await expect.poll(() => serverTask(account, "Buy milk")).toContain("PRIORITY:1\r\n");
+
+    const trigger = page.getByRole("button", { name: "Set priority for Buy milk" });
+    await trigger.focus();
+    await expect(trigger).toHaveCSS("opacity", "1");
+    await trigger.press("Enter");
+    await expect(page.getByRole("menuitemradio", { name: "High" })).toBeChecked();
+    await page.getByRole("menuitemradio", { name: "Low" }).press("Enter");
+    await expect.poll(() => serverTask(account, "Buy milk")).toContain("PRIORITY:9\r\n");
+
+    await trigger.click();
+    await page.getByRole("menuitemradio", { name: "None" }).click();
+    await expect.poll(() => serverTask(account, "Buy milk")).toContain("PRIORITY:0\r\n");
   });
 });

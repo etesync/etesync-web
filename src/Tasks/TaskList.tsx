@@ -17,7 +17,10 @@ import { cn } from "@/lib/utils";
 
 import Fuse from "fuse.js";
 
-import TaskListItem from "./TaskListItem";
+import ICAL from "ical.js";
+
+import TaskListItem, { type TaskChanges } from "./TaskListItem";
+import { icalDue } from "./dates";
 import Sidebar from "./Sidebar";
 import Toolbar from "./Toolbar";
 import QuickAdd, { type QuickAddDefaults } from "./QuickAdd";
@@ -161,6 +164,38 @@ export default function TaskList(props: PropsType) {
     }
   };
 
+  const handleChange = async (task: TaskType, changes: TaskChanges) => {
+    const clonedTask = task.clone();
+    if (changes.title !== undefined) {
+      clonedTask.title = changes.title;
+    }
+    if (changes.priority !== undefined) {
+      clonedTask.priority = changes.priority;
+    }
+    if (changes.due === null) {
+      clonedTask.dueDate = undefined;
+    } else if (changes.due) {
+      const previous = task.dueDate;
+      if (previous && !previous.isDate) {
+        const time = previous.toJSDate();
+        const date = new Date(changes.due);
+        date.setHours(time.getHours(), time.getMinutes(), 0, 0);
+        clonedTask.dueDate = icalDue(date, true);
+      } else {
+        clonedTask.dueDate = icalDue(changes.due, false);
+      }
+    }
+    clonedTask.lastModified = ICAL.Time.now();
+
+    try {
+      await props.onItemSave(clonedTask, task.collectionUid!, task);
+    } catch (_e) {
+      dispatch(
+        pushMessage({ message: "Failed to save changes. This may be due to a network error.", severity: "error" })
+      );
+    }
+  };
+
   const potentialEntries = React.useMemo(() => {
     if (searchTerm) {
       const result = new Fuse(props.entries, {
@@ -213,6 +248,7 @@ export default function TaskList(props: PropsType) {
           onClick={onItemClick}
           onToggleComplete={handleToggleComplete}
           onAddSubtask={writableCollections.has(entry.collectionUid!) ? onAddSubtask : undefined}
+          onChange={writableCollections.has(entry.collectionUid!) ? handleChange : undefined}
         />
       );
     }
