@@ -28,6 +28,11 @@ export function isWritable(collection: CachedCollection) {
   return collection.collection.accessLevel !== Etebase.CollectionAccessLevel.ReadOnly;
 }
 
+/** The calendar for new events: the chosen default if it's still writable, otherwise the first writable one. */
+export function defaultCalendar(writable: CachedCollection[], setting?: string) {
+  return (writable.find((x) => x.collection.uid === setting) ?? writable[0])?.collection.uid;
+}
+
 export const AGENDA_LENGTH = 30;
 
 export function visibleRange(date: Date, view: View): { from: Date; to: Date } {

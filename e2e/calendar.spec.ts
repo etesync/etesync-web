@@ -66,6 +66,16 @@ async function openCalendar(page: Page, account: TestAccount) {
   await expect(page.getByRole("button", { name: "March 2026", exact: true })).toBeVisible();
 }
 
+async function openSettings(page: Page) {
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page
+    .getByRole("dialog", { name: "Menu" })
+    .getByRole("button", { name: "Settings", exact: true })
+    .or(page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: "Settings", exact: true }))
+    .click();
+  await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
+}
+
 async function eventsOnServer(account: TestAccount, collection: string = CALENDAR) {
   return (await listItemContents(account, collection)).map(unfold);
 }
@@ -1454,6 +1464,55 @@ test.describe("calendar", () => {
     await expect(page.getByLabel("Saving to")).toBeDisabled();
     await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  });
+
+  test("new events go to the default calendar chosen in the settings", async ({ page, account }) => {
+    await createCollection(account, COL_TYPES.calendar, "Work", "#E91E63");
+    await seedReadOnlyCalendar(account, "Holidays");
+    await openCalendar(page, account);
+
+    await openSettings(page);
+    const setting = page.getByRole("combobox", { name: "Default calendar" });
+    await expect(setting).toHaveText(CALENDAR);
+    await setting.click();
+    await expect(page.getByRole("option", { name: "Holidays" })).toHaveCount(0);
+    await page.getByRole("option", { name: "Work" }).click();
+    await expect(setting).toHaveText("Work");
+
+    await page.reload();
+    await expect(page.getByRole("combobox", { name: "Default calendar" })).toHaveText("Work", { timeout: 30_000 });
+    await page.goBack();
+    await page.getByRole("tab", { name: "Calendar" }).click();
+
+    await startNewEvent(page);
+    await expect(page.getByLabel("Saving to")).toHaveText("Work");
+    await page.getByPlaceholder("Enter title").fill("By Default");
+    await save(page);
+    await expect.poll(async () => (await eventsOnServer(account, "Work")).length).toBe(1);
+
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+    await clickEmptySlot(page, "2:00 PM");
+    const quick = page.getByRole("dialog", { name: "New event" });
+    await expect(quick.getByRole("combobox", { name: "Calendar" })).toHaveText("Work");
+    await page.keyboard.press("Escape");
+  });
+
+  test("falls back to the first writable calendar when the default one is gone", async ({ page, account }) => {
+    const work = await createCollection(account, COL_TYPES.calendar, "Work", "#E91E63");
+    await openCalendar(page, account);
+    await openSettings(page);
+    await page.getByRole("combobox", { name: "Default calendar" }).click();
+    await page.getByRole("option", { name: "Work" }).click();
+
+    const colMgr = account.etebase.getCollectionManager();
+    work.delete();
+    await colMgr.upload(work);
+    await page.reload();
+    await expect(page.getByRole("combobox", { name: "Default calendar" })).toHaveText(CALENDAR, {
+      timeout: 30_000,
+    });
+    await page.goto("/pim/events/new");
+    await expect(page.getByLabel("Saving to")).toHaveText(CALENDAR, { timeout: 30_000 });
   });
 
   test("saves to the chosen calendar", async ({ page, account }) => {

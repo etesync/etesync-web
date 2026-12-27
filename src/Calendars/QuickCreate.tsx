@@ -39,10 +39,16 @@ export function CollectionSelect(props: {
   disabled?: boolean;
   className?: string;
   "aria-label"?: string;
+  "aria-labelledby"?: string;
 }) {
   return (
     <Select value={props.value} onValueChange={props.onChange} disabled={props.disabled}>
-      <SelectTrigger id={props.id} aria-label={props["aria-label"]} className={props.className}>
+      <SelectTrigger
+        id={props.id}
+        aria-label={props["aria-label"]}
+        aria-labelledby={props["aria-labelledby"]}
+        className={props.className}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

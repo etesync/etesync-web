@@ -22,6 +22,7 @@ import ConfirmationDialog from "../widgets/ConfirmationDialog";
 import PasswordField from "../widgets/PasswordField";
 import { PASSWORD_MIN_LENGTH, startTask, enforcePasswordRules } from "../helpers";
 import { useAppDispatch } from "../store";
+import DefaultCalendarSetting from "../Calendars/DefaultCalendarSetting";
 
 function SecurityFingerprint() {
   const etebase = useCredentials()!;
@@ -224,6 +225,18 @@ export default React.memo(function Settings() {
               </SettingsRow>
               <SettingsRow title="Password" description="Change the password you use to log in and encrypt your data">
                 <ChangePassword />
+              </SettingsRow>
+            </SettingsSection>
+          )}
+
+          {etebase && (
+            <SettingsSection title="Calendar">
+              <SettingsRow
+                title="Default calendar"
+                titleId="settings-default-calendar-label"
+                description="New events are added to this calendar unless you pick another one"
+              >
+                <DefaultCalendarSetting etebase={etebase} labelledBy="settings-default-calendar-label" />
               </SettingsRow>
             </SettingsSection>
           )}

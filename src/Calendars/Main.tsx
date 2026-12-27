@@ -36,7 +36,7 @@ import {
 import ItemChangeHistory from "../Pim/ItemChangeHistory";
 import { type StoreState, useAppDispatch } from "../store";
 import { pushMessage, setSettings } from "../store/actions";
-import { collectionColor, icalTimeAt, isWritable, movedEvent } from "./helpers";
+import { collectionColor, defaultCalendar, icalTimeAt, isWritable, movedEvent } from "./helpers";
 import QuickCreate, { type Slot } from "./QuickCreate";
 import { getCurrentTimezone } from "../helpers";
 
@@ -82,6 +82,7 @@ export default function CalendarsMain() {
   const dispatch = useAppDispatch();
   const view = (useSelector((state: StoreState) => state.settings.calendarView) as View | undefined) ?? "month";
   const hidden = useSelector((state: StoreState) => state.settings.calendarHidden) ?? emptyHidden;
+  const defaultSetting = useSelector((state: StoreState) => state.settings.calendarDefault);
   const [date, setDateState] = React.useState(() => lastDate ?? new Date());
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [slot, setSlot] = React.useState<Slot>();
@@ -154,7 +155,7 @@ export default function CalendarsMain() {
   }, [previewItem]);
 
   const writableCollections = React.useMemo(() => cachedCollections?.filter(isWritable) ?? [], [cachedCollections]);
-  const defaultCollectionUid = writableCollections[0]?.collection.uid;
+  const defaultCollectionUid = defaultCalendar(writableCollections, defaultSetting);
   const quickCollectionUid =
     quickCollection && writableCollections.some((x) => x.collection.uid === quickCollection)
       ? quickCollection
@@ -235,6 +236,7 @@ export default function CalendarsMain() {
     if (previewUid) {
       history.replace(routeResolver.getRoute("pim.events"));
     }
+    setQuickCollection(undefined);
     setSlot(newSlot);
   }
 

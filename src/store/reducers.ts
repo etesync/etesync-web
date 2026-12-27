@@ -240,6 +240,7 @@ export interface SettingsType {
   darkModeUserSelection: string;
   calendarView?: string;
   calendarHidden?: string[];
+  calendarDefault?: string;
   taskSettings: {
     filterBy: string | null;
     sortBy: string;
