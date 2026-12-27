@@ -17,18 +17,21 @@ import ICAL from "ical.js";
 
 import { ContactType } from "../pim-types";
 
-import type { History } from "history";
-
+import UnsavedChangesGuard from "./UnsavedChangesGuard";
 import { CollectionSelect, errorMessage, FormActions } from "./form";
 
 interface PropsType {
   collections: CachedCollection[];
   initialCollection?: string;
   item?: ContactType;
-  onSave: (contact: ContactType, collectionUid: string, originalContact?: ContactType) => Promise<void>;
+  onSave: (
+    contact: ContactType,
+    collectionUid: string,
+    originalContact?: ContactType
+  ) => Promise<ContactType | undefined>;
   onDelete: (contact: ContactType, collectionUid: string) => void;
-  onCancel: () => void;
-  history: History<any>;
+  onClose: () => void;
+  onSaved: (saved: ContactType | undefined) => void;
   allGroups: ContactType[];
 }
 
@@ -48,6 +51,9 @@ export default function GroupEdit(props: PropsType) {
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string>();
+  const leaving = React.useRef(false);
+  const [baseline] = React.useState(() => JSON.stringify([fn, collectionUid]));
+  const dirty = JSON.stringify([fn, collectionUid]) !== baseline;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -73,55 +79,66 @@ export default function GroupEdit(props: PropsType) {
 
     setSaving(true);
     setSaveError(undefined);
+    let saved: ContactType | undefined;
     try {
-      await props.onSave(group, collectionUid, item);
+      saved = await props.onSave(group, collectionUid, item);
     } catch (err) {
       setSaveError(`Could not save the group: ${errorMessage(err)}`);
       setSaving(false);
       return;
     }
-    props.history.goBack();
+    leaving.current = true;
+    props.onSaved(saved);
   }
 
   return (
     <>
-      <h2 className="text-2xl font-semibold">{item ? "Edit Group" : "New Group"}</h2>
-      <form className="flex flex-col gap-5" onSubmit={onSubmit}>
-        <CollectionSelect
-          id="group-collection"
-          collections={collections}
-          value={collectionUid}
-          disabled={item !== undefined}
-          onChange={setCollectionUid}
-        />
-
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="group-name">Name</Label>
-          <Input
-            id="group-name"
-            className="sm:max-w-sm"
-            value={fn}
-            aria-invalid={showError || undefined}
-            aria-describedby="group-name-help"
-            onChange={(e) => setFn(e.target.value)}
+      <UnsavedChangesGuard
+        shouldBlock={() => !leaving.current && dirty}
+        message="You have changes to this group that haven't been saved."
+      />
+      <form className="flex min-h-full flex-col" onSubmit={onSubmit}>
+        <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 p-4 sm:p-6">
+          <h2 className="text-2xl font-semibold">{item ? "Edit Group" : "New Group"}</h2>
+          <CollectionSelect
+            id="group-collection"
+            collections={collections}
+            value={collectionUid}
+            disabled={item !== undefined}
+            onChange={setCollectionUid}
           />
-          <p id="group-name-help" className={showError ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
-            Group names must be unique
-          </p>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="group-name">Name</Label>
+            <Input
+              id="group-name"
+              className="sm:max-w-sm"
+              value={fn}
+              aria-invalid={showError || undefined}
+              aria-describedby="group-name-help"
+              onChange={(e) => setFn(e.target.value)}
+            />
+            <p
+              id="group-name-help"
+              className={showError ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
+            >
+              Group names must be unique
+            </p>
+          </div>
+
+          {saveError && (
+            <Alert variant="destructive">
+              <CircleAlertIcon />
+              <AlertDescription>{saveError}</AlertDescription>
+            </Alert>
+          )}
         </div>
-
-        {saveError && (
-          <Alert variant="destructive">
-            <CircleAlertIcon />
-            <AlertDescription>{saveError}</AlertDescription>
-          </Alert>
-        )}
-
         <FormActions
-          onCancel={props.onCancel}
+          onCancel={props.onClose}
           onDelete={item ? () => setShowDeleteDialog(true) : undefined}
           saveDisabled={fn.length === 0}
           saving={saving}
+          dirty={dirty}
         />
       </form>
 
@@ -130,7 +147,11 @@ export default function GroupEdit(props: PropsType) {
         labelOk="Delete"
         destructive
         open={showDeleteDialog}
-        onOk={() => props.onDelete(item!, props.initialCollection!)}
+        onOk={() => {
+          leaving.current = true;
+          setShowDeleteDialog(false);
+          props.onDelete(item!, props.initialCollection!);
+        }}
         onCancel={() => setShowDeleteDialog(false)}
       >
         Are you sure you would like to delete this group?

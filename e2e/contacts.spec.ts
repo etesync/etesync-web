@@ -3,6 +3,7 @@ import { test, expect, loginAndWait } from "./fixtures";
 import {
   addItem,
   createCollection,
+  findCollection,
   listItemContents,
   vcard,
   COL_TYPES,
@@ -32,6 +33,25 @@ async function openAddressBook(page: Page, account: TestAccount) {
   await loginAndWait(page, account);
   await page.getByRole("tab", { name: "Address Book" }).click();
   await expect(page.getByRole("button", { name: "New contact" })).toBeVisible();
+}
+
+function panel(page: Page) {
+  return page.getByRole("region", { name: /^(Contact|Group) details$|^Edit (contact|group)$|^New (contact|group)$/ });
+}
+
+async function discardChanges(page: Page) {
+  const dialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Discard" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function navigationUid(account: TestAccount, uid: string, collection: string = CONTACTS) {
+  const col = await findCollection(account, collection);
+  const itemMgr = account.etebase.getCollectionManager().getItemManager(col);
+  const items = await itemMgr.list();
+  const item = items.data.find((x) => x.getMeta().name === uid)!;
+  return `${col.uid}|${item.uid}`;
 }
 
 async function openContact(page: Page, name: string) {
@@ -216,6 +236,7 @@ test.describe("creating contacts", () => {
     await page.getByRole("button", { name: "New contact" }).click();
     await field(page, "First name").fill("Discarded");
     await page.getByRole("button", { name: "Cancel" }).click();
+    await discardChanges(page);
 
     await expect(page.getByRole("button", { name: "New contact" })).toBeVisible();
     await expect(contactList(page).getByText("Alice Smith")).toBeVisible();
@@ -299,6 +320,7 @@ test.describe("editing contacts", () => {
     await field(page, "First name").fill("Changed");
     await field(page, "Organization").fill("Changed Org");
     await page.getByRole("button", { name: "Cancel" }).click();
+    await discardChanges(page);
 
     await expect(page.getByRole("heading", { name: "Alice Smith", exact: true })).toBeVisible();
     await expect(page.getByText("Acme")).toBeVisible();
@@ -394,7 +416,8 @@ test.describe("groups", () => {
     await expect(page.getByText("Group names must be unique")).toBeVisible();
     await expect(page.getByRole("heading", { name: "New Group" })).toBeVisible();
     await page.getByRole("button", { name: "Cancel" }).click();
-    await expect(page.getByRole("button", { name: "New contact" })).toBeVisible();
+    await discardChanges(page);
+    await expect(page.getByRole("heading", { name: "New Group" })).toBeHidden();
     expect((await serverCards(account)).filter((c) => c.includes("FN:Friends"))).toHaveLength(1);
   });
 
@@ -427,7 +450,7 @@ test.describe("groups", () => {
     await openContact(page, "Bob Jones");
     await page.getByRole("button", { name: "Edit" }).click();
 
-    await page.getByLabel("Groups").click();
+    await page.getByRole("combobox", { name: "Groups" }).click();
     await page.getByRole("option", { name: "Friends" }).click();
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Save" }).click();
@@ -448,7 +471,7 @@ test.describe("groups", () => {
     await page.getByRole("button", { name: "New contact" }).click();
     await field(page, "First name").fill("Gina");
     await field(page, "Last name").fill("Grouped");
-    const groups = page.getByLabel("Groups");
+    const groups = page.getByRole("combobox", { name: "Groups" });
     await groups.click();
     await page.keyboard.type("Climbing");
     await page.keyboard.press("Enter");
@@ -478,7 +501,7 @@ test.describe("groups", () => {
     await openContact(page, "Alice Smith");
     await page.getByRole("button", { name: "Edit" }).click();
 
-    await page.getByLabel("Groups").click();
+    await page.getByRole("combobox", { name: "Groups" }).click();
     await page.keyboard.press("Backspace");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Save" }).click();
@@ -495,7 +518,7 @@ test.describe("groups", () => {
     await openContact(page, "Bob Jones");
     await page.getByRole("button", { name: "Edit" }).click();
     await field(page, "Last name").fill("Jonas");
-    await page.getByLabel("Groups").click();
+    await page.getByRole("combobox", { name: "Groups" }).click();
     await page.getByRole("option", { name: "Friends" }).click();
     await page.keyboard.press("Escape");
 
@@ -546,7 +569,7 @@ test.describe("groups", () => {
     await groupList(page).getByText("Friends", { exact: true }).click();
     await page.getByRole("button", { name: "Edit group" }).click();
     await expect(page.getByRole("heading", { name: "Friends", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Edit Group" })).toBeVisible();
     await expect(field(page, "Name")).toHaveValue("Friends");
     await field(page, "Name").fill("Best Friends");
@@ -555,7 +578,7 @@ test.describe("groups", () => {
     const renamed = await serverCard(account, (c) => c.includes("FN:Best Friends"));
     expect(renamed).toContain("MEMBER:urn:uuid:alice");
 
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByRole("button", { name: "Delete" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("Are you sure you would like to delete this group?");
@@ -799,5 +822,108 @@ test.describe("contact dates", () => {
     await page.getByRole("button", { name: "Save" }).click();
     const saved = cardLines(await serverCard(account, (c) => c.includes("ORG:Keep Co")));
     expect(saved).toContain("ANNIVERSARY;VALUE=TEXT:Summer of 2010");
+  });
+});
+
+test.describe("two-pane layout", () => {
+  test("shows the selected contact next to the list and edits it in place", async ({ page, account }) => {
+    await seedContacts(account);
+    await openAddressBook(page, account);
+    await expect(page.getByText("No contact selected")).toBeVisible();
+
+    await openContact(page, "Alice Smith");
+    const list = contactList(page);
+    await expect(list).toBeVisible();
+    await expect(list.getByRole("button", { name: "Alice Smith" })).toHaveAttribute("aria-current", "true");
+    await expect(panel(page)).toContainText("alice@example.com");
+
+    await list.getByText("Bob Jones").click();
+    await expect(page.getByRole("heading", { name: "Bob Jones", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/pim\/contacts\/[^/]+$/);
+
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Edit Contact" })).toBeVisible();
+    await expect(list).toBeVisible();
+    await field(page, "Last name").fill("Jonas");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: "Bob Jonas", exact: true })).toBeVisible();
+    await expect(list.getByText("Bob Jonas")).toBeVisible();
+    await serverCard(account, (c) => /^FN:Bob Jonas\r?$/m.test(c));
+
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByText("No contact selected")).toBeVisible();
+    await expect(page).toHaveURL(/\/pim\/contacts$/);
+  });
+
+  test("opens contact routes directly", async ({ page, account }) => {
+    await seedContacts(account);
+    await addItem(account, CONTACTS, "friends", groupCard({ uid: "friends", fn: "Friends", members: ["alice"] }));
+    await openAddressBook(page, account);
+    const alice = encodeURIComponent(await navigationUid(account, "alice"));
+    const friends = encodeURIComponent(await navigationUid(account, "friends"));
+
+    await page.goto(`/pim/contacts/${alice}`);
+    await expect(page.getByRole("heading", { name: "Alice Smith", exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(contactList(page).getByText("Bob Jones")).toBeVisible();
+
+    await page.goto(`/pim/contacts/${alice}/edit/contact`);
+    await expect(page.getByRole("heading", { name: "Edit Contact" })).toBeVisible({ timeout: 30_000 });
+    await expect(field(page, "First name")).toHaveValue("Alice");
+
+    await page.goto(`/pim/contacts/${friends}`);
+    await expect(page.getByRole("heading", { name: "Friends", exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(panel(page)).toContainText("Alice Smith");
+
+    await page.goto(`/pim/contacts/${friends}/edit/group`);
+    await expect(page.getByRole("heading", { name: "Edit Group" })).toBeVisible({ timeout: 30_000 });
+
+    await page.goto("/pim/contacts/new/contact");
+    await expect(page.getByRole("heading", { name: "New Contact" })).toBeVisible({ timeout: 30_000 });
+
+    await page.goto("/pim/contacts/new/group");
+    await expect(page.getByRole("heading", { name: "New Group" })).toBeVisible({ timeout: 30_000 });
+    await expect(contactList(page)).toBeVisible();
+  });
+
+  test("asks before discarding unsaved changes", async ({ page, account }) => {
+    await seedContacts(account);
+    await openAddressBook(page, account);
+    await openContact(page, "Alice Smith");
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await field(page, "Last name").fill("Changed");
+    await expect(page.getByText("Unsaved changes")).toBeVisible();
+
+    await contactList(page).getByText("Bob Jones").click();
+    const dialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(field(page, "Last name")).toHaveValue("Changed");
+
+    await page.getByRole("button", { name: "Close" }).click();
+    await discardChanges(page);
+    await expect(page.getByRole("heading", { name: "Alice Smith", exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await contactList(page).getByText("Bob Jones").click();
+    await expect(page.getByRole("heading", { name: "Bob Jones", exact: true })).toBeVisible();
+    await expect(dialog).toBeHidden();
+    expect((await serverCards(account)).some((c) => c.includes("Changed"))).toBe(false);
+  });
+
+  test("uses a single column on phones", async ({ page, account }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedContacts(account);
+    await openAddressBook(page, account);
+    await expect(page.getByText("No contact selected")).toBeHidden();
+
+    await openContact(page, "Carol White");
+    await expect(contactList(page)).toBeHidden();
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(contactList(page).getByText("Carol White")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Carol White" })).toBeHidden();
+
+    await page.getByRole("button", { name: "New contact" }).click();
+    await expect(page.getByRole("heading", { name: "New Contact" })).toBeVisible();
+    await expect(contactList(page)).toBeHidden();
   });
 });

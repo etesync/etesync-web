@@ -16,20 +16,23 @@ interface ItemPropsType {
   selected: boolean;
   onSelect: () => void;
   onEdit?: () => void;
+  compact?: boolean;
 }
 
 function SidebarItem(props: ItemPropsType) {
-  const { label, icon, count, selected, onSelect, onEdit } = props;
+  const { label, icon, count, selected, onSelect, onEdit, compact } = props;
 
   return (
-    <li className="relative shrink-0 md:shrink">
+    <li className={cn("relative", compact && "shrink-0")}>
       <button
         type="button"
         aria-current={selected ? "true" : undefined}
         className={cn(
-          "flex h-9 w-full items-center gap-2 rounded-full border px-3 text-left text-sm whitespace-nowrap outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 md:rounded-md md:border-transparent",
-          selected && "border-primary bg-primary/15 font-medium hover:bg-primary/25 md:border-transparent",
-          selected && onEdit && "pr-10 md:pr-10"
+          "flex h-9 w-full items-center gap-2 border px-3 text-left text-sm whitespace-nowrap outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50",
+          compact ? "rounded-full" : "rounded-full border-transparent",
+          selected && "bg-primary/15 font-medium hover:bg-primary/25",
+          selected && (compact ? "border-primary" : "border-transparent"),
+          selected && onEdit && "pr-10"
         )}
         onClick={onSelect}
       >
@@ -60,31 +63,31 @@ interface PropsType {
   setFilterByGroup: (group: string | undefined) => void;
   newGroup: () => void;
   editGroup: (group: ContactType) => void;
+  /** A single scrolling row of chips, for narrow screens. */
+  compact?: boolean;
 }
 
 export default React.memo(function Sidebar(props: PropsType) {
-  const { groups, contactCount, filterByGroup, setFilterByGroup, newGroup, editGroup } = props;
+  const { groups, contactCount, filterByGroup, setFilterByGroup, newGroup, editGroup, compact } = props;
 
   const sortedGroups = React.useMemo(() => [...groups].sort((a, b) => a.fn.localeCompare(b.fn)), [groups]);
 
   return (
-    <nav aria-label="Address book groups" className="flex flex-col gap-1 p-2 md:p-3">
-      <div className="flex items-center justify-between px-1 md:px-2">
+    <nav aria-label="Address book groups" className={cn("flex flex-col gap-1", compact ? "p-2" : "p-3")}>
+      <div className={cn("flex items-center justify-between", compact ? "px-1" : "px-2")}>
         <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Groups</h3>
         <Button variant="ghost" size="icon-sm" aria-label="New group" title="New group" onClick={newGroup}>
           <PlusIcon />
         </Button>
       </div>
-      <ul
-        aria-label="Groups"
-        className="flex gap-2 overflow-x-auto pb-1 md:flex-col md:gap-0.5 md:overflow-visible md:pb-0"
-      >
+      <ul aria-label="Groups" className={cn("flex", compact ? "gap-2 overflow-x-auto pb-1" : "flex-col gap-0.5")}>
         <SidebarItem
           label="All"
           icon={<UsersIcon />}
           count={contactCount}
           selected={filterByGroup === undefined}
           onSelect={() => setFilterByGroup(undefined)}
+          compact={compact}
         />
         {sortedGroups.map((group) => (
           <SidebarItem
@@ -95,11 +98,12 @@ export default React.memo(function Sidebar(props: PropsType) {
             selected={group.uid === filterByGroup}
             onSelect={() => setFilterByGroup(group.uid)}
             onEdit={() => editGroup(group)}
+            compact={compact}
           />
         ))}
       </ul>
-      {sortedGroups.length === 0 && (
-        <p className="hidden px-2 pt-2 text-sm text-muted-foreground md:block">No groups yet. Use + to create one.</p>
+      {sortedGroups.length === 0 && !compact && (
+        <p className="px-2 pt-2 text-sm text-muted-foreground">No groups yet. Use + to create one.</p>
       )}
     </nav>
   );

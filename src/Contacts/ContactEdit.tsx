@@ -23,9 +23,8 @@ import moment from "moment";
 
 import { ContactType } from "../pim-types";
 
-import type { History } from "history";
-
 import GroupsInput from "./GroupsInput";
+import UnsavedChangesGuard from "./UnsavedChangesGuard";
 import { anniversaryProps, type ContactDate, isValidDate, parseContactDate, setContactDate } from "./dates";
 import { CollectionSelect, errorMessage, FormActions, FormSection } from "./form";
 
@@ -277,10 +276,14 @@ interface PropsType {
   collections: CachedCollection[];
   initialCollection?: string;
   item?: ContactType;
-  onSave: (contact: ContactType, collectionUid: string, originalContact?: ContactType) => Promise<void>;
+  onSave: (
+    contact: ContactType,
+    collectionUid: string,
+    originalContact?: ContactType
+  ) => Promise<ContactType | undefined>;
   onDelete: (contact: ContactType, collectionUid: string) => void;
-  onCancel: () => void;
-  history: History<any>;
+  onClose: () => void;
+  onSaved: (saved: ContactType | undefined) => void;
   allGroups: ContactType[];
 }
 
@@ -410,6 +413,21 @@ export default function ContactEdit(props: PropsType) {
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string>();
+  const leaving = React.useRef(false);
+
+  const snapshot = JSON.stringify([
+    name,
+    multi,
+    org,
+    title,
+    note,
+    [birthday.month, birthday.day, birthday.year, birthday.unparsed],
+    [anniversary.month, anniversary.day, anniversary.year, anniversary.unparsed],
+    collectionUid,
+    selectedGroups,
+  ]);
+  const [baseline] = React.useState(snapshot);
+  const dirty = snapshot !== baseline;
 
   function setNamePart(part: keyof NameState) {
     return (value: string) => setName((prev) => ({ ...prev, [part]: value }));
@@ -532,8 +550,9 @@ export default function ContactEdit(props: PropsType) {
 
     setSaving(true);
     setError(undefined);
+    let saved: ContactType | undefined;
     try {
-      await props.onSave(contact, collectionUid, item);
+      saved = await props.onSave(contact, collectionUid, item);
     } catch (err) {
       setError(`Could not save the contact: ${errorMessage(err)}`);
       setSaving(false);
@@ -554,136 +573,143 @@ export default function ContactEdit(props: PropsType) {
       store.dispatch(appendError(groupErrors));
     }
 
-    props.history.goBack();
+    leaving.current = true;
+    props.onSaved(saved);
   }
 
   return (
     <>
-      <h2 className="text-2xl font-semibold">{item ? "Edit Contact" : "New Contact"}</h2>
-      <form className="flex flex-col gap-5" onSubmit={onSubmit}>
-        <CollectionSelect
-          id="contact-collection"
-          collections={collections}
-          value={collectionUid}
-          disabled={item !== undefined}
-          onChange={onCollectionChange}
-        />
+      <UnsavedChangesGuard
+        shouldBlock={() => !leaving.current && dirty}
+        message="You have changes to this contact that haven't been saved."
+      />
+      <form className="flex min-h-full flex-col" onSubmit={onSubmit}>
+        <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 p-4 sm:p-6">
+          <h2 className="text-2xl font-semibold">{item ? "Edit Contact" : "New Contact"}</h2>
+          <CollectionSelect
+            id="contact-collection"
+            collections={collections}
+            value={collectionUid}
+            disabled={item !== undefined}
+            onChange={onCollectionChange}
+          />
 
-        <FormSection title="Name">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <TextField
-              id="contact-prefix"
-              label="Prefix"
-              value={name.namePrefix}
-              onChange={setNamePart("namePrefix")}
-            />
-            <TextField
-              id="contact-first-name"
-              label="First name"
-              value={name.firstName}
-              onChange={setNamePart("firstName")}
-            />
-            <TextField
-              id="contact-middle-name"
-              label="Middle name"
-              value={name.middleName}
-              onChange={setNamePart("middleName")}
-            />
-            <TextField
-              id="contact-last-name"
-              label="Last name"
-              value={name.lastName}
-              onChange={setNamePart("lastName")}
-            />
-            <TextField
-              id="contact-suffix"
-              label="Suffix"
-              value={name.nameSuffix}
-              onChange={setNamePart("nameSuffix")}
-            />
-          </div>
-        </FormSection>
+          <FormSection title="Name">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <TextField
+                id="contact-prefix"
+                label="Prefix"
+                value={name.namePrefix}
+                onChange={setNamePart("namePrefix")}
+              />
+              <TextField
+                id="contact-first-name"
+                label="First name"
+                value={name.firstName}
+                onChange={setNamePart("firstName")}
+              />
+              <TextField
+                id="contact-middle-name"
+                label="Middle name"
+                value={name.middleName}
+                onChange={setNamePart("middleName")}
+              />
+              <TextField
+                id="contact-last-name"
+                label="Last name"
+                value={name.lastName}
+                onChange={setNamePart("lastName")}
+              />
+              <TextField
+                id="contact-suffix"
+                label="Suffix"
+                value={name.nameSuffix}
+                onChange={setNamePart("nameSuffix")}
+              />
+            </div>
+          </FormSection>
 
-        {(Object.keys(multiFields) as MultiField[]).map((field) => {
-          const config = multiFields[field];
-          return (
-            <FormSection
-              key={field}
-              title={config.title}
-              action={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Add ${config.noun}`}
-                  title={`Add ${config.noun}`}
-                  onClick={() => updateMulti(field, (values) => [...values, newValue(config.defaultType)])}
-                >
-                  <PlusIcon />
-                  Add
-                </Button>
-              }
-            >
-              {multi[field].length === 0 ? (
-                <p className="text-sm text-muted-foreground">None</p>
-              ) : (
-                multi[field].map((value, idx) => (
-                  <ValueRow
-                    key={idx}
-                    id={`contact-${field}-${idx}`}
-                    config={config}
-                    value={value}
-                    onChange={(newVal) =>
-                      updateMulti(field, (values) => values.map((x, i) => (i === idx ? newVal : x)))
-                    }
-                    onRemove={() => updateMulti(field, (values) => values.filter((_x, i) => i !== idx))}
-                  />
-                ))
-              )}
-            </FormSection>
-          );
-        })}
+          {(Object.keys(multiFields) as MultiField[]).map((field) => {
+            const config = multiFields[field];
+            return (
+              <FormSection
+                key={field}
+                title={config.title}
+                action={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Add ${config.noun}`}
+                    title={`Add ${config.noun}`}
+                    onClick={() => updateMulti(field, (values) => [...values, newValue(config.defaultType)])}
+                  >
+                    <PlusIcon />
+                    Add
+                  </Button>
+                }
+              >
+                {multi[field].length === 0 ? (
+                  <p className="text-sm text-muted-foreground">None</p>
+                ) : (
+                  multi[field].map((value, idx) => (
+                    <ValueRow
+                      key={idx}
+                      id={`contact-${field}-${idx}`}
+                      config={config}
+                      value={value}
+                      onChange={(newVal) =>
+                        updateMulti(field, (values) => values.map((x, i) => (i === idx ? newVal : x)))
+                      }
+                      onRemove={() => updateMulti(field, (values) => values.filter((_x, i) => i !== idx))}
+                    />
+                  ))
+                )}
+              </FormSection>
+            );
+          })}
 
-        <FormSection title="Dates">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <DateField id="contact-birthday" label="Birthday" value={birthday} onChange={setBirthday} />
-            <DateField id="contact-anniversary" label="Anniversary" value={anniversary} onChange={setAnniversary} />
-          </div>
-        </FormSection>
+          <FormSection title="Dates">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <DateField id="contact-birthday" label="Birthday" value={birthday} onChange={setBirthday} />
+              <DateField id="contact-anniversary" label="Anniversary" value={anniversary} onChange={setAnniversary} />
+            </div>
+          </FormSection>
 
-        <FormSection title="Work">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <TextField id="contact-org" label="Organization" value={org} onChange={setOrg} />
-            <TextField id="contact-title" label="Title" value={title} onChange={setTitle} />
-          </div>
-        </FormSection>
+          <FormSection title="Work">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <TextField id="contact-org" label="Organization" value={org} onChange={setOrg} />
+              <TextField id="contact-title" label="Title" value={title} onChange={setTitle} />
+            </div>
+          </FormSection>
 
-        <FormSection title="More">
-          <TextField id="contact-note" label="Note" value={note} onChange={setNote} multiline />
-          <div>
-            <Label htmlFor="contact-groups" className="mb-2">
-              Groups
-            </Label>
-            <GroupsInput
-              id="contact-groups"
-              value={selectedGroups}
-              options={Object.keys(groupsOfCollection)}
-              onChange={setSelectedGroups}
-            />
-          </div>
-        </FormSection>
+          <FormSection title="More">
+            <TextField id="contact-note" label="Note" value={note} onChange={setNote} multiline />
+            <div>
+              <Label htmlFor="contact-groups" className="mb-2">
+                Groups
+              </Label>
+              <GroupsInput
+                id="contact-groups"
+                value={selectedGroups}
+                options={Object.keys(groupsOfCollection)}
+                onChange={setSelectedGroups}
+              />
+            </div>
+          </FormSection>
 
-        {error && (
-          <Alert variant="destructive">
-            <CircleAlertIcon />
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-
+          {error && (
+            <Alert variant="destructive">
+              <CircleAlertIcon />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+        </div>
         <FormActions
-          onCancel={props.onCancel}
+          onCancel={props.onClose}
           onDelete={item ? () => setShowDeleteDialog(true) : undefined}
           saving={saving}
+          dirty={dirty}
         />
       </form>
 
@@ -692,7 +718,11 @@ export default function ContactEdit(props: PropsType) {
         labelOk="Delete"
         destructive
         open={showDeleteDialog}
-        onOk={() => props.onDelete(item!, props.initialCollection!)}
+        onOk={() => {
+          leaving.current = true;
+          setShowDeleteDialog(false);
+          props.onDelete(item!, props.initialCollection!);
+        }}
         onCancel={() => setShowDeleteDialog(false)}
       >
         Are you sure you would like to delete this contact?

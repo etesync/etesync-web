@@ -71,10 +71,12 @@ export default function SyncGate() {
             <Redirect to={routeResolver.getRoute("pim.events")} />
           </Route>
           <Route path={routeResolver.getRoute("pim.contacts")}>
-            <PimNavigationTabs value="contacts" />
-            <Container>
-              <ContactsMain />
-            </Container>
+            <div className="flex h-[calc(100dvh-3.5rem)] flex-col">
+              <PimNavigationTabs value="contacts" />
+              <div className="flex min-h-0 flex-1">
+                <ContactsMain />
+              </div>
+            </div>
           </Route>
           <Route path={routeResolver.getRoute("pim.events")}>
             <PimNavigationTabs value="events" />

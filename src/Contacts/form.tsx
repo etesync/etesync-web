@@ -57,15 +57,17 @@ export function FormActions(props: {
   onDelete?: () => void;
   saveDisabled?: boolean;
   saving?: boolean;
+  dirty?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-5">
+    <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 border-t bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80 sm:px-6">
       {props.onDelete && (
         <Button type="button" variant="destructive" className="mr-auto" onClick={props.onDelete}>
           <Trash2Icon />
           Delete
         </Button>
       )}
+      {props.dirty && <span className="text-xs text-muted-foreground">Unsaved changes</span>}
       <Button type="button" variant="outline" onClick={props.onCancel}>
         <XIcon />
         Cancel

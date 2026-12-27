@@ -4,7 +4,10 @@
 import * as React from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
+import { cn } from "@/lib/utils";
+
 import { Avatar } from "../widgets/Avatar";
+import { getItemNavigationUid } from "../Pim/helpers";
 
 import type { ContactType } from "../pim-types";
 
@@ -14,11 +17,12 @@ interface PropsType {
   entries: ContactType[];
   onItemClick: (contact: ContactType) => void;
   filter?: (a: ContactType) => boolean;
+  selected?: string;
   emptyState?: React.ReactNode;
 }
 
 export default function AddressBook(props: PropsType) {
-  const { entries, filter, onItemClick, emptyState } = props;
+  const { entries, filter, onItemClick, emptyState, selected } = props;
   const scrollRef = React.useRef<HTMLDivElement>(null);
 
   const sortedEntries = React.useMemo(
@@ -50,6 +54,7 @@ export default function AddressBook(props: PropsType) {
       <ul aria-label="Contacts" className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((row) => {
           const entry = visibleEntries[row.index];
+          const isSelected = selected === getItemNavigationUid(entry);
           return (
             <li
               key={row.key}
@@ -58,7 +63,11 @@ export default function AddressBook(props: PropsType) {
             >
               <button
                 type="button"
-                className="flex h-full w-full items-center gap-3 px-4 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                aria-current={isSelected ? "true" : undefined}
+                className={cn(
+                  "flex h-full w-full items-center gap-3 px-4 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset",
+                  isSelected && "bg-primary/15 hover:bg-primary/20"
+                )}
                 onClick={() => onItemClick(entry)}
               >
                 <Avatar name={entry.fn} seed={entry.uid} />

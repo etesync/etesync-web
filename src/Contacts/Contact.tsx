@@ -5,7 +5,6 @@ import * as React from "react";
 import type ICAL from "ical.js";
 import moment from "moment";
 import {
-  BriefcaseBusinessIcon,
   CakeIcon,
   CheckIcon,
   CopyIcon,
@@ -23,7 +22,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-import PimItemHeader from "../components/PimItemHeader";
 import { Avatar } from "../widgets/Avatar";
 
 import type { ContactType } from "../pim-types";
@@ -155,16 +153,17 @@ interface PropsType {
   item: ContactType;
   groups?: ContactType[];
   members?: ContactType[];
+  onMemberClick?: (member: ContactType) => void;
 }
 
 export default function Contact(props: PropsType) {
-  const { item: contact, groups, members } = props;
+  const { item: contact, groups, members, onMemberClick } = props;
   const comp = contact.comp;
   const name = contact.fn;
 
   const revProp = comp.getFirstProperty("rev");
   const lastModified = revProp
-    ? `Modified: ${moment((revProp.getFirstValue() as ICAL.Time).toJSDate()).format("LLLL")}`
+    ? `Modified ${moment((revProp.getFirstValue() as ICAL.Time).toJSDate()).format("LLLL")}`
     : undefined;
 
   function rows(propName: string, toRow: (value: any, prop: ICAL.Property) => RowType): RowType[] {
@@ -202,10 +201,6 @@ export default function Contact(props: PropsType) {
     primary: x.date ? formatContactDate(x.date) : x.raw,
     secondary: x.label,
   }));
-  const work = [
-    ...rows("org", (value) => ({ primary: valueToString(value), secondary: "Organization" })),
-    ...rows("title", (value) => ({ primary: valueToString(value), secondary: "Title" })),
-  ];
   const dateLabels = customDateLabelProps(comp);
   const others = comp
     .getAllProperties()
@@ -215,13 +210,33 @@ export default function Contact(props: PropsType) {
   const note = comp.getFirstPropertyValue("note") as string | null;
 
   const photo = comp.getFirstProperty("photo")?.getFirstValue() as string | undefined;
+  const subtitle = [comp.getFirstPropertyValue("title"), valueToString(comp.getFirstPropertyValue("org"))]
+    .filter((x) => x)
+    .join(" · ");
+  const empty =
+    [phones, emails, impps, addresses, dates, others].every((x) => x.length === 0) &&
+    !note &&
+    !groups?.length &&
+    !members;
 
   return (
-    <div className="overflow-hidden rounded-lg border">
-      <PimItemHeader text={name} rightItem={<Avatar name={name} seed={contact.uid} src={photo} size="lg" />}>
-        {lastModified}
-      </PimItemHeader>
-      <div className="divide-y px-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">
+      <header className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
+        {contact.group ? (
+          <span className="flex size-24 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground [&_svg]:size-10">
+            <UsersIcon />
+          </span>
+        ) : (
+          <Avatar name={name} seed={contact.uid} src={photo} size="xl" />
+        )}
+        <div className="min-w-0">
+          <h2 className="text-2xl font-semibold break-words">{name}</h2>
+          {subtitle && <p className="mt-1 text-muted-foreground">{subtitle}</p>}
+          {contact.group && <p className="mt-1 text-muted-foreground">Group</p>}
+        </div>
+      </header>
+      {empty && <p className="text-sm text-muted-foreground">No details yet.</p>}
+      <div className={empty ? "hidden" : "divide-y rounded-xl border px-4"}>
         {phones.length > 0 && (
           <Section title="Phone" icon={<PhoneIcon />}>
             <Rows rows={phones} />
@@ -247,11 +262,6 @@ export default function Contact(props: PropsType) {
             <Rows rows={dates} />
           </Section>
         )}
-        {work.length > 0 && (
-          <Section title="Work" icon={<BriefcaseBusinessIcon />}>
-            <Rows rows={work} />
-          </Section>
-        )}
         {groups && groups.length > 0 && (
           <Section title="Groups" icon={<TagIcon />}>
             <div className="flex flex-wrap gap-1.5 pt-1">
@@ -268,9 +278,15 @@ export default function Contact(props: PropsType) {
             {members.length > 0 ? (
               <ul className="flex flex-col gap-2 pt-1">
                 {members.map((member) => (
-                  <li key={member.uid} className="flex items-center gap-2">
-                    <Avatar name={member.fn} seed={member.uid} size="sm" />
-                    <span className="truncate">{member.fn}</span>
+                  <li key={member.uid}>
+                    <button
+                      type="button"
+                      className="-mx-2 flex w-full items-center gap-2 rounded-md px-2 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
+                      onClick={() => onMemberClick?.(member)}
+                    >
+                      <Avatar name={member.fn} seed={member.uid} size="sm" />
+                      <span className="truncate">{member.fn}</span>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -290,6 +306,7 @@ export default function Contact(props: PropsType) {
           </Section>
         )}
       </div>
+      {lastModified && <p className="text-xs text-muted-foreground">{lastModified}</p>}
     </div>
   );
 }
