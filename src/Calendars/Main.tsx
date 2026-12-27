@@ -447,21 +447,19 @@ export default function CalendarsMain() {
           routeResolver.getRoute("pim.events.new"),
           routeResolver.getRoute("pim.events._id.edit"),
           routeResolver.getRoute("pim.events._id.duplicate"),
+          routeResolver.getRoute("pim.events._id"),
+          routeResolver.getRoute("pim.events"),
         ]}
         exact
         render={({ match }) => (
           <>
             {calendarView}
-            {renderEditor(match.params as { itemUid?: string }, match.path)}
+            {match.path !== routeResolver.getRoute("pim.events") &&
+              match.path !== routeResolver.getRoute("pim.events._id") &&
+              renderEditor(match.params as { itemUid?: string }, match.path)}
           </>
         )}
       />
-      <Route path={[routeResolver.getRoute("pim.events"), routeResolver.getRoute("pim.events._id")]} exact>
-        <>
-          {calendarView}
-          {null}
-        </>
-      </Route>
       <PageNotFoundRoute />
     </Switch>
   );
