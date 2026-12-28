@@ -28,6 +28,27 @@ async function expectClock(list: Locator, city: string, time: string, detail: st
   await expect(row.getByTestId("timezone-detail")).toHaveText(detail);
 }
 
+function gutterLabel(page: Page, column: string, hour: number) {
+  return page
+    .locator(`.rbc-time-content .rbc-time-gutter ${column} .rbc-timeslot-group`)
+    .nth(hour)
+    .locator(".rbc-label");
+}
+
+async function expectGutterRow(page: Page, hour: number, labels: Record<string, string>) {
+  const primary = gutterLabel(page, ".etesync-primary-column", hour);
+  const primaryBox = (await primary.boundingBox())!;
+  for (const [zone, label] of Object.entries(labels)) {
+    const cell = gutterLabel(page, `[data-zone="${zone}"]`, hour);
+    await expect(cell).toHaveText(label);
+    expect((await cell.boundingBox())!.y).toBeCloseTo(primaryBox.y, 0);
+  }
+}
+
+async function expectHeaders(page: Page, headers: string[]) {
+  await expect(page.locator(".rbc-time-header-gutter .etesync-gutter-header > span")).toHaveText(headers);
+}
+
 test.describe("time zones", () => {
   test("shows clocks for extra time zones in the sidebar", async ({ page, account }) => {
     await openCalendar(page, account);
@@ -65,12 +86,93 @@ test.describe("time zones", () => {
     await expectClock(timeZones(page), "Kolkata", "2:31 PM", "+4h 30m");
     await expectClock(timeZones(page), "Berlin", "10:01 AM", "Local · GMT+1");
   });
+
+  test("week view shows a time column per extra zone", async ({ page, account }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+    await expect(page.locator(".etesync-gutter-header")).toHaveCount(0);
+
+    const sidebar = page.getByRole("complementary", { name: "Calendars" });
+    await addZone(page, sidebar, "New York", "America/New York");
+    await addZone(page, sidebar, "Kolkata", "Asia/Kolkata");
+    await addZone(page, sidebar, "Honolulu", "Pacific/Honolulu");
+
+    await expect(page.locator(".rbc-time-content .etesync-zone-column")).toHaveCount(2);
+    await expectHeaders(page, ["EDT", "GMT+5:30", "GMT+1"]);
+    await expectGutterRow(page, 9, { "America/New_York": "4:00 AM", "Asia/Kolkata": "1:30 PM" });
+    await expect(gutterLabel(page, ".etesync-primary-column", 9)).toHaveText("9:00 AM");
+    await expectGutterRow(page, 0, { "America/New_York": "7:00 PM", "Asia/Kolkata": "4:30 AM" });
+
+    const header = (await page.locator(".rbc-time-header-gutter").boundingBox())!;
+    const gutter = (await page.locator(".rbc-time-content > .rbc-time-gutter").boundingBox())!;
+    expect(header.x).toBeCloseTo(gutter.x, 0);
+    expect(header.width).toBeCloseTo(gutter.width, 0);
+    const dayHeader = (await page.locator(".rbc-time-header-content").boundingBox())!;
+    const firstDay = (await page.locator(".rbc-time-content > .rbc-day-slot").first().boundingBox())!;
+    expect(dayHeader.x).toBeCloseTo(firstDay.x, 0);
+
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+    await expectGutterRow(page, 9, { "America/New_York": "4:00 AM", "Asia/Kolkata": "1:30 PM" });
+
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+    await timeZones(page).getByRole("button", { name: "Remove New York" }).click();
+    await expectHeaders(page, ["GMT+5:30", "HST", "GMT+1"]);
+    await expectGutterRow(page, 9, { "Asia/Kolkata": "1:30 PM", "Pacific/Honolulu": "10:00 PM" });
+  });
+
+  test("gutter labels follow DST changes", async ({ page, account }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openCalendar(page, account);
+    const sidebar = page.getByRole("complementary", { name: "Calendars" });
+    await addZone(page, sidebar, "New York", "America/New York");
+    await addZone(page, sidebar, "Kolkata", "Asia/Kolkata");
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+
+    // March 8-14: New York is on EDT, Berlin still on CET.
+    await expectHeaders(page, ["EDT", "GMT+5:30", "GMT+1"]);
+    await expectGutterRow(page, 9, { "America/New_York": "4:00 AM", "Asia/Kolkata": "1:30 PM" });
+
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByRole("button", { name: /^March 01/ })).toBeVisible();
+    await expectHeaders(page, ["EST", "GMT+5:30", "GMT+1"]);
+    await expectGutterRow(page, 9, { "America/New_York": "3:00 AM", "Asia/Kolkata": "1:30 PM" });
+
+    // March 29: Berlin switches to CEST.
+    for (let i = 0; i < 4; i++) {
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+    }
+    await expect(page.getByRole("button", { name: /^March 29/ })).toBeVisible();
+    await expectHeaders(page, ["EDT", "GMT+5:30", "GMT+2"]);
+    await expectGutterRow(page, 9, { "America/New_York": "3:00 AM", "Asia/Kolkata": "12:30 PM" });
+
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expectGutterRow(page, 9, { "America/New_York": "3:00 AM", "Asia/Kolkata": "12:30 PM" });
+  });
+
+  test("manages time zones from the settings", async ({ page, account }) => {
+    await openCalendar(page, account);
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await page
+      .getByRole("dialog", { name: "Menu" })
+      .getByRole("button", { name: "Settings", exact: true })
+      .or(page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: "Settings", exact: true }))
+      .click();
+    const main = page.getByRole("main");
+    await addZone(page, main, "Kolkata", "Asia/Kolkata");
+    await expectClock(main.getByRole("list", { name: "Time zones" }), "Kolkata", "2:30 PM", "+4h 30m");
+
+    await page.goBack();
+    await page.getByRole("tab", { name: "Calendar" }).click();
+    await expectClock(timeZones(page), "Kolkata", "2:30 PM", "+4h 30m");
+  });
 });
 
 test.describe("time zones on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("shows the clocks in the sheet", async ({ page, account }) => {
+  test("keeps the days usable and shows the clocks in the sheet", async ({ page, account }) => {
     await openCalendar(page, account);
     await page.getByRole("button", { name: "Show calendars" }).click();
     const sheet = page.getByRole("dialog", { name: "Calendars" });
@@ -81,5 +183,11 @@ test.describe("time zones on a phone", () => {
     await expectClock(list, "Kolkata", "2:30 PM", "+4h 30m");
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
+
+    await page.getByRole("button", { name: "Week", exact: true }).click();
+    await expect(page.locator(".rbc-time-content .rbc-day-slot")).toHaveCount(7);
+    await expect(page.locator(".etesync-zone-column")).toHaveCount(0);
+    const day = (await page.locator(".rbc-time-content > .rbc-day-slot").first().boundingBox())!;
+    expect(day.width).toBeGreaterThan(35);
   });
 });

@@ -23,6 +23,7 @@ import PasswordField from "../widgets/PasswordField";
 import { PASSWORD_MIN_LENGTH, startTask, enforcePasswordRules } from "../helpers";
 import { useAppDispatch } from "../store";
 import DefaultCalendarSetting from "../Calendars/DefaultCalendarSetting";
+import TimeZoneClocks from "../Calendars/TimeZoneClocks";
 
 function SecurityFingerprint() {
   const etebase = useCredentials()!;
@@ -238,6 +239,16 @@ export default React.memo(function Settings() {
               >
                 <DefaultCalendarSetting etebase={etebase} labelledBy="settings-default-calendar-label" />
               </SettingsRow>
+              <div className="flex flex-col gap-3 p-4">
+                <div className="grid gap-1">
+                  <h3 className="text-sm font-medium">Time zones</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Clocks for these appear in the calendar's sidebar, and the first two next to the hours in the week
+                    and day views
+                  </p>
+                </div>
+                <TimeZoneClocks className="w-full sm:max-w-sm" />
+              </div>
             </SettingsSection>
           )}
 

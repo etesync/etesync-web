@@ -24,7 +24,9 @@ import { appendError } from "../store/actions";
 
 import { EventType } from "../pim-types";
 import MonthYearPicker from "./MonthYearPicker";
-import { AGENDA_LENGTH, textColorFor } from "./helpers";
+import { AGENDA_LENGTH, textColorFor, useIsPhone, visibleRange } from "./helpers";
+import { MAX_GUTTER_ZONES, useExtraZones } from "./timezones";
+import { GutterZonesContext, ZoneGutterHeader, ZoneGutterWrapper } from "./ZoneGutter";
 import type { AnchorRect } from "./Event";
 
 import "./Calendar.css";
@@ -176,7 +178,12 @@ function AgendaEvent(props: { event: EventType; title: string }) {
   );
 }
 
-const components = { toolbar: CalendarToolbar, agenda: { event: AgendaEvent } };
+const components = {
+  toolbar: CalendarToolbar,
+  agenda: { event: AgendaEvent },
+  timeGutterWrapper: ZoneGutterWrapper,
+  timeGutterHeader: ZoneGutterHeader,
+};
 const formats = { agendaHeaderFormat: agendaHeaderFormat as any };
 const scrollToTime = new Date(1970, 1, 1, 8);
 
@@ -202,6 +209,18 @@ export default function Calendar(props: PropsType) {
   const expanded = expandEntries(props.entries);
   const entries = React.useMemo(() => (draft ? [...expanded, draft] : expanded), [expanded, draft]);
   const lastPointer = React.useRef<{ x: number; y: number }>(undefined);
+  const extraZones = useExtraZones();
+  const isPhone = useIsPhone();
+  const gutterZones = isPhone ? [] : extraZones.slice(0, MAX_GUTTER_ZONES);
+  const gutterKey = gutterZones.join(",");
+  const gutterDay = React.useMemo(() => {
+    const from = visibleRange(props.date, props.view).from;
+    return props.view === "day" ? from : moment(from).add(3, "days").toDate();
+  }, [props.date, props.view]);
+  const gutterContext = React.useMemo(
+    () => ({ zones: gutterKey ? gutterKey.split(",") : [], day: gutterDay }),
+    [gutterKey, gutterDay]
+  );
 
   function slotSelected(slotInfo: SlotInfo) {
     const { start, end } = slotInfo;
@@ -248,36 +267,40 @@ export default function Calendar(props: PropsType) {
 
   return (
     <div
-      className="etesync-calendar min-h-[500px] w-full min-w-0 flex-1"
+      className={cn("etesync-calendar min-h-[500px] w-full min-w-0 flex-1", gutterKey && "etesync-calendar-zones")}
       onPointerUpCapture={(e) => {
         lastPointer.current = { x: e.clientX, y: e.clientY };
       }}
     >
-      <DragAndDropCalendar
-        scrollToTime={scrollToTime}
-        localizer={calendarLocalizer}
-        events={entries}
-        selectable
-        onSelectEvent={(event, e) => {
-          const item = original(event);
-          if (item.itemUid) {
-            props.onItemClick(item, e);
-          }
-        }}
-        onSelectSlot={slotSelected}
-        formats={formats}
-        components={components}
-        eventPropGetter={props.view === "agenda" ? agendaEventPropGetter : eventPropGetter}
-        date={props.date}
-        onNavigate={props.onNavigate}
-        view={props.view}
-        onView={props.onView}
-        length={AGENDA_LENGTH}
-        draggableAccessor={canDrag}
-        resizableAccessor={canDrag}
-        onEventDrop={(args) => moved(args, false)}
-        onEventResize={(args) => moved(args, true)}
-      />
+      <GutterZonesContext.Provider value={gutterContext}>
+        <DragAndDropCalendar
+          // RBC only measures the gutter width when it mounts.
+          key={gutterKey}
+          scrollToTime={scrollToTime}
+          localizer={calendarLocalizer}
+          events={entries}
+          selectable
+          onSelectEvent={(event, e) => {
+            const item = original(event);
+            if (item.itemUid) {
+              props.onItemClick(item, e);
+            }
+          }}
+          onSelectSlot={slotSelected}
+          formats={formats}
+          components={components}
+          eventPropGetter={props.view === "agenda" ? agendaEventPropGetter : eventPropGetter}
+          date={props.date}
+          onNavigate={props.onNavigate}
+          view={props.view}
+          onView={props.onView}
+          length={AGENDA_LENGTH}
+          draggableAccessor={canDrag}
+          resizableAccessor={canDrag}
+          onEventDrop={(args) => moved(args, false)}
+          onEventResize={(args) => moved(args, true)}
+        />
+      </GutterZonesContext.Provider>
     </div>
   );
 }

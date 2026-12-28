@@ -200,3 +200,44 @@
   opacity: 0.75;
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
 }
+
+.etesync-calendar .rbc-time-gutter.etesync-multi-gutter {
+  flex-direction: row;
+}
+
+.etesync-calendar .etesync-zone-column {
+  width: 4.5rem;
+  flex: none;
+}
+
+.etesync-calendar .rbc-time-gutter .etesync-zone-column .rbc-label {
+  opacity: 0.75;
+}
+
+.etesync-calendar-zones .rbc-time-header-gutter {
+  padding: 0;
+  vertical-align: bottom;
+}
+
+.etesync-calendar .etesync-gutter-header {
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.etesync-calendar .etesync-gutter-header > span {
+  padding: 0 4px 0.25rem;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.etesync-calendar .etesync-gutter-header > .etesync-primary-column {
+  flex: 1;
+  min-width: 0;
+  color: var(--foreground);
+}
