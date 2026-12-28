@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: © 2017 EteSync Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type * as React from "react";
 import { useHistory } from "react-router-dom";
 import { CalendarIcon, ChevronRightIcon, ContactIcon, ListTodoIcon, PlusIcon, type LucideIcon } from "lucide-react";
 
@@ -28,9 +29,19 @@ export function collectionSupportsColor(colType: string) {
   return colType === "etebase.vevent" || colType === "etebase.vtodo";
 }
 
+function CollectionColor(props: { collection: CachedCollection }) {
+  return collectionSupportsColor(props.collection.collectionType) ? (
+    <ColorBox size={12} color={props.collection.metadata.color || defaultColor} />
+  ) : (
+    <ColorBox size={12} color="transparent" className="border border-muted-foreground/50" />
+  );
+}
+
 export function CollectionGroups(props: {
   collections: CachedCollection[];
-  onClick: (collection: CachedCollection) => void;
+  onClick?: (collection: CachedCollection) => void;
+  actions?: (collection: CachedCollection) => React.ReactNode;
+  detail?: (collection: CachedCollection) => React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -48,19 +59,24 @@ export function CollectionGroups(props: {
               {collections.length > 0 ? (
                 collections.map((col) => (
                   <li key={col.collection.uid}>
-                    <button
-                      type="button"
-                      className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
-                      onClick={() => props.onClick(col)}
-                    >
-                      {collectionSupportsColor(type) ? (
-                        <ColorBox size={12} color={col.metadata.color || defaultColor} />
-                      ) : (
-                        <ColorBox size={12} color="transparent" className="border border-muted-foreground/50" />
-                      )}
-                      <span className="min-w-0 flex-1 truncate">{col.metadata.name}</span>
-                      <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                    </button>
+                    {props.actions ? (
+                      <div className="flex min-h-12 w-full items-center gap-3 px-4 py-2">
+                        <CollectionColor collection={col} />
+                        <span className="min-w-0 flex-1 truncate">{col.metadata.name}</span>
+                        {props.detail?.(col)}
+                        <div className="flex shrink-0 gap-1.5">{props.actions(col)}</div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
+                        onClick={() => props.onClick?.(col)}
+                      >
+                        <CollectionColor collection={col} />
+                        <span className="min-w-0 flex-1 truncate">{col.metadata.name}</span>
+                        <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                      </button>
+                    )}
                   </li>
                 ))
               ) : (

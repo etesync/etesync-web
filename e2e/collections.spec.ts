@@ -257,8 +257,8 @@ test("imports an iCalendar file of events from the import page", async ({ page, 
   const event2 = vevent({ uid: "ev-2", summary: "Imported Lunch", start, end });
   const content = event1.replace("END:VCALENDAR", event2.slice(event2.indexOf("BEGIN:VEVENT")));
 
-  await openSideMenuEntry(page, "Import");
-  await clickable(page, "My Calendar").click();
+  await openSideMenuEntry(page, "Import & Export");
+  await clickable(page, "Import into My Calendar").click();
   const dialog = await importFile(page, { name: "events.ics", mimeType: "text/calendar", content });
   await expect(dialog.getByText(/Imported 2 items?\./)).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();

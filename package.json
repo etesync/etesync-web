@@ -11,6 +11,7 @@
     "color": "^3.2.1",
     "date-fns": "^4.4.0",
     "etebase": "^0.45.0",
+    "fflate": "^0.8.4",
     "fuse.js": "^5.0.9-beta",
     "ical.js": "^2.2.1",
     "immutable": "^4.0.0-rc.12",

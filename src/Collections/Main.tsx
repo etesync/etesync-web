@@ -13,7 +13,7 @@ import LoadingIndicator from "../widgets/LoadingIndicator";
 
 import { type CachedCollection, getDecryptCollectionsFunction, PimFab } from "../Pim/helpers";
 import CollectionList from "./CollectionList";
-import CollectionImport from "./CollectionImport";
+import ImportExport from "./ImportExport";
 import PageNotFound from "../PageNotFound";
 import CollectionEdit from "./CollectionEdit";
 import CollectionMembers from "./CollectionMembers";
@@ -73,7 +73,7 @@ export default function CollectionsMain() {
         <PimFab label="New collection" onClick={() => history.push(routeResolver.getRoute("collections.new"))} />
       </Route>
       <Route path={routeResolver.getRoute("collections.import")} exact>
-        <CollectionImport collections={cachedCollections} />
+        <ImportExport collections={cachedCollections} />
       </Route>
       <Route path={routeResolver.getRoute("collections.new")} exact>
         <CollectionEdit onSave={onSave} onDelete={onDelete} onCancel={onCancel} />

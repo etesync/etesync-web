@@ -6,7 +6,7 @@ async function box(locator: Locator) {
   return (await locator.boundingBox())!;
 }
 
-test("each app has its sidebar on the left and uses the full width of the window", async ({ page, loggedIn }) => {
+test("each app has its sidebar on the left and uses the full width of the window", async ({ page, loggedIn: _ }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
 
   await page.getByRole("tab", { name: "Calendar" }).click();

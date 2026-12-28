@@ -62,7 +62,7 @@ export default function SideMenu(props: PropsType) {
           }}
         />
         <ListItem
-          primaryText="Import"
+          primaryText="Import & Export"
           leftIcon={<ImportIcon />}
           onClick={() => {
             props.onCloseDrawerRequest();

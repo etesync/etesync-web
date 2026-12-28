@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import ICAL from "ical.js";
+import { strToU8, zipSync } from "fflate";
 import * as Etebase from "etebase";
 
 import { PRODID } from "../pim-types";
@@ -62,26 +63,14 @@ export function exportFilename(name: string, extension: string, fallback = "expo
 }
 
 export function downloadText(content: string, filename: string, mime: string) {
-  const blob = new Blob([content], { type: `${mime};charset=utf-8` });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  downloadBlob(new Blob([content], { type: `${mime};charset=utf-8` }), filename);
 }
 
 /**
- * Downloads a collection's items as they are stored, rather than as the app parsed them, so nothing the app doesn't
- * understand is lost. Returns how many items were exported and how many couldn't be.
+ * A collection's items as they are stored, rather than as the app parsed them, so nothing the app doesn't understand
+ * is lost.
  */
-export async function downloadCollection(
-  collectionType: string,
-  name: string,
-  items: Iterable<Etebase.Item> | undefined
-) {
+export async function collectionFile(collectionType: string, name: string, items: Iterable<Etebase.Item> | undefined) {
   const format = exportFormats[collectionType];
   if (!format) {
     throw new Error(`Exporting ${collectionType} collections isn't supported`);
@@ -100,6 +89,54 @@ export async function downloadCollection(
   } else {
     ({ content, failed } = icalContent(contents));
   }
-  downloadText(content, exportFilename(name, format.extension), format.mime);
-  return { exported: contents.length - failed, failed };
+  return {
+    content,
+    filename: exportFilename(name, format.extension),
+    mime: format.mime,
+    exported: contents.length - failed,
+    failed,
+  };
+}
+
+export async function downloadCollection(
+  collectionType: string,
+  name: string,
+  items: Iterable<Etebase.Item> | undefined
+) {
+  const file = await collectionFile(collectionType, name, items);
+  downloadText(file.content, file.filename, file.mime);
+  return { exported: file.exported, failed: file.failed };
+}
+
+export interface ZipEntry {
+  folder: string;
+  filename: string;
+  content: string;
+}
+
+/** Zips the files, renaming ones that would clash inside a folder. */
+export function zipFiles(entries: ZipEntry[]) {
+  const files: Record<string, Uint8Array> = {};
+  for (const entry of entries) {
+    const dot = entry.filename.lastIndexOf(".");
+    const base = entry.filename.slice(0, dot);
+    const extension = entry.filename.slice(dot);
+    let path = `${entry.folder}/${entry.filename}`;
+    for (let i = 2; path in files; i++) {
+      path = `${entry.folder}/${base} (${i})${extension}`;
+    }
+    files[path] = strToU8(entry.content);
+  }
+  return zipSync(files);
+}
+
+export function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
+import { strFromU8, unzipSync } from "fflate";
 import { expect, loginAndWait, test } from "./fixtures";
 import {
   addItem,
@@ -23,12 +25,23 @@ async function openCollection(page: Page, name: string) {
   await expect(clickable(page, "Export")).toBeVisible();
 }
 
-async function download(page: Page, action: () => Promise<void>) {
+async function downloadBytes(page: Page, action: () => Promise<void>) {
   const pending = page.waitForEvent("download");
   await action();
   const file = await pending;
-  const fs = await import("node:fs/promises");
-  return { name: file.suggestedFilename(), content: await fs.readFile((await file.path())!, "utf8") };
+  return { name: file.suggestedFilename(), bytes: await readFile((await file.path())!) };
+}
+
+async function download(page: Page, action: () => Promise<void>) {
+  const { name, bytes } = await downloadBytes(page, action);
+  return { name, content: bytes.toString("utf8") };
+}
+
+async function openImportExport(page: Page) {
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await clickable(page, "Import & Export").click();
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Export all" })).toBeEnabled();
 }
 
 async function importInto(page: Page, file: { name: string; content: string }, imported: number) {
@@ -173,5 +186,48 @@ test.describe("export", () => {
     expect(file.content).toContain("FN:Ada Lovelace\r\n");
     expect(file.content).toContain("FN:Alan Turing\r\n");
     expect(file.content.endsWith("END:VCARD\r\n")).toBe(true);
+  });
+
+  test("exports and imports each collection from the Import & Export page", async ({ page, account }) => {
+    await seedCalendar(account);
+    await createCollection(account, COL_TYPES.calendar, "Copy");
+    await loginAndWait(page, account);
+    await openImportExport(page);
+
+    await expect(page.getByRole("button", { name: "Export Copy" })).toBeDisabled();
+    const file = await download(page, () => page.getByRole("button", { name: "Export My Calendar" }).click());
+    expect(file.name).toBe("My Calendar.ics");
+    expect(count(file.content, "BEGIN:VEVENT")).toBe(2);
+
+    await page.getByRole("button", { name: "Import into Copy" }).click();
+    await importInto(page, file, 2);
+    expect(await listItemContents(account, "Copy")).toHaveLength(2);
+    await expect(page.getByRole("button", { name: "Export Copy" })).toBeEnabled();
+  });
+
+  test("exports everything as one zip with a folder per collection type", async ({ page, account }) => {
+    await seedCalendar(account);
+    await addItem(account, DEFAULT_COLLECTIONS.tasks, "t-1", vtodo({ uid: "t-1", summary: "Buy milk" }));
+    await addItem(account, DEFAULT_COLLECTIONS.contacts, "c-1", vcard({ uid: "c-1", fn: "Ada Lovelace" }));
+    await createCollection(account, COL_TYPES.tasks, "My Tasks");
+    await loginAndWait(page, account);
+    await openImportExport(page);
+
+    const file = await downloadBytes(page, () => page.getByRole("button", { name: "Export all" }).click());
+    expect(file.name).toMatch(/^EteSync export \d{4}-\d{2}-\d{2}\.zip$/);
+    const files = unzipSync(new Uint8Array(file.bytes));
+    expect(Object.keys(files).sort()).toEqual([
+      `Address Books/${DEFAULT_COLLECTIONS.contacts}.vcf`,
+      `Calendars/${DEFAULT_COLLECTIONS.calendar}.ics`,
+      `Tasks/${DEFAULT_COLLECTIONS.tasks} (2).ics`,
+      `Tasks/${DEFAULT_COLLECTIONS.tasks}.ics`,
+    ]);
+    expect(strFromU8(files[`Address Books/${DEFAULT_COLLECTIONS.contacts}.vcf`])).toContain("FN:Ada Lovelace\r\n");
+    expect(count(strFromU8(files[`Calendars/${DEFAULT_COLLECTIONS.calendar}.ics`]), "BEGIN:VEVENT")).toBe(2);
+    const taskFiles = [`Tasks/${DEFAULT_COLLECTIONS.tasks}.ics`, `Tasks/${DEFAULT_COLLECTIONS.tasks} (2).ics`].map(
+      (name) => strFromU8(files[name])
+    );
+    expect(taskFiles.filter((content) => content.includes("SUMMARY:Buy milk"))).toHaveLength(1);
+    expect(taskFiles.every((content) => content.startsWith("BEGIN:VCALENDAR\r\n"))).toBe(true);
   });
 });

@@ -177,7 +177,7 @@ test("the English (United Kingdom) locale formats dates the British way", async 
 test("side menu navigates between the app's sections", async ({ page, loggedIn }) => {
   await openSideMenu(page);
   await expect(page.getByText(loggedIn.username)).toBeVisible();
-  for (const name of ["Main", "Collections", "Invitations", "Import", "Settings", "Log Out"]) {
+  for (const name of ["Main", "Collections", "Invitations", "Import & Export", "Settings", "Log Out"]) {
     await expect(clickable(page, name)).toBeVisible();
   }
   for (const name of ["Website", "FAQ", "Source Code", "Report Issue"]) {
@@ -194,8 +194,8 @@ test("side menu navigates between the app's sections", async ({ page, loggedIn }
   await openSideMenuEntry(page, "Invitations");
   await expect(page.getByText("No invitations")).toBeVisible();
 
-  await openSideMenuEntry(page, "Import");
-  await clickable(page, DEFAULT_COLLECTIONS.contacts).click();
+  await openSideMenuEntry(page, "Import & Export");
+  await clickable(page, `Import into ${DEFAULT_COLLECTIONS.contacts}`).click();
   const importDialog = page.getByRole("dialog").filter({ hasText: /import/i });
   await expect(importDialog).toBeVisible();
   await importDialog.getByRole("button", { name: "Close" }).click();

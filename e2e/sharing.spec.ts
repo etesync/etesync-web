@@ -159,6 +159,9 @@ test("read-only members can't manage the shared collection", async ({ page, brow
   await expect(inviteePage.getByRole("menuitem", { name: "Import into My Calendar" })).toBeVisible();
   await expect(inviteePage.getByRole("menuitem", { name: "Import into Team Calendar" })).toHaveCount(0);
   await inviteePage.keyboard.press("Escape");
+  await openSideMenuEntry(inviteePage, "Import & Export");
+  await expect(inviteePage.getByRole("button", { name: "Import into Team Calendar" })).toBeDisabled();
+  await expect(inviteePage.getByRole("button", { name: "Import into My Calendar" })).toBeEnabled();
 
   await openCollection(inviteePage, "My Calendar");
   await expect(clickable(inviteePage, "Edit")).toBeVisible();
