@@ -21,7 +21,12 @@ export default function AppBarLink(props: { to: string; label: string; children:
   );
 }
 
-export function AppBarButton(props: { label: string; onClick: () => void; children: React.ReactNode }) {
+export function AppBarButton(props: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <Button
       variant="ghost"
@@ -30,6 +35,7 @@ export function AppBarButton(props: { label: string; onClick: () => void; childr
       aria-label={props.label}
       title={props.label}
       onClick={props.onClick}
+      disabled={props.disabled}
     >
       {props.children}
     </Button>

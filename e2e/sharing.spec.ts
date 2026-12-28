@@ -25,7 +25,7 @@ async function openSideMenuEntry(page: Page, name: string) {
 async function openCollection(page: Page, name: string) {
   await openSideMenuEntry(page, "Collections");
   await clickable(page, name).click();
-  await expect(clickable(page, "Import")).toBeVisible();
+  await expect(clickable(page, "Export")).toBeVisible();
 }
 
 async function openMembers(page: Page, collectionName: string) {
@@ -152,6 +152,13 @@ test("read-only members can't manage the shared collection", async ({ page, brow
   await openCollection(inviteePage, "Team Calendar");
   await expect(clickable(inviteePage, "Edit")).toHaveCount(0);
   await expect(clickable(inviteePage, "Members")).toHaveCount(0);
+  await expect(clickable(inviteePage, "Import")).toHaveCount(0);
+  await openSideMenuEntry(inviteePage, "Main");
+  await inviteePage.getByRole("tab", { name: "Calendar" }).click();
+  await inviteePage.getByRole("button", { name: "Import or export calendars" }).click();
+  await expect(inviteePage.getByRole("menuitem", { name: "Import into My Calendar" })).toBeVisible();
+  await expect(inviteePage.getByRole("menuitem", { name: "Import into Team Calendar" })).toHaveCount(0);
+  await inviteePage.keyboard.press("Escape");
 
   await openCollection(inviteePage, "My Calendar");
   await expect(clickable(inviteePage, "Edit")).toBeVisible();

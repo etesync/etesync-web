@@ -10,7 +10,10 @@ import { Calendar as DayPicker } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 
+import type * as Etebase from "etebase";
+
 import type { CachedCollection } from "../Pim/helpers";
+import ImportExportMenu from "../Pim/ImportExportMenu";
 import { collectionColor, isWritable, textColorFor, visibleRange } from "./helpers";
 
 interface PropsType {
@@ -18,6 +21,7 @@ interface PropsType {
   view: View;
   onDateChange: (date: Date) => void;
   collections: CachedCollection[];
+  items: Map<string, Map<string, Etebase.Item>> | undefined;
   hidden: string[];
   onToggleCollection: (uid: string, visible: boolean) => void;
   className?: string;
@@ -52,12 +56,20 @@ export default function CalendarSidebar(props: PropsType) {
         }}
       />
       <section className="flex flex-col gap-2" aria-labelledby="calendar-sidebar-calendars">
-        <h3
-          id="calendar-sidebar-calendars"
-          className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-        >
-          My calendars
-        </h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3
+            id="calendar-sidebar-calendars"
+            className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+          >
+            My calendars
+          </h3>
+          <ImportExportMenu
+            collections={collections}
+            items={props.items}
+            label="Import or export calendars"
+            className="-my-2 size-7 text-muted-foreground"
+          />
+        </div>
         <ul className="flex flex-col gap-0.5">
           {collections.map((col) => {
             const uid = col.collection.uid;

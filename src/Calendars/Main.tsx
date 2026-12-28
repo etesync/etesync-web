@@ -302,6 +302,7 @@ export default function CalendarsMain() {
     date,
     view,
     collections: cachedCollections,
+    items,
     hidden,
     onToggleCollection: toggleCollection,
   };

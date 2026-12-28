@@ -56,6 +56,7 @@ interface PropsType {
   sidebarVisible: boolean;
   onToggleSidebar: () => void;
   title: React.ReactNode;
+  menu?: React.ReactNode;
   children?: React.ReactNode;
 }
 
@@ -156,6 +157,8 @@ export default function Toolbar(props: PropsType) {
             </PopoverClose>
           </PopoverContent>
         </Popover>
+
+        {props.menu}
       </div>
     </div>
   );

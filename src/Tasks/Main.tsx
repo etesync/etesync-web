@@ -35,6 +35,7 @@ import {
   itemDelete,
 } from "../Pim/helpers";
 import ItemChangeHistory from "../Pim/ItemChangeHistory";
+import ImportExportMenu from "../Pim/ImportExportMenu";
 
 const colType = "etebase.vtodo";
 
@@ -299,6 +300,7 @@ export default function TasksMain() {
                 onItemSave={onItemSave}
                 onNewTask={() => history.push(routeResolver.getRoute("pim.tasks.new"))}
                 onDeleteTasks={onItemsDelete}
+                menu={<ImportExportMenu collections={cachedCollections} items={items} label="Import or export lists" />}
               />
               {panel}
               {!panel && (

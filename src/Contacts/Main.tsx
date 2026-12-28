@@ -13,6 +13,7 @@ import {
   HistoryIcon,
   PencilIcon,
   Trash2Icon,
+  UploadIcon,
   UserRoundIcon,
 } from "lucide-react";
 
@@ -22,6 +23,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -43,6 +45,7 @@ import GroupEdit from "./GroupEdit";
 import ContactPanel, { EmptyPanel } from "./Panel";
 import { downloadVcf } from "./export";
 import MoveDialog from "./MoveDialog";
+import ImportDialog from "../Collections/ImportDialog";
 import { upcomingDates } from "./birthdays";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
 import { cn } from "@/lib/utils";
@@ -133,6 +136,7 @@ export default function ContactsMain() {
   const [deletingChecked, setDeletingChecked] = React.useState(false);
   const [moving, setMoving] = React.useState<ContactType>();
   const [showBirthdays, setShowBirthdays] = React.useState(false);
+  const [importInto, setImportInto] = React.useState<CachedCollection>();
   const history = useHistory();
   const etebase = useCredentials()!;
   const collections = useCollections(etebase, colType);
@@ -615,6 +619,20 @@ export default function ContactsMain() {
                               </DropdownMenuItem>
                             );
                           })}
+                          {cachedCollections.some((col) => !isReadOnly(col.collection.uid)) && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuLabel>Import from vCard</DropdownMenuLabel>
+                              {cachedCollections
+                                .filter((col) => !isReadOnly(col.collection.uid))
+                                .map((col) => (
+                                  <DropdownMenuItem key={col.collection.uid} onSelect={() => setImportInto(col)}>
+                                    <UploadIcon />
+                                    <span className="flex-1">Import into {col.metadata.name}</span>
+                                  </DropdownMenuItem>
+                                ))}
+                            </>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     }
@@ -681,6 +699,8 @@ export default function ContactsMain() {
       >
         The selected contacts will be deleted from your address books. This can't be undone.
       </ConfirmationDialog>
+
+      {importInto && <ImportDialog collection={importInto} open onClose={() => setImportInto(undefined)} />}
     </>
   );
 }

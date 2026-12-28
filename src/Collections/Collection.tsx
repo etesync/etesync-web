@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import * as React from "react";
-import { FileInputIcon, PencilIcon, UsersIcon } from "lucide-react";
+import { FileInputIcon, FileOutputIcon, PencilIcon, UsersIcon } from "lucide-react";
 
 import * as Etebase from "etebase";
 
@@ -19,6 +19,9 @@ import { collectionSupportsColor, collectionTypeNames } from "./CollectionList";
 import { routeResolver } from "../App";
 
 import { type CachedCollection, defaultColor } from "../Pim/helpers";
+import { exportCollection } from "../Pim/ImportExportMenu";
+import { useCredentials } from "../credentials";
+import { useItems } from "../etebase-helpers";
 
 const accessLevelNames: Record<number, string> = {
   [Etebase.CollectionAccessLevel.Admin]: "Admin",
@@ -34,6 +37,9 @@ export default function Collection(props: PropsType) {
   const [importDialogOpen, setImportDialogOpen] = React.useState(false);
   const { collection, metadata, collectionType } = props.collection;
   const isAdmin = collection.accessLevel === Etebase.CollectionAccessLevel.Admin;
+  const isReadOnly = collection.accessLevel === Etebase.CollectionAccessLevel.ReadOnly;
+  const etebase = useCredentials()!;
+  const items = useItems(etebase, collectionType);
 
   return (
     <>
@@ -51,8 +57,17 @@ export default function Collection(props: PropsType) {
             </AppBarLink>
           </>
         )}
-        <AppBarButton label="Import" onClick={() => setImportDialogOpen(true)}>
-          <FileInputIcon />
+        {!isReadOnly && (
+          <AppBarButton label="Import" onClick={() => setImportDialogOpen(true)}>
+            <FileInputIcon />
+          </AppBarButton>
+        )}
+        <AppBarButton
+          label="Export"
+          disabled={!items}
+          onClick={() => exportCollection(props.collection, items?.get(collection.uid)?.values())}
+        >
+          <FileOutputIcon />
         </AppBarButton>
       </AppBarOverride>
       <Container>

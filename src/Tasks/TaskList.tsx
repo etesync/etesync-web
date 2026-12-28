@@ -143,6 +143,7 @@ interface PropsType {
   onDeleteTasks: (tasks: TaskType[]) => Promise<void>;
   selected?: string;
   panelOpen: boolean;
+  menu?: React.ReactNode;
 }
 
 export default function TaskList(props: PropsType) {
@@ -410,6 +411,7 @@ export default function TaskList(props: PropsType) {
             onClearCompleted={() => setConfirmClear(true)}
             sidebarVisible={wide && !sidebarHidden}
             onToggleSidebar={toggleSidebar}
+            menu={props.menu}
             title={
               <h1 className="flex min-w-0 items-center gap-2.5 text-xl font-semibold">
                 {titleColor && (
