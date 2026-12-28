@@ -24,7 +24,7 @@ import { appendError } from "../store/actions";
 
 import { EventType } from "../pim-types";
 import MonthYearPicker from "./MonthYearPicker";
-import { AGENDA_LENGTH, textColorFor, useIsPhone, visibleRange } from "./helpers";
+import { AGENDA_LENGTH, textColorFor, useIsPhone } from "./helpers";
 import { MAX_GUTTER_ZONES, useExtraZones } from "./timezones";
 import { GutterZonesContext, ZoneGutterHeader, ZoneGutterWrapper } from "./ZoneGutter";
 import type { AnchorRect } from "./Event";
@@ -213,13 +213,11 @@ export default function Calendar(props: PropsType) {
   const isPhone = useIsPhone();
   const gutterZones = isPhone ? [] : extraZones.slice(0, MAX_GUTTER_ZONES);
   const gutterKey = gutterZones.join(",");
-  const gutterDay = React.useMemo(() => {
-    const from = visibleRange(props.date, props.view).from;
-    return props.view === "day" ? from : moment(from).add(3, "days").toDate();
-  }, [props.date, props.view]);
+  const hour = Math.floor(Date.now() / 3_600_000);
+  const gutterNow = React.useMemo(() => new Date(hour * 3_600_000), [hour]);
   const gutterContext = React.useMemo(
-    () => ({ zones: gutterKey ? gutterKey.split(",") : [], day: gutterDay }),
-    [gutterKey, gutterDay]
+    () => ({ zones: gutterKey ? gutterKey.split(",") : [], now: gutterNow }),
+    [gutterKey, gutterNow]
   );
 
   function slotSelected(slotInfo: SlotInfo) {

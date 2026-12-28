@@ -121,7 +121,7 @@ test.describe("time zones", () => {
     await expectGutterRow(page, 9, { "Asia/Kolkata": "1:30 PM", "Pacific/Honolulu": "10:00 PM" });
   });
 
-  test("gutter labels follow DST changes", async ({ page, account }) => {
+  test("gutter labels use the current offsets, whichever week is shown", async ({ page, account }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openCalendar(page, account);
     const sidebar = page.getByRole("complementary", { name: "Calendars" });
@@ -129,26 +129,74 @@ test.describe("time zones", () => {
     await addZone(page, sidebar, "Kolkata", "Asia/Kolkata");
     await page.getByRole("button", { name: "Week", exact: true }).click();
 
-    // March 8-14: New York is on EDT, Berlin still on CET.
+    // Now, March 11: New York is on EDT, Berlin still on CET.
     await expectHeaders(page, ["EDT", "GMT+5:30", "GMT+1"]);
     await expectGutterRow(page, 9, { "America/New_York": "4:00 AM", "Asia/Kolkata": "1:30 PM" });
 
+    // March 1-7, before New York's change, still shows the current offsets.
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page.getByRole("button", { name: /^March 01/ })).toBeVisible();
-    await expectHeaders(page, ["EST", "GMT+5:30", "GMT+1"]);
-    await expectGutterRow(page, 9, { "America/New_York": "3:00 AM", "Asia/Kolkata": "1:30 PM" });
+    await expectHeaders(page, ["EDT", "GMT+5:30", "GMT+1"]);
+    await expectGutterRow(page, 9, { "America/New_York": "4:00 AM", "Asia/Kolkata": "1:30 PM" });
 
-    // March 29: Berlin switches to CEST.
+    // So does March 29, after Berlin's change, and its day view.
     for (let i = 0; i < 4; i++) {
       await page.getByRole("button", { name: "Next", exact: true }).click();
     }
     await expect(page.getByRole("button", { name: /^March 29/ })).toBeVisible();
-    await expectHeaders(page, ["EDT", "GMT+5:30", "GMT+2"]);
-    await expectGutterRow(page, 9, { "America/New_York": "3:00 AM", "Asia/Kolkata": "12:30 PM" });
-
+    await expectHeaders(page, ["EDT", "GMT+5:30", "GMT+1"]);
+    await expectGutterRow(page, 9, { "America/New_York": "4:00 AM", "Asia/Kolkata": "1:30 PM" });
     await page.getByRole("button", { name: "Day", exact: true }).click();
-    await page.getByRole("button", { name: "Back" }).click();
-    await expectGutterRow(page, 9, { "America/New_York": "3:00 AM", "Asia/Kolkata": "12:30 PM" });
+    await expectGutterRow(page, 9, { "America/New_York": "4:00 AM", "Asia/Kolkata": "1:30 PM" });
+  });
+
+  for (const { today, headers, newYork, kolkata, toMarch8 } of [
+    {
+      today: "2026-03-05T10:00:00+01:00",
+      headers: ["EST", "GMT+5:30", "GMT+1"],
+      newYork: "3:00 AM",
+      kolkata: "1:30 PM",
+      toMarch8: ["Next"],
+    },
+    {
+      today: "2026-03-30T10:00:00+02:00",
+      headers: ["EDT", "GMT+5:30", "GMT+2"],
+      newYork: "3:00 AM",
+      kolkata: "12:30 PM",
+      toMarch8: ["Back", "Back", "Back"],
+    },
+  ]) {
+    test(`gutter labels follow the current DST on ${today.slice(0, 10)}`, async ({ page, account }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await openCalendar(page, account, new Date(today));
+      const sidebar = page.getByRole("complementary", { name: "Calendars" });
+      await addZone(page, sidebar, "New York", "America/New York");
+      await addZone(page, sidebar, "Kolkata", "Asia/Kolkata");
+      await page.getByRole("button", { name: "Week", exact: true }).click();
+
+      await expectHeaders(page, headers);
+      await expectGutterRow(page, 9, { "America/New_York": newYork, "Asia/Kolkata": kolkata });
+      // The week of March 8 straddles New York's change.
+      for (const button of toMarch8) {
+        await page.getByRole("button", { name: button, exact: true }).click();
+      }
+      await expect(page.getByRole("button", { name: /^March 08/ })).toBeVisible();
+      await expectHeaders(page, headers);
+      await expectGutterRow(page, 9, { "America/New_York": newYork, "Asia/Kolkata": kolkata });
+    });
+  }
+
+  test("gutter labels use the offsets as they are now, even on the day of a change", async ({ page, account }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    // Berlin moved to CEST at 2:00 this morning, so midnight was still CET.
+    await openCalendar(page, account, new Date("2026-03-29T10:00:00+02:00"));
+    const sidebar = page.getByRole("complementary", { name: "Calendars" });
+    await addZone(page, sidebar, "New York", "America/New York");
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+
+    await expectHeaders(page, ["EDT", "GMT+2"]);
+    await expectGutterRow(page, 0, { "America/New_York": "6:00 PM" });
+    await expectGutterRow(page, 9, { "America/New_York": "3:00 AM" });
   });
 
   test("manages time zones from the settings", async ({ page, account }) => {
