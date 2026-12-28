@@ -10,7 +10,6 @@ import {
 } from "redux";
 import { persistStore } from "redux-persist";
 import { thunk as thunkMiddleware } from "redux-thunk";
-import { createLogger } from "redux-logger";
 import type { ActionMeta } from "redux-actions";
 import { useDispatch } from "react-redux";
 
@@ -23,10 +22,6 @@ export * from "./reducers";
 export * from "./construct";
 
 const middleware: Middleware[] = [thunkMiddleware, promiseMiddleware];
-
-if (import.meta.env.DEV) {
-  middleware.push(createLogger());
-}
 
 // FIXME: Hack, we don't actually return a promise when one is not passed.
 export function asyncDispatch<T, V>(action: ActionMeta<Promise<T> | T, V>): Promise<ActionMeta<T, V>> {
