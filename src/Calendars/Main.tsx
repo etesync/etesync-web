@@ -20,6 +20,7 @@ import Calendar, { ToolbarStartContext } from "./Calendar";
 import CalendarSidebar from "./Sidebar";
 import EventPreview, { type AnchorRect } from "./Event";
 import LoadingIndicator from "../widgets/LoadingIndicator";
+import Container from "../widgets/Container";
 import EventEdit from "./EventEdit";
 import PageNotFound, { PageNotFoundRoute } from "../PageNotFound";
 
@@ -175,7 +176,7 @@ export default function CalendarsMain() {
   }, [slot, quickCollectionUid, writableCollections]);
 
   if (!entries || !cachedCollections) {
-    return <LoadingIndicator />;
+    return <LoadingIndicator className="mx-auto mt-10" />;
   }
 
   function findCollection(uid: string) {
@@ -342,8 +343,13 @@ export default function CalendarsMain() {
 
   const calendarView = (
     <>
-      <div className="flex gap-6">
-        <CalendarSidebar {...sidebarProps} onDateChange={setDate} className="hidden w-60 shrink-0 lg:flex" />
+      <aside
+        aria-label="Calendars"
+        className="hidden w-60 shrink-0 overflow-y-auto border-r bg-background p-3 lg:block"
+      >
+        <CalendarSidebar {...sidebarProps} onDateChange={setDate} />
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto p-4">
         <ToolbarStartContext.Provider
           value={
             <Button
@@ -453,11 +459,17 @@ export default function CalendarsMain() {
           // We have this path outside because we don't want the item existing check
           const [colUid, itemUid] = match.params.itemUid!.split("|");
           const cachedCollection = findCollection(colUid);
-          if (!cachedCollection) {
-            return <PageNotFound />;
-          }
-
-          return <ItemChangeHistory collection={cachedCollection} itemUid={itemUid} />;
+          return (
+            <div className="min-w-0 flex-1 overflow-y-auto">
+              <Container>
+                {cachedCollection ? (
+                  <ItemChangeHistory collection={cachedCollection} itemUid={itemUid} />
+                ) : (
+                  <PageNotFound />
+                )}
+              </Container>
+            </div>
+          );
         }}
       />
       <Route
@@ -478,7 +490,7 @@ export default function CalendarsMain() {
           </>
         )}
       />
-      <PageNotFoundRoute />
+      <PageNotFoundRoute container />
     </Switch>
   );
 }

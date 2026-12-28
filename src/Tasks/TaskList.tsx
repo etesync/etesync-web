@@ -381,7 +381,7 @@ export default function TaskList(props: PropsType) {
   return (
     <>
       {wide && !sidebarHidden && (
-        <aside aria-label="Lists" className="w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-3 xl:w-64">
+        <aside aria-label="Lists" className="w-60 shrink-0 overflow-y-auto border-r bg-background p-3">
           {sidebar}
         </aside>
       )}
@@ -399,7 +399,7 @@ export default function TaskList(props: PropsType) {
       )}
 
       <div className={cn("min-w-0 flex-1 md:overflow-y-auto", props.panelOpen && "hidden md:block")}>
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-4 md:px-6">
+        <div className="flex w-full flex-col gap-3 p-4 md:px-6">
           <Toolbar
             showCompleted={showCompleted}
             setShowCompleted={setShowCompleted}

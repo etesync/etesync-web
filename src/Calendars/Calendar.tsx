@@ -248,7 +248,7 @@ export default function Calendar(props: PropsType) {
 
   return (
     <div
-      className="etesync-calendar h-[calc(100vh-230px)] min-h-[500px] w-full min-w-0"
+      className="etesync-calendar min-h-[500px] w-full min-w-0 flex-1"
       onPointerUpCapture={(e) => {
         lastPointer.current = { x: e.clientX, y: e.clientY };
       }}

@@ -12,7 +12,6 @@ import { routeResolver } from "./App";
 
 import AppBarOverride from "./widgets/AppBarOverride";
 import SyncLoadingIndicator from "./widgets/SyncLoadingIndicator";
-import Container from "./widgets/Container";
 import ContactsMain from "./Contacts/Main";
 import CalendarsMain from "./Calendars/Main";
 import TasksMain from "./Tasks/Main";
@@ -79,10 +78,12 @@ export default function SyncGate() {
             </div>
           </Route>
           <Route path={routeResolver.getRoute("pim.events")}>
-            <PimNavigationTabs value="events" />
-            <Container className="max-w-7xl">
-              <CalendarsMain />
-            </Container>
+            <div className="flex h-[calc(100dvh-3.5rem)] flex-col">
+              <PimNavigationTabs value="events" />
+              <div className="flex min-h-0 flex-1">
+                <CalendarsMain />
+              </div>
+            </div>
           </Route>
           <Route path={routeResolver.getRoute("pim.tasks")}>
             <div className="flex flex-col md:h-[calc(100dvh-3.5rem)]">
