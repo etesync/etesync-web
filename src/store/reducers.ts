@@ -241,6 +241,7 @@ export interface SettingsType {
   calendarView?: string;
   calendarHidden?: string[];
   calendarDefault?: string;
+  calendarTimezones?: string[];
   taskSettings: {
     filterBy: string | null;
     sortBy: string;

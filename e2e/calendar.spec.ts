@@ -162,7 +162,7 @@ async function pickTimezone(page: Page, zone: string) {
 }
 
 async function startNewEvent(page: Page) {
-  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
 }
 

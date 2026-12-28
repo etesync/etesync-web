@@ -15,6 +15,7 @@ import type * as Etebase from "etebase";
 import type { CachedCollection } from "../Pim/helpers";
 import ImportExportMenu from "../Pim/ImportExportMenu";
 import { collectionColor, isWritable, textColorFor, visibleRange } from "./helpers";
+import TimeZoneClocks from "./TimeZoneClocks";
 
 interface PropsType {
   date: Date;
@@ -95,6 +96,15 @@ export default function CalendarSidebar(props: PropsType) {
             );
           })}
         </ul>
+      </section>
+      <section className="flex flex-col gap-2" aria-labelledby={`${idPrefix}-timezones`}>
+        <h3
+          id={`${idPrefix}-timezones`}
+          className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+        >
+          Time zones
+        </h3>
+        <TimeZoneClocks />
       </section>
     </div>
   );

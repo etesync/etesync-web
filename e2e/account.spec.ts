@@ -159,7 +159,7 @@ test("settings changes persist across reloads", async ({ page, loggedIn: _ }) =>
 
 test("the English (United Kingdom) locale formats dates the British way", async ({ page, loggedIn: _ }) => {
   await page.getByRole("tab", { name: "Calendar" }).click();
-  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByLabel("Start date", { exact: true })).toHaveAttribute("placeholder", "MM/DD/YYYY");
   await page.keyboard.press("Escape");
 
@@ -169,7 +169,7 @@ test("the English (United Kingdom) locale formats dates the British way", async 
   await openSideMenuEntry(page, "Main");
   await page.getByRole("tab", { name: "Calendar" }).click();
   await expect(page.getByRole("columnheader").first()).toHaveText("Mon");
-  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByLabel("Start date", { exact: true })).toHaveAttribute("placeholder", "DD/MM/YYYY");
   await expect(page.getByRole("combobox", { name: "Start time" })).toHaveValue(/^\d\d:00$/);
 });

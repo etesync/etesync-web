@@ -18,6 +18,8 @@ interface PropsType {
   onChange: (value: string) => void;
   className?: string;
   style?: React.CSSProperties;
+  /** Rendered instead of the labelled button. */
+  trigger?: React.ReactElement;
 }
 
 function zoneLabel(zone: string) {
@@ -30,20 +32,22 @@ export default React.memo(function TimezonePicker(props: PropsType) {
 
   return (
     <div className={cn("grid gap-2", props.className)} style={props.style}>
-      <Label htmlFor={id}>Timezone</Label>
+      {!props.trigger && <Label htmlFor={id}>Timezone</Label>}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button
-            id={id}
-            type="button"
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            className="justify-between font-normal"
-          >
-            {props.value ? zoneLabel(props.value) : "Select a timezone"}
-            <ChevronsUpDownIcon className="opacity-50" />
-          </Button>
+          {props.trigger ?? (
+            <Button
+              id={id}
+              type="button"
+              variant="outline"
+              role="combobox"
+              aria-expanded={open}
+              className="justify-between font-normal"
+            >
+              {props.value ? zoneLabel(props.value) : "Select a timezone"}
+              <ChevronsUpDownIcon className="opacity-50" />
+            </Button>
+          )}
         </PopoverTrigger>
         <PopoverContent className="w-(--radix-popover-trigger-width) min-w-64 p-0" align="start">
           <Command>
